@@ -111,16 +111,19 @@ func TestList_PublicViewOnlyShowsPublishedRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	public, err := svc.List(ctx, "articles", true)
+	public, err := svc.ListPage(ctx, "articles", true, ListQuery{Limit: MaxLimit})
 	if err != nil {
-		t.Fatalf("public List error = %v", err)
+		t.Fatalf("public ListPage error = %v", err)
 	}
-	if len(public) != 1 || public[0].ID != live.ID {
-		t.Fatalf("public List = %v, want only the published record", public)
+	if len(public.Items) != 1 || public.Items[0].ID != live.ID {
+		t.Fatalf("public ListPage = %v, want only the published record", public.Items)
 	}
-	all, _ := svc.List(ctx, "articles", false)
-	if len(all) != 2 {
-		t.Fatalf("admin List has %d records, want 2", len(all))
+	all, err := svc.ListPage(ctx, "articles", false, ListQuery{Limit: MaxLimit})
+	if err != nil {
+		t.Fatalf("admin ListPage error = %v", err)
+	}
+	if len(all.Items) != 2 {
+		t.Fatalf("admin ListPage has %d records, want 2", len(all.Items))
 	}
 }
 
@@ -151,8 +154,11 @@ func TestService_CreatesAreSafeFromConcurrentGoroutines(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	all, _ := svc.List(ctx, "articles", false)
-	if len(all) != n {
-		t.Fatalf("List after %d concurrent creates has %d records", n, len(all))
+	all, err := svc.ListPage(ctx, "articles", false, ListQuery{Limit: MaxLimit})
+	if err != nil {
+		t.Fatalf("ListPage error = %v", err)
+	}
+	if len(all.Items) != n {
+		t.Fatalf("ListPage after %d concurrent creates has %d records", n, len(all.Items))
 	}
 }

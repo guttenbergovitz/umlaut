@@ -91,3 +91,20 @@ func TestList_PublicReadsPageOnlyPublishedRecords(t *testing.T) {
 		t.Fatalf("public list = %d items, want 1 published", len(items))
 	}
 }
+
+func TestList_ProblemsAreReportedInAStableOrder(t *testing.T) {
+	h := newServer(t)
+	want := []string{"filter[alpha]", "filter[beta]", "filter[gamma]"}
+	for i := 0; i < 20; i++ {
+		rec := do(t, h, "GET", "/api/v1/articles?filter[gamma]=x&filter[alpha]=x&filter[beta]=x", "", "")
+		fields, _ := decode(t, rec)["fields"].([]any)
+		if len(fields) != len(want) {
+			t.Fatalf("got %d problems, want %d", len(fields), len(want))
+		}
+		for j, f := range fields {
+			if got := f.(map[string]any)["field"]; got != want[j] {
+				t.Fatalf("run %d: problem %d = %v, want %s (order must not depend on map iteration)", i, j, got, want[j])
+			}
+		}
+	}
+}
