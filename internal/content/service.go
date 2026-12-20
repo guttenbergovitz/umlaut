@@ -111,27 +111,6 @@ func (s *Service) Get(ctx context.Context, typ, id string, publicOnly bool) (Rec
 	return rec, nil
 }
 
-// List returns the records of a collection. With publicOnly set, only published records are returned.
-func (s *Service) List(ctx context.Context, typ string, publicOnly bool) ([]Record, error) {
-	if _, err := s.collection(typ); err != nil {
-		return nil, err
-	}
-	all, err := s.repo.List(ctx, typ)
-	if err != nil {
-		return nil, err
-	}
-	if !publicOnly {
-		return all, nil
-	}
-	out := all[:0]
-	for _, rec := range all {
-		if rec.Published {
-			out = append(out, rec)
-		}
-	}
-	return out, nil
-}
-
 // Publish marks a record as published.
 func (s *Service) Publish(ctx context.Context, typ, id string) (Record, error) {
 	if _, err := s.collection(typ); err != nil {

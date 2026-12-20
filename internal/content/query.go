@@ -83,8 +83,13 @@ func (s *Service) ListPage(ctx context.Context, typ string, publicOnly bool, q L
 		}
 	}
 	typed := make(map[string]any, len(q.Filter))
-	for name, raw := range q.Filter {
-		v, msg := coll.ParseFilter(name, raw)
+	names := make([]string, 0, len(q.Filter))
+	for name := range q.Filter {
+		names = append(names, name)
+	}
+	sort.Strings(names) // a fixed order keeps the problem list stable
+	for _, name := range names {
+		v, msg := coll.ParseFilter(name, q.Filter[name])
 		if msg != "" {
 			problems = append(problems, schema.FieldError{Field: "filter[" + name + "]", Message: msg})
 			continue

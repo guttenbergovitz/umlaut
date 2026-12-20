@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -35,7 +36,13 @@ func parseListQuery(r *http.Request) (content.ListQuery, []fieldProblem) {
 		q.Sort, q.Desc = name, desc
 	}
 	q.Cursor = values.Get("cursor")
-	for key, vals := range values {
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys) // a fixed order keeps the problem list stable
+	for _, key := range keys {
+		vals := values[key]
 		rest, ok := strings.CutPrefix(key, "filter[")
 		if !ok {
 			continue
