@@ -42,6 +42,11 @@ tasks:
     cmds:
       - go test -race -count=1 ./...
 
+  test:shuffle:
+    desc: Run tests in random order to find order dependence; the seed is printed for replay
+    cmds:
+      - go test -race -count=1 -v -shuffle=on ./...
+
   vuln:
     desc: Report known vulnerabilities that the code can reach
     cmds:
