@@ -15,3 +15,13 @@ collections:
         type: number
       featured:
         type: boolean
+      status:
+        type: select
+        options: [draft, review, approved]
+      publish_on:
+        type: date
+      updated_at:
+        type: datetime
+      url_name:
+        type: slug
+        max_length: 80
