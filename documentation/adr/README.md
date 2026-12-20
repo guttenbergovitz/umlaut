@@ -24,3 +24,4 @@ Routine implementation choices do not need one.
 | 0003 | Test-first development with behaviour-named tests | Accepted |
 | 0004 | Content types defined in YAML | Accepted |
 | 0005 | In-memory repository behind an interface for the proof of concept | Accepted |
+| 0006 | A single admin token for the proof of concept | Accepted |

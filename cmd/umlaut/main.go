@@ -21,6 +21,9 @@ func main() {
 // run parses args and writes the result to out. It returns an error for
 // anything it does not handle, so the caller decides how to exit.
 func run(args []string, out io.Writer) error {
+	if len(args) > 0 && args[0] == "serve" {
+		return runServe(args[1:], out)
+	}
 	fs := flag.NewFlagSet("umlaut", flag.ContinueOnError)
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {
@@ -30,5 +33,5 @@ func run(args []string, out io.Writer) error {
 		_, err := fmt.Fprintf(out, "umlaut %s\n", version)
 		return err
 	}
-	return fmt.Errorf("nothing to do yet; try --version")
+	return fmt.Errorf("unknown command; try --version or serve --schema <file>")
 }
