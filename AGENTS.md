@@ -225,4 +225,6 @@ report the output instead of working around it.
 ### Tooling
 
 - Agent skills (`.agents/`) and cursor rules (`.cursor/rules/`) are tracked.
+- Go guidance for this repository is in `.agents/skills/go-idioms/SKILL.md`. Read it before
+  writing or reviewing Go code.
 - Local agent hooks and settings (`.claude/`, `.codex/`, `.cursor/hooks.json`) are not tracked.
