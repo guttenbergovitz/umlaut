@@ -33,6 +33,12 @@ Without `UMLAUT_ADMIN_TOKEN`, writes are disabled.
 
 ## Quality gates
 
+Install the linter once, globally, at the version the Taskfile pins:
+
+```sh
+task tools:install    # puts golangci-lint in GOBIN (usually ~/go/bin)
+```
+
 ```sh
 task check    # formatting, vet, golangci-lint, tests with -race, govulncheck
 ```
