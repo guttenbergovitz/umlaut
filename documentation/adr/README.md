@@ -26,3 +26,4 @@ Routine implementation choices do not need one.
 | 0005 | In-memory repository behind an interface for the proof of concept | Accepted |
 | 0006 | A single admin token for the proof of concept | Accepted |
 | 0007 | SQLite driver for the durable store | Accepted |
+| 0008 | Multiple storage backends behind one repository contract | Proposed |
