@@ -1,0 +1,127 @@
+// Package schema loads the content model and validates records against it.
+// The model format is the contract in contracts/content-types.example.yaml (ADR 0004).
+package schema
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"sort"
+	"unicode/utf8"
+
+	"gopkg.in/yaml.v3"
+)
+
+// FieldType names the kind of value a field holds.
+type FieldType string
+
+const (
+	Text     FieldType = "text"
+	Textarea FieldType = "textarea"
+	Number   FieldType = "number"
+	Boolean  FieldType = "boolean"
+)
+
+// Field describes one field of a collection.
+type Field struct {
+	Type      FieldType `yaml:"type"`
+	Required  bool      `yaml:"required"`
+	MaxLength int       `yaml:"max_length"`
+}
+
+// Collection is a named set of fields.
+type Collection struct {
+	Name   string           `yaml:"name"`
+	Fields map[string]Field `yaml:"fields"`
+}
+
+// Model is the whole content model.
+type Model struct {
+	Collections map[string]Collection `yaml:"collections"`
+}
+
+// FieldError reports one invalid field in a record.
+type FieldError struct {
+	Field   string
+	Message string
+}
+
+func (e FieldError) Error() string { return e.Field + ": " + e.Message }
+
+// Load parses and checks a content model. Unknown keys are rejected so that a
+// misspelt option fails loudly instead of being ignored.
+func Load(data []byte) (*Model, error) {
+	var model Model
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(&model); err != nil {
+		return nil, fmt.Errorf("parse content model: %w", err)
+	}
+	if len(model.Collections) == 0 {
+		return nil, errors.New("content model has no collections")
+	}
+	for cname, c := range model.Collections {
+		for fname, f := range c.Fields {
+			switch f.Type {
+			case Text, Textarea, Number, Boolean:
+			default:
+				return nil, fmt.Errorf("collection %s field %s: unknown type %q", cname, fname, f.Type)
+			}
+			if f.MaxLength < 0 {
+				return nil, fmt.Errorf("collection %s field %s: max_length must not be negative", cname, fname)
+			}
+		}
+	}
+	return &model, nil
+}
+
+// Validate checks a record against the collection. It returns every problem it
+// finds, ordered by field name. Fields that are not in the collection are not
+// reported here; the API layer rejects them.
+func (c Collection) Validate(record map[string]any) []FieldError {
+	names := make([]string, 0, len(c.Fields))
+	for name := range c.Fields {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	var errs []FieldError
+	for _, name := range names {
+		f := c.Fields[name]
+		v, present := record[name]
+		if !present || v == nil || v == "" {
+			if f.Required {
+				errs = append(errs, FieldError{name, "is required"})
+			}
+			continue
+		}
+		if msg := checkValue(f, v); msg != "" {
+			errs = append(errs, FieldError{name, msg})
+		}
+	}
+	return errs
+}
+
+func checkValue(f Field, v any) string {
+	switch f.Type {
+	case Text, Textarea:
+		s, ok := v.(string)
+		if !ok {
+			return "expected " + string(f.Type) + " (a string)"
+		}
+		if f.MaxLength > 0 && utf8.RuneCountInString(s) > f.MaxLength {
+			return fmt.Sprintf("is longer than %d characters", f.MaxLength)
+		}
+	case Number:
+		switch v.(type) {
+		case float64, int, int64:
+		default:
+			return "expected number"
+		}
+	case Boolean:
+		if _, ok := v.(bool); !ok {
+			return "expected boolean"
+		}
+	}
+	return ""
+}
