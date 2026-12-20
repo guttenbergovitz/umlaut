@@ -6,7 +6,9 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"regexp"
 	"sort"
+	"time"
 	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
@@ -20,13 +22,22 @@ const (
 	Textarea FieldType = "textarea"
 	Number   FieldType = "number"
 	Boolean  FieldType = "boolean"
+	Select   FieldType = "select"
+	Date     FieldType = "date"
+	Datetime FieldType = "datetime"
+	Slug     FieldType = "slug"
 )
+
+// slugPattern allows lowercase words joined by single hyphens.
+var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // Field describes one field of a collection.
 type Field struct {
 	Type      FieldType `yaml:"type"`
 	Required  bool      `yaml:"required"`
 	MaxLength int       `yaml:"max_length"`
+	// Options lists the values a select field accepts. Only select uses it.
+	Options []string `yaml:"options"`
 }
 
 // Collection is a named set of fields.
@@ -63,7 +74,11 @@ func Load(data []byte) (*Model, error) {
 	for cname, c := range model.Collections {
 		for fname, f := range c.Fields {
 			switch f.Type {
-			case Text, Textarea, Number, Boolean:
+			case Text, Textarea, Number, Boolean, Date, Datetime, Slug:
+			case Select:
+				if len(f.Options) == 0 {
+					return nil, fmt.Errorf("collection %s field %s: select needs options", cname, fname)
+				}
 			default:
 				return nil, fmt.Errorf("collection %s field %s: unknown type %q", cname, fname, f.Type)
 			}
@@ -121,6 +136,41 @@ func checkValue(f Field, v any) string {
 	case Boolean:
 		if _, ok := v.(bool); !ok {
 			return "expected boolean"
+		}
+	case Select:
+		s, ok := v.(string)
+		if !ok {
+			return "expected a string"
+		}
+		for _, o := range f.Options {
+			if s == o {
+				return ""
+			}
+		}
+		return "is not one of the options"
+	case Date:
+		s, ok := v.(string)
+		if !ok {
+			return "expected a date (YYYY-MM-DD)"
+		}
+		if _, err := time.Parse("2006-01-02", s); err != nil {
+			return "expected a date (YYYY-MM-DD)"
+		}
+	case Datetime:
+		s, ok := v.(string)
+		if !ok || len(s) == 0 || s[len(s)-1] != 'Z' {
+			return "expected a UTC datetime (RFC 3339, ending in Z)"
+		}
+		if _, err := time.Parse(time.RFC3339, s); err != nil {
+			return "expected a UTC datetime (RFC 3339, ending in Z)"
+		}
+	case Slug:
+		s, ok := v.(string)
+		if !ok || !slugPattern.MatchString(s) {
+			return "expected a slug (lowercase letters, digits and single hyphens)"
+		}
+		if f.MaxLength > 0 && len(s) > f.MaxLength {
+			return fmt.Sprintf("is longer than %d characters", f.MaxLength)
 		}
 	}
 	return ""
