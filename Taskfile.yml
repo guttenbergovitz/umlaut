@@ -1,0 +1,37 @@
+version: '3'
+
+vars:
+  VERSION:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+  # Pinned so every run checks against the same vulnerability database format.
+  GOVULNCHECK: golang.org/x/vuln/cmd/govulncheck@v1.1.4
+
+tasks:
+  fmt:
+    desc: Fail if gofmt would change any file
+    cmds:
+      - test -z "$(gofmt -l .)"
+
+  vet:
+    desc: Run go vet
+    cmds:
+      - go vet ./...
+
+  test:
+    desc: Run tests with the race detector
+    cmds:
+      - go test -race -count=1 ./...
+
+  vuln:
+    desc: Report known vulnerabilities that the code can reach
+    cmds:
+      - go run {{.GOVULNCHECK}} ./...
+
+  build:
+    desc: Build the umlaut binary into bin/
+    cmds:
+      - go build -trimpath -ldflags "-s -w -X main.version={{.VERSION}}" -o bin/umlaut ./cmd/umlaut
+
+  check:
+    desc: Run every quality gate
+    deps: [fmt, vet, test, vuln]

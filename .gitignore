@@ -1,0 +1,13 @@
+
+# Beads / Dolt files (added by bd init)
+.dolt/
+*.db
+.beads-credential-key
+.beads/proxieddb/
+*.gate.lock*
+
+# Agent tool settings and hooks stay local, as in Seder. Skills and cursor rules are tracked.
+.claude/
+.codex/
+.cursor/hooks.json
+bin/
