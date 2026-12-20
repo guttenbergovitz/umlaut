@@ -1,6 +1,6 @@
 # ADR 0007: SQLite driver for the durable store
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-20
 
 ## Context
@@ -31,15 +31,14 @@ measurements are in `documentation/research/0001-sqlite-driver-spike.md`.
 - Costs and risks: requires cgo and a C toolchain. Static cross-compilation for each
   platform needs extra work, against the single-binary goal in ADR 0001.
 
-## Decision (proposed)
+## Decision
 
 Use option A. It keeps cgo out of the build and has the smallest set of third-party
 packages in the binary of the pure-Go options. The binary size is the cost, and the
 decision is revisited if size becomes a problem for users.
 
-Accepting this ADR needs the team's agreement, because it trades binary size against
-dependency count and build simplicity. Once accepted, implement behind the existing
-`content.Repository` interface and run the same contract tests as the memory store.
+Implement behind the existing `content.Repository` interface and run the same contract
+tests as the memory store.
 
 ## Consequences
 
