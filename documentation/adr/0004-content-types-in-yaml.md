@@ -6,7 +6,7 @@
 ## Context
 
 Editors and developers need one readable definition of the content model. The
-definition should be reviewed and versioned with the code, like Seder's model.
+definition should be reviewed and versioned with the code.
 
 ## Options considered
 
@@ -25,9 +25,7 @@ definition should be reviewed and versioned with the code, like Seder's model.
 
 ## Decision
 
-Use option B. The format follows Seder's ADR 0004 closely enough that a model can be
-moved between the two, and differs where the proof of concept needs fewer features.
-The parser is `gopkg.in/yaml.v3`, the only dependency the proof of concept adds.
+Use option B. The format is defined by `contracts/content-types.example.yaml`. The parser is `gopkg.in/yaml.v3`, the only dependency the proof of concept adds.
 
 ## Consequences
 

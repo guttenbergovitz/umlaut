@@ -214,7 +214,7 @@ report the output instead of working around it.
 
 ### Git
 
-- Gitflow, as in the Seder repository: `main` for releases, `develop` for integration.
+- Gitflow: `main` for releases, `develop` for integration.
 - Create a `feat/`, `fix/`, `chore/`, `docs/` or `test/` branch from `develop` before the
   first commit. Never commit on `develop` or `main` directly.
 - Semantic commit subjects (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`).
@@ -238,6 +238,8 @@ report the output instead of working around it.
 
 ### Tooling
 
+- Do not add developer tools to `go.mod` with the `tool` directive. It pulls a large module
+  graph into every checkout. Run tools at a pinned version from the Taskfile instead.
 - Agent skills (`.agents/`) and cursor rules (`.cursor/rules/`) are tracked.
 - Go guidance for this repository is in `.agents/skills/go-idioms/SKILL.md`. Read it before
   writing or reviewing Go code.

@@ -5,10 +5,9 @@
 
 ## Context
 
-umlaut is a new content management system with the same product shape as Seder: a
-headless CMS with a YAML content model, editorial workflow, REST and GraphQL access,
-and a single binary. Seder is written in Rust. The team wants a smaller dependency
-footprint, fast builds, and a dependency graph that is easy to audit.
+umlaut is a headless content management system with a YAML content model, editorial
+workflow, REST and GraphQL access, and a single binary. The team wants a small
+dependency footprint, fast builds, and a dependency graph that is easy to audit.
 
 ## Options considered
 
@@ -23,7 +22,6 @@ footprint, fast builds, and a dependency graph that is easy to audit.
 ### Option B: Rust
 
 - Benefits: compile-time enforcement of states and policies. Lower memory use.
-  Seder already exists in Rust.
 - Costs and risks: slow builds in a large dependency graph. A larger transitive
   dependency tree to audit. Async adds a second programming model.
 
