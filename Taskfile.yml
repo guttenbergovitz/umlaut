@@ -17,6 +17,11 @@ tasks:
     cmds:
       - go vet ./...
 
+  lint:
+    desc: Run golangci-lint with the pinned tool from go.mod
+    cmds:
+      - go tool golangci-lint run ./...
+
   test:
     desc: Run tests with the race detector
     cmds:
@@ -34,4 +39,4 @@ tasks:
 
   check:
     desc: Run every quality gate
-    deps: [fmt, vet, test, vuln]
+    deps: [fmt, vet, lint, test, vuln]
