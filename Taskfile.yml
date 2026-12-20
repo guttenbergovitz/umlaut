@@ -5,6 +5,8 @@ vars:
     sh: git describe --tags --always --dirty 2>/dev/null || echo dev
   # Pinned so every run checks against the same vulnerability database format.
   GOVULNCHECK: golang.org/x/vuln/cmd/govulncheck@v1.1.4
+  # Run by version, not added to go.mod, so developer tools do not enlarge the module graph.
+  GOLANGCI: github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 
 tasks:
   fmt:
@@ -18,9 +20,9 @@ tasks:
       - go vet ./...
 
   lint:
-    desc: Run golangci-lint with the pinned tool from go.mod
+    desc: Run golangci-lint at the pinned version
     cmds:
-      - go tool golangci-lint run ./...
+      - go run {{.GOLANGCI}} run ./...
 
   test:
     desc: Run tests with the race detector

@@ -5,7 +5,7 @@
 
 ## Context
 
-Seder's correctness depends on rules such as who may read a record, what publication
+Correctness depends on rules such as who may read a record, what publication
 means, and how validation rejects bad input. Those rules are easy to break and hard
 to see in review.
 
