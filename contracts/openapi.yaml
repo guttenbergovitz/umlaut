@@ -1,0 +1,172 @@
+openapi: 3.1.0
+info:
+  title: umlaut content API
+  version: 0.1.0
+  description: |
+    Proof-of-concept REST surface (ADR 0002). Reads are public and show published
+    records only. Writes and reads that include drafts need the admin bearer token
+    (ADR 0006). Response shapes are checked against contracts/api/record.example.json.
+servers:
+  - url: http://127.0.0.1:3000
+paths:
+  /api/v1/{type}:
+    parameters:
+      - $ref: '#/components/parameters/Type'
+    get:
+      summary: List records of a collection
+      operationId: listRecords
+      responses:
+        '200':
+          description: Records, ordered by id. Drafts are included only for the admin token.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Record'
+        '404':
+          $ref: '#/components/responses/UnknownType'
+    post:
+      summary: Create a draft record
+      operationId: createRecord
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '201':
+          description: The new draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+        '400':
+          description: The record does not match the model. The body lists each problem.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '404':
+          $ref: '#/components/responses/UnknownType'
+  /api/v1/{type}/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Type'
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Read one record
+      operationId: getRecord
+      responses:
+        '200':
+          description: The record. A draft is returned only for the admin token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+        '404':
+          description: Not found, or a draft read without the admin token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/{type}/{id}/publish:
+    parameters:
+      - $ref: '#/components/parameters/Type'
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Publish a record
+      operationId: publishRecord
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: The published record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    adminToken:
+      type: http
+      scheme: bearer
+  parameters:
+    Type:
+      name: type
+      in: path
+      required: true
+      schema:
+        type: string
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    Unauthorised:
+      description: Missing or wrong admin token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnknownType:
+      description: The collection is not in the content model.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Record:
+      type: object
+      required: [id, type, published, data]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        published:
+          type: boolean
+        data:
+          type: object
+          additionalProperties: true
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+    ValidationError:
+      type: object
+      required: [error, fields]
+      properties:
+        error:
+          type: string
+        fields:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string

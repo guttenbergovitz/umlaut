@@ -38,10 +38,11 @@ Use option B:
 3. Refactor with the tests green.
 
 Test names follow the form `Test<Subject>_<Behaviour>`, for example
-`TestPublish_RejectsDraftWithoutRequiredTitle`. Where a test covers a scenario, use
-subtests named `given ... when ... then ...`.
+`TestPublish_RejectsDraftWithoutRequiredTitle`. A test that needs several steps may use
+subtests, each named for the behaviour it checks.
 
-Option C is revisited if non-developers need to read and review specifications.
+Option C is revisited if non-developers need to read and review specifications. The
+`given/when/then` form is not required; the test name carries the behaviour.
 
 ## Consequences
 
