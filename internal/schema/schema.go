@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strconv"
 	"time"
 	"unicode/utf8"
 
@@ -174,4 +175,35 @@ func checkValue(f Field, v any) string {
 		}
 	}
 	return ""
+}
+
+// ParseFilter turns the text of a filter into the typed value of the named field, the
+// way the field would hold it. It returns the reason when the text cannot be that value.
+func (c Collection) ParseFilter(name, raw string) (any, string) {
+	f, ok := c.Fields[name]
+	if !ok {
+		return nil, "is not a field of this type"
+	}
+	var v any = raw
+	switch f.Type {
+	case Number:
+		n, err := strconv.ParseFloat(raw, 64)
+		if err != nil {
+			return nil, "expected number"
+		}
+		v = n
+	case Boolean:
+		switch raw {
+		case "true":
+			v = true
+		case "false":
+			v = false
+		default:
+			return nil, "expected boolean"
+		}
+	}
+	if msg := checkValue(f, v); msg != "" {
+		return nil, msg
+	}
+	return v, ""
 }

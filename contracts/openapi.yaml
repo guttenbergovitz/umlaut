@@ -15,19 +15,33 @@ paths:
     get:
       summary: List records of a collection
       operationId: listRecords
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Filter'
       responses:
         '200':
-          description: Records, ordered by id. Drafts are included only for the admin token.
+          description: One page of records. Drafts are included only for the admin token.
           content:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [items, next_cursor]
                 properties:
                   items:
                     type: array
                     items:
                       $ref: '#/components/schemas/Record'
+                  next_cursor:
+                    description: Pass as cursor to read the next page. Null on the last page.
+                    type: [string, 'null']
+        '400':
+          description: A parameter is invalid. The body lists each problem.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
         '404':
           $ref: '#/components/responses/UnknownType'
     post:
@@ -171,6 +185,40 @@ components:
       required: true
       schema:
         type: string
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Page size, from 1 to 100. Defaults to 50.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: next_cursor of the previous page. Opaque; do not construct it.
+      schema:
+        type: string
+    Sort:
+      name: sort
+      in: query
+      required: false
+      description: Field to order by. Prefix with - for descending. Orders by id when omitted.
+      schema:
+        type: string
+    Filter:
+      name: filter
+      in: query
+      required: false
+      description: Keep records whose field equals the value, for example filter[status]=live.
+      style: deepObject
+      explode: true
+      schema:
+        type: object
+        additionalProperties:
+          type: string
   responses:
     Unauthorised:
       description: Missing or wrong admin token.

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
+	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
 
 // maxBodyBytes caps the size of a request body.
@@ -55,16 +56,25 @@ func (h *handler) isAdmin(r *http.Request) bool {
 }
 
 func (h *handler) list(w http.ResponseWriter, r *http.Request) {
-	items, err := h.svc.List(r.Context(), r.PathValue("type"), !h.isAdmin(r))
+	q, problems := parseListQuery(r)
+	if len(problems) > 0 {
+		writeProblems(w, problems)
+		return
+	}
+	page, err := h.svc.ListPage(r.Context(), r.PathValue("type"), !h.isAdmin(r), q)
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	out := make([]recordJSON, 0, len(items))
-	for _, rec := range items {
+	out := make([]recordJSON, 0, len(page.Items))
+	for _, rec := range page.Items {
 		out = append(out, toJSON(rec))
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": out})
+	var next any // null on the last page
+	if page.NextCursor != "" {
+		next = page.NextCursor
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": out, "next_cursor": next})
 }
 
 func (h *handler) get(w http.ResponseWriter, r *http.Request) {
@@ -149,13 +159,12 @@ func toJSON(rec content.Record) recordJSON {
 
 func writeServiceError(w http.ResponseWriter, err error) {
 	var verr *content.ValidationError
+	var qerr *content.QueryError
 	switch {
 	case errors.As(err, &verr):
-		problems := make([]fieldProblem, 0, len(verr.Errors))
-		for _, fe := range verr.Errors {
-			problems = append(problems, fieldProblem(fe))
-		}
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid record", "fields": problems})
+		writeProblems(w, toProblems(verr.Errors))
+	case errors.As(err, &qerr):
+		writeProblems(w, toProblems(qerr.Errors))
 	case errors.Is(err, content.ErrUnknownType):
 		writeError(w, http.StatusNotFound, "unknown content type")
 	case errors.Is(err, content.ErrNotFound):
@@ -164,6 +173,25 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		// The cause is not sent to the caller; it may name internal details.
 		writeError(w, http.StatusInternalServerError, "internal error")
 	}
+}
+
+func toProblems(errs []schema.FieldError) []fieldProblem {
+	out := make([]fieldProblem, 0, len(errs))
+	for _, fe := range errs {
+		out = append(out, fieldProblem(fe))
+	}
+	return out
+}
+
+// writeProblems answers 400 with each problem with a field. The error names the kind of
+// problem: a list query or a record.
+func writeProblems(w http.ResponseWriter, problems []fieldProblem) {
+	msg := "invalid record"
+	if len(problems) > 0 && (problems[0].Field == "limit" || problems[0].Field == "sort" ||
+		problems[0].Field == "query" || strings.HasPrefix(problems[0].Field, "filter[") || problems[0].Field == "cursor") {
+		msg = "invalid query"
+	}
+	writeJSON(w, http.StatusBadRequest, map[string]any{"error": msg, "fields": problems})
 }
 
 func writeError(w http.ResponseWriter, status int, msg string) {
