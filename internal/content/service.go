@@ -38,6 +38,51 @@ func (s *Service) Create(ctx context.Context, typ string, data map[string]any) (
 	if err != nil {
 		return Record{}, err
 	}
+	if verr := checkData(coll, data); verr != nil {
+		return Record{}, verr
+	}
+	return s.repo.Insert(ctx, Record{Type: typ, Data: data})
+}
+
+// Update replaces the data of an existing record. The ID and the published state are
+// kept. Data that does not match the model is refused and the stored record is unchanged.
+func (s *Service) Update(ctx context.Context, typ, id string, data map[string]any) (Record, error) {
+	coll, err := s.collection(typ)
+	if err != nil {
+		return Record{}, err
+	}
+	if verr := checkData(coll, data); verr != nil {
+		return Record{}, verr
+	}
+	rec, err := s.repo.Get(ctx, typ, id)
+	if err != nil {
+		return Record{}, err
+	}
+	rec.Data = data
+	if err := s.repo.Update(ctx, rec); err != nil {
+		return Record{}, err
+	}
+	return rec, nil
+}
+
+// Unpublish returns a record to draft. Admins can still read it.
+func (s *Service) Unpublish(ctx context.Context, typ, id string) (Record, error) {
+	if _, err := s.collection(typ); err != nil {
+		return Record{}, err
+	}
+	rec, err := s.repo.Get(ctx, typ, id)
+	if err != nil {
+		return Record{}, err
+	}
+	rec.Published = false
+	if err := s.repo.Update(ctx, rec); err != nil {
+		return Record{}, err
+	}
+	return rec, nil
+}
+
+// checkData reports every field that is undefined or does not match the collection.
+func checkData(coll schema.Collection, data map[string]any) error {
 	var problems []schema.FieldError
 	for name := range data {
 		if _, ok := coll.Fields[name]; !ok {
@@ -46,9 +91,9 @@ func (s *Service) Create(ctx context.Context, typ string, data map[string]any) (
 	}
 	problems = append(problems, coll.Validate(data)...)
 	if len(problems) > 0 {
-		return Record{}, &ValidationError{Errors: problems}
+		return &ValidationError{Errors: problems}
 	}
-	return s.repo.Insert(ctx, Record{Type: typ, Data: data})
+	return nil
 }
 
 // Get returns one record. With publicOnly set, drafts are reported as ErrNotFound.

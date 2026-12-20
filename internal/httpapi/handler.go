@@ -23,7 +23,9 @@ func NewHandler(svc *content.Service, adminToken string) http.Handler {
 	mux.HandleFunc("GET /api/v1/{type}", h.list)
 	mux.HandleFunc("POST /api/v1/{type}", h.create)
 	mux.HandleFunc("GET /api/v1/{type}/{id}", h.get)
+	mux.HandleFunc("PUT /api/v1/{type}/{id}", h.update)
 	mux.HandleFunc("POST /api/v1/{type}/{id}/publish", h.publish)
+	mux.HandleFunc("POST /api/v1/{type}/{id}/unpublish", h.unpublish)
 	return mux
 }
 
@@ -98,6 +100,37 @@ func (h *handler) publish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rec, err := h.svc.Publish(r.Context(), r.PathValue("type"), r.PathValue("id"))
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toJSON(rec))
+}
+
+func (h *handler) update(w http.ResponseWriter, r *http.Request) {
+	if !h.isAdmin(r) {
+		writeError(w, http.StatusUnauthorized, "unauthorised")
+		return
+	}
+	var data map[string]any
+	if err := decodeBody(w, r, &data); err != nil {
+		writeError(w, http.StatusBadRequest, "malformed JSON body")
+		return
+	}
+	rec, err := h.svc.Update(r.Context(), r.PathValue("type"), r.PathValue("id"), data)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toJSON(rec))
+}
+
+func (h *handler) unpublish(w http.ResponseWriter, r *http.Request) {
+	if !h.isAdmin(r) {
+		writeError(w, http.StatusUnauthorized, "unauthorised")
+		return
+	}
+	rec, err := h.svc.Unpublish(r.Context(), r.PathValue("type"), r.PathValue("id"))
 	if err != nil {
 		writeServiceError(w, err)
 		return

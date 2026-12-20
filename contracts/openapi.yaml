@@ -79,6 +79,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+    put:
+      summary: Replace the data of a record
+      operationId: updateRecord
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: The updated record. Its published state is unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+        '400':
+          description: The data does not match the model. The body lists each problem.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/{type}/{id}/publish:
     parameters:
       - $ref: '#/components/parameters/Type'
@@ -103,6 +132,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/{type}/{id}/unpublish:
+    parameters:
+      - $ref: '#/components/parameters/Type'
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Return a record to draft
+      operationId: unpublishRecord
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: The record, now unpublished.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
 components:
   securitySchemes:
     adminToken:
@@ -130,6 +180,12 @@ components:
             $ref: '#/components/schemas/Error'
     UnknownType:
       description: The collection is not in the content model.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: No record with this ID in the collection.
       content:
         application/json:
           schema:
