@@ -1,191 +1,212 @@
 ---
 name: go-idioms
-description: Apply idiomatic Go error handling, context, concurrency, interface, testing and dependency practices in umlaut.
+description: Engineering instructions for writing, modifying and reviewing Go in umlaut, covering the 100 Go Mistakes list, idiomatic Go, tests, concurrency, and verification.
 ---
 
-# Go idioms
+# Go engineering instructions
 
-Use this guidance when writing or reviewing Go code in umlaut. Run `task check`
-after every change. Treat a failing gate as a failing change.
+Apply these instructions when writing, modifying or reviewing Go.
+Use only the sections relevant to the change.
+Preserve existing project contracts and keep unrelated cleanup out of the diff.
 
-## Errors
+## Before editing
 
-- Check every error where it occurs. Do not discard one with `_` unless the
-  reason is written next to it.
-- Wrap with `%w` when a caller may need to inspect the cause, and add context
-  that names the operation: `fmt.Errorf("load config %s: %w", path, err)`.
-- Compare with `errors.Is` and extract with `errors.As`. Do not match error
-  strings.
-- Return errors from library code. Do not `panic` for expected failures. Reserve
-  `panic` for programmer errors that cannot be recovered from, such as an
-  impossible internal state, and say why in a comment.
-- Keep the happy path at the left margin: handle the error and return early.
+1. Read the nearest module's `go.mod`, applicable workspace configuration,
+   CI commands, callers and tests. Identify the minimum supported Go version.
+2. State the observable outcome and the most likely failure case.
+   For a bug, reproduce it with a failing test where feasible.
+3. Identify who owns mutable data, who releases resources and what happens
+   if work stops halfway. Resolve ambiguity from callers and tests
+   before changing behaviour.
 
-## Context
+## Package and API design · #1–16, #42–47
 
-- Take `ctx context.Context` as the first parameter of any function that does
-  I/O, waits, or may run for a long time. Do not store a context in a struct.
-- Pass the caller's context down. Do not replace it with `context.Background()`
-  inside a request or command path.
-- Respect cancellation in loops and blocking calls: `select` on `ctx.Done()`.
+- Prefer a small concrete implementation. Introduce a narrow interface
+  at the consumer when it needs interchangeable behaviour.
+  Return concrete types by default.
+  Keep existing public interfaces compatible.
+- Use generics when multiple types share an algorithm and its invariants.
+  Confine `any` to genuinely dynamic boundaries.
+  Validate dynamic input before passing it into domain code.
+- Keep initialization explicit when it can fail or perform I/O.
+  Pass dependencies through constructors.
+  Keep helpers with the concept they implement.
+- Define what the zero value means.
+  A constructor alone cannot prevent `var x T`.
+  If zero is invalid, reject it at the boundary where using it
+  would cause harm. Test that path.
+- Use unexported fields to enforce invariants.
+  Expose meaningful operations.
+  Check which methods embedding promotes before making a field anonymous.
+- Use pointer receivers for mutation or identity.
+  Check value receivers for shallow copies of shared state.
+  Accept `io.Reader` or `io.Writer` when the caller can own the file.
+- Return early on failure.
+  Inspect nested `:=` for shadowed results, especially errors
+  observed by deferred cleanup.
+  Document exported behaviour, ownership and concurrency guarantees.
 
-## Concurrency
+## Data and iteration · #17–41
 
-- Every goroutine needs an owner that starts it, knows when it stops, and can
-  wait for it. A goroutine with no way to stop is a leak.
-- The sender closes a channel, never the receiver. Close each channel once.
-- Protect shared state with a `sync.Mutex` next to the data it guards. Document
-  what the lock covers when that is not obvious from the struct.
-- Run `go test -race`. A race report is a bug, even if the test passes.
-- Prefer a plain function call over a goroutine. Add concurrency only when the
-  work is independent, and measure when performance matters.
+- Check bounds before narrowing integers, multiplying durations
+  or computing allocation sizes.
+  Use explicit units and `0o` for octal.
+  Define rounding and precision for domain quantities.
+- Allocate length for indexed writes and capacity for append.
+  Store the result of `append`.
+  When returning a slice, decide whether the caller can mutate
+  its backing array.
+- Test alias-sensitive code with both spare and exhausted capacity.
+  A full slice expression limits append reuse but still permits
+  element mutation.
+  Clone when independent storage is required.
+  Deep-copy nested references only where isolation requires it.
+- Copy small retained views of large buffers when retention matters.
+  Clear obsolete pointer slots in custom in-place deletion code.
+  Bound long-lived maps and caches.
+- Use `len(s) == 0` for emptiness.
+  Preserve nil versus empty when the wire contract distinguishes them.
+  Use the two-result map lookup when zero is a valid value.
+  Sort keys for deterministic output.
+- To mutate slice elements, index the slice.
+  In `for _, v := range xs`, `&v` points to the iteration variable.
+  Use `&xs[i]` for the actual element.
+  Check which construct a nested `break` exits.
+- Distinguish byte offsets, Unicode code points and user-visible characters.
+  Test multibyte input.
+  Use `TrimPrefix` or `TrimSuffix` for literal tokens.
+  Use cutset trimming only for sets of characters.
 
-## Interfaces and types
+## Failure and cleanup · #45–54, #75–81
 
-- Define an interface where it is used, not where the type is implemented. Keep
-  it small: one to three methods.
-- Accept interfaces and return concrete types.
-- Do not add an interface for a single implementation until a second one or a
-  test needs it.
-- Use the zero value where it is useful. Use constructors only when the zero
-  value is not safe.
+- Return errors for expected failures.
+  Return literal `nil` for a successful error result.
+  A typed nil pointer inside an interface can make `err != nil`.
+- Include the operation and useful identifiers in errors.
+  Use `%w` when callers should inspect the cause.
+  Match with `errors.Is` or `errors.As`.
+  Log once where the failure is handled.
+- Register cleanup after successful acquisition.
+  Scope per-item cleanup to a helper when a loop would retain
+  open resources.
+  Deferred arguments are evaluated at registration.
+- Check finalization errors when they affect success,
+  especially flush, close after writes and commit.
+  Preserve the primary error if cleanup also fails.
+  Explain intentional error discards where the reason is unclear.
+- Process bytes returned by `Read` before handling a simultaneous error.
+  Bound reads of untrusted data.
+  For JSON, test missing fields, null, zero and large integers
+  where meaningful.
+  Reject trailing values for single-document protocols.
+- Reuse HTTP clients.
+  Set deadlines appropriate to the operation, including streaming.
+  Check HTTP status separately from transport errors.
+  Close response bodies on every successful transport path.
+  Return after terminal handler responses.
+- Reuse database pools.
+  Pass context to queries.
+  Close rows and check `rows.Err()` after iteration.
+  Keep transaction operations on the transaction handle,
+  defer rollback after begin and check commit before reporting success.
 
-## Packages and structure
+## Concurrency · #55–74
 
-- Commands live in `cmd/<name>`. Code that other packages should not import
-  goes under `internal/`.
-- Keep `main` thin: parse arguments, call a `run` function that returns an error,
-  and exit once.
-- No package-level mutable state and no work in `init()` beyond registration.
-  Pass dependencies explicitly.
+- Start sequentially.
+  Introduce concurrency for a specific latency, throughput
+  or lifecycle requirement.
+  Bound active work and queued work against downstream capacity.
+- For each goroutine, identify its owner, termination condition
+  and how completion is observed.
+  Trace cancellation while blocked on input, output and external I/O.
+  Test the case where the consumer leaves early.
+- Pass `context.Context` first for cancellable operations.
+  Propagate caller deadlines and invoke derived cancel functions.
+  Give detached jobs an explicit owner and independent termination policy.
+- Assign channel closure to the party that knows all sends have finished.
+  Check `ok` when closure matters.
+  A closed input stays ready.
+  Disable it with a nil channel or exit.
+  Never assume `select` prioritizes cancellation.
+- Use a mutex for shared invariants and channels for coordination
+  or ownership transfer.
+  Protect the entire check-and-update operation.
+  Avoid leaking mutable references after unlocking.
+  Keep callbacks and blocking I/O outside locks where possible.
+- Avoid concurrent append to shared slices.
+  Prefer independent result slots or one collector.
+  Never copy a used synchronization primitive,
+  including through a struct receiver.
+- With manual WaitGroup accounting, register work before launch
+  and defer completion inside the worker.
+  For grouped failures, define sibling cancellation
+  and wait for cleanup before returning.
 
-## Testing
+## Version-sensitive checks
 
-- Use table-driven tests when several cases share one assertion.
-- Call `t.Helper()` in helpers, and use `t.TempDir()` for files.
-- Test behaviour through exported functions where possible. Do not test private
-  details that the next refactor will change.
-- Tests use only the standard `testing` package unless the team approves a new
-  dependency.
+- With Go 1.22+ language semantics, loop variables declared by the loop
+  are per iteration.
+  Variables assigned with `=` can still be shared.
+  Check captured pointers and backing storage separately.
+  Avoid mechanical variable rebinding.
+- With Go 1.23 timer semantics, unreachable timers can be collected.
+  Check the main module and applicable runtime overrides
+  before diagnosing a leak.
+  Never poll timer readiness via channel length.
+  Distinguish recurring allocation cost from retained memory.
 
-## Dependencies and supply chain
+## Verification · #82–100
 
-- Prefer the standard library. Add a module only when it removes real work, and
-  say what it replaces in the commit message.
-- Each new dependency adds to the SBOM and to the `govulncheck` surface. Check
-  the license and the maintenance record before adding it.
-- Keep `go.mod` tidy with `go mod tidy`. Do not commit a `replace` directive
-  unless it is temporary and explained.
-- Keep the `go` line in `go.mod` at the latest stable patch release. A toolchain
-  update is its own change.
+1. Add focused regression tests.
+   Use table cases for related boundaries.
+   Synchronize concurrent tests with explicit events and bounded waits.
+   Avoid sleeps as proof of completion.
+   Use `httptest`, `testing/iotest` or fuzzing when they exercise
+   the failure directly.
 
-## Formatting and vet
+2. Format touched Go files with `gofmt`.
+   Run the repository's checks.
+   When no equivalent exists, run `go test ./...` and `go vet ./...`
+   from each affected module.
+   Respect documented integration-test prerequisites.
 
-- `gofmt` is the only formatter. Do not hand-format.
-- `go vet` findings are bugs until shown otherwise.
+3. For shared state or lifecycle changes, run `go test -race ./...`
+   where supported.
+   Exercise cancellation and partial failure.
+   Use `-shuffle=on` to investigate order dependence and record the seed.
+   A clean race run covers only executed paths.
 
-## Values and types
+4. For performance claims, compare repeated before/after benchmarks
+   with identical inputs and `-benchmem`.
+   Keep unrelated setup outside timing and ensure the result is consumed.
+   Profile the relevant workload before adding pooling, padding
+   or GC tuning.
+   For container workloads, record CPU quota and memory limit.
 
-- Know the zero value of every type you use. `nil` slices and maps read and append
-  safely; a nil map panics on write. Use `make` or a literal before writing to a map.
-- Do not rely on `nil` vs empty slice differences unless the API contract says so.
-  JSON encodes them differently: `null` vs `[]`. Decide once, at the boundary.
-- `append` may share a backing array. When you take a sub-slice and then append to
-  either, copy first if the two must not interfere.
-- A small sub-slice keeps a large backing array alive. Copy the part you keep.
-- Integer types overflow silently. Check ranges at input boundaries. Do not use `float`
-  for money; use integer minor units.
-- `len` of a string is bytes. Iterate with `range` for runes, and do not index a
-  string as if each index were a character.
-- Use `time.Duration` for durations. Write `5 * time.Second`, never `5000`.
+5. Inspect the final diff, including dependency changes.
+   Prefer the standard library when it meets the contract.
+   Justify new dependencies by the capability gained
+   and check transitive impact.
 
-## Control flow
+## Reporting
 
-- `range` copies each element into the loop variable. Modifying the copy does nothing;
-  index the slice or use a pointer when you mean to change it.
-- Map iteration order is random. Sort keys when output must be stable.
-- `break` inside `switch` or `select` leaves only that construct. Use a label when you
-  mean the loop.
-- Do not `defer` inside a loop that runs many times. Wrap the body in a function.
-- Since Go 1.22 each loop iteration has its own variable. Do not add copies such as
-  `v := v` to work around the old behaviour.
+- For implementation, report behaviour changed, checks actually run,
+  failures or skipped checks and residual risk.
+  Never claim an unexecuted check passed.
+- For review, lead with concrete defects in severity order.
+  Give file and line, triggering input or interleaving,
+  observable impact and a minimal regression test.
+  Label uncertain findings and separate optional style suggestions.
+  A book reference alone is insufficient evidence of a defect.
 
-## Shadowing and naming
+## References
 
-- `:=` in an inner block creates a new variable. A shadowed `err` is the most common
-  silent failure. The `shadow` vet check reports it; fix the finding, do not suppress it.
-- Keep names short where the scope is short and descriptive where it is wide.
-- Receiver names are short and consistent across the methods of one type.
-- Initialisms keep one case: `URL`, `ID`, `HTTPServer`, not `Url` or `Id`.
-- Package names are short, lowercase, and do not repeat the package path. Avoid
-  `util`, `common` and `helpers`.
+The numbers refer to Teiva Harsanyi's
+[100 Go Mistakes and How to Avoid Them](https://100go.co/).
 
-## API design
+This is a selective engineering policy with additional workflow guidance.
 
-- Do not add a getter or setter that only forwards a field. Export the field or give
-  the method a behaviour.
-- Do not return an interface from a constructor unless the concrete type must stay
-  hidden. Return the concrete type.
-- `any` tells the reader nothing. Use a specific type or a small interface.
-- Use functional options for optional configuration with more than two settings.
-  Use a config struct otherwise.
-- Generics are for code that is the same for many types. Do not use them when one type
-  is enough.
-- Document every exported identifier with a comment that starts with its name.
+For version-dependent behaviour consult:
 
-## Methods
-
-- Mixing value and pointer receivers on one type confuses callers and the method set.
-  Use a pointer receiver for any type that has one, unless the type is tiny and
-  immutable.
-- Do not copy a value that contains a `sync.Mutex` or `sync.WaitGroup`. `go vet`
-  reports copies; pass a pointer.
-- Calling a method on a nil pointer is legal. Check for nil inside the method only when
-  nil is a valid state.
-
-## Errors in practice
-
-- Error strings start lowercase and have no trailing punctuation. They are read inside
-  other messages: `load config: open x: no such file`.
-- Do not return an error and a value that is meaningless when the error is set. Return
-  the zero value.
-- Do not log an error and also return it. Do one or the other, at one level.
-- An `error` return wrapped in `%w` twice, or matched with `==`, breaks `errors.Is`.
-  Use `errors.Is` and `errors.As` on the wrapped chain.
-- `defer f.Close()` on a writer discards the close error. For files you wrote, check
-  the error from `Close`.
-- A `nilerr` finding means a `nil` check returns `nil` where an error was expected.
-  Check the logic, do not suppress it.
-
-## Concurrency in practice
-
-- `sync.WaitGroup.Add` runs before the goroutine starts, not inside it.
-- A nil channel blocks forever. In a `select`, a nil channel disables that case; use it
-  on purpose or not at all.
-- `time.After` in a loop creates a timer each pass that is not released until it fires.
-  Use one `time.Timer` and `Reset` it, or `time.NewTicker`.
-- Unbounded goroutines per request are a leak under load. Bound them with a semaphore
-  channel or `errgroup.SetLimit`.
-- Do not store a `context.Context` in a struct. Pass it.
-
-## Standard library in practice
-
-- `http.Client{}` with no `Timeout` waits forever. Set a timeout or a context deadline
-  on every outbound request.
-- Close `http.Response.Body` on every path, including non-2xx responses, and drain it
-  before close when you want the connection reused.
-- `sql.Rows` must be closed, and `rows.Err()` checked after the loop.
-- `json` encodes only exported fields. A field with `omitempty` is omitted when zero,
-  which may not be what the contract says.
-- Use `http.NewRequestWithContext`, not `http.NewRequest`, so cancellation reaches the
-  request.
-
-## Testing and performance
-
-- Benchmarks need `b.ResetTimer()` after setup and `b.ReportAllocs()` to be useful.
-- Do not measure without a profile. Run `go test -cpuprofile` or `pprof` first.
-- A test that depends on wall-clock time is flaky. Inject the clock.
-- Run `go test -race` for everything that touches goroutines, and keep `-count=1` so
-  results are not cached.
-- Allocations on hot paths are a design question, not a micro-optimisation. Fix the data
-  structure before rewriting the loop.
+- [Go 1.22 loop semantics](https://go.dev/doc/go1.22#language)
+- [Go 1.23 timers](https://go.dev/wiki/Go123Timer)
