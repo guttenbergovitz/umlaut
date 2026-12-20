@@ -222,6 +222,20 @@ report the output instead of working around it.
 - Merge with `--no-ff`, delete the branch, and push only when the user asks.
 - No remote is configured yet. Do not create a remote or push without asking.
 
+### Process
+
+- Contract first (ADR 0002). A change to the content model or to the API starts with its
+  contract in `contracts/`, in its own commit, before the code that implements it.
+- Test first (ADR 0003). Write a test for the behaviour and see it fail for the expected
+  reason. Then write the smallest code that passes it. Name tests after the behaviour:
+  `Test<Subject>_<Behaviour>`, and use `given/when/then` subtest names for scenarios.
+- A bug fix starts with a test that reproduces the bug.
+- A decision that changes structure, dependencies, data, the API or operations gets an ADR in
+  `documentation/adr/` before the implementation. Use the template and the process in
+  `documentation/adr/README.md`.
+- Describe the current state in `documentation/architecture/` and `documentation/reference/`.
+  Describe why in `documentation/adr/`. Do not write progress reports there; use beads.
+
 ### Tooling
 
 - Agent skills (`.agents/`) and cursor rules (`.cursor/rules/`) are tracked.

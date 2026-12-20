@@ -1,0 +1,26 @@
+# Architecture Decision Records
+
+ADRs explain decisions that affect the structure of the system or impose lasting
+costs: language, dependencies, storage, API and schema contracts, operations.
+Routine implementation choices do not need one.
+
+## Process
+
+1. Search existing ADRs for the same decision.
+2. Copy `0000-template.md` to the next four-digit number and a short kebab-case
+   title. Add the record to the table below.
+3. Record the context, the options, the decision and its consequences.
+4. Mark a new proposal `Proposed` and discuss it before implementation. When it
+   is accepted, change the status to `Accepted` and implement against it.
+5. Never erase a decision. When one changes, mark the old record
+   `Superseded by NNNN` and write a new one.
+
+## Records
+
+| Number | Title | Status |
+| --- | --- | --- |
+| 0001 | Go as the implementation language | Accepted |
+| 0002 | Contract-first: schemas and API contracts before code | Accepted |
+| 0003 | Test-first development with behaviour-named tests | Accepted |
+| 0004 | Content types defined in YAML | Accepted |
+| 0005 | In-memory repository behind an interface for the proof of concept | Accepted |
