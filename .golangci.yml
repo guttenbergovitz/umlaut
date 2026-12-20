@@ -1,0 +1,19 @@
+version: "2"
+
+# Lint rules that catch the mistakes in .agents/skills/go-idioms/SKILL.md.
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - gocritic
+    - noctx
+    - nilerr
+    - unparam
+    - contextcheck
+  settings:
+    govet:
+      enable:
+        - shadow
+  exclusions:
+    warn-unused: true
