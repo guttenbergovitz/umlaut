@@ -71,13 +71,13 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 	}
 	q := listQuery(r, t.coll, t.scope, s.user.ID)
 	if problems := hiddenProblems(q, t.rules); len(problems) > 0 {
-		h.page(w, r, http.StatusBadRequest, typ, typ, ui.ValidationAlert(problems)) //nolint:contextcheck // templ components take the request context at Render
+		h.page(w, r, http.StatusBadRequest, typ, typ, ui.ValidationAlert(problems))
 		return
 	}
 	page, err := h.data.ListPage(ctx, typ, false, q)
 	var qerr *content.QueryError
 	if errors.As(err, &qerr) {
-		h.page(w, r, http.StatusBadRequest, typ, typ, ui.ValidationAlert(queryMessages(qerr))) //nolint:contextcheck // templ components take the request context at Render
+		h.page(w, r, http.StatusBadRequest, typ, typ, ui.ValidationAlert(queryMessages(qerr)))
 		return
 	}
 	if err != nil {
@@ -101,7 +101,7 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 		next.Set("cursor", page.NextCursor)
 		v.Next = r.URL.Path + "?" + next.Encode()
 	}
-	h.page(w, r, http.StatusOK, typ, typ, recordsBody(v)) //nolint:contextcheck // templ components take the request context at Render
+	h.page(w, r, http.StatusOK, typ, typ, recordsBody(v))
 }
 
 // listQuery reads the list parameters from the URL. A bad limit is passed on as -1 so the
@@ -204,7 +204,7 @@ func (h *handler) page(w http.ResponseWriter, r *http.Request, status int, title
 		Account: ui.NavLink{Label: "My account", Href: "/admin/account", Icon: "user"},
 		CSRF:    s.csrf,
 		Body:    body,
-	})) //nolint:contextcheck // templ components take the request context at Render
+	}))
 }
 
 // nav builds the Content menu: every type the user may read, in name order.

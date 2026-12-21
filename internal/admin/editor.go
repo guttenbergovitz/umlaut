@@ -60,7 +60,7 @@ func (h *handler) newRecordForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := newEditorView(t.coll, t.rules, "New "+typ, "/admin/"+typ+"/new", s.csrf, nil, nil)
-	h.page(w, r, http.StatusOK, typ, typ, editorBody(v)) //nolint:contextcheck // templ components take the request context at Render
+	h.page(w, r, http.StatusOK, typ, typ, editorBody(v))
 }
 
 // createRecord saves a new record owned by the viewer, or shows the form again with the errors.
@@ -81,7 +81,7 @@ func (h *handler) createRecord(w http.ResponseWriter, r *http.Request) {
 	var verr *content.ValidationError
 	if errors.As(err, &verr) {
 		v := newEditorView(t.coll, t.rules, "New "+typ, "/admin/"+typ+"/new", s.csrf, raw, verr)
-		h.page(w, r, http.StatusUnprocessableEntity, typ, typ, editorBody(v)) //nolint:contextcheck // templ components take the request context at Render
+		h.page(w, r, http.StatusUnprocessableEntity, typ, typ, editorBody(v))
 		return
 	}
 	if err != nil {
@@ -118,7 +118,7 @@ func (h *handler) recordForm(w http.ResponseWriter, r *http.Request) {
 			v.Fields[i].ReadOnly = true
 		}
 	}
-	h.page(w, r, http.StatusOK, typ, typ, editorBody(v)) //nolint:contextcheck // templ components take the request context at Render
+	h.page(w, r, http.StatusOK, typ, typ, editorBody(v))
 }
 
 // updateRecord saves the editable fields of a record. Hidden and read-only fields keep their stored
@@ -156,7 +156,7 @@ func (h *handler) updateRecord(w http.ResponseWriter, r *http.Request) {
 	var verr *content.ValidationError
 	if errors.As(err, &verr) {
 		v := newEditorView(t.coll, t.rules, label(t.coll, rec, t.rules), "/admin/"+typ+"/"+id, s.csrf, raw, verr)
-		h.page(w, r, http.StatusUnprocessableEntity, typ, typ, editorBody(v)) //nolint:contextcheck // templ components take the request context at Render
+		h.page(w, r, http.StatusUnprocessableEntity, typ, typ, editorBody(v))
 		return
 	}
 	if err != nil {
