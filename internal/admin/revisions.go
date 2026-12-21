@@ -1,0 +1,167 @@
+package admin
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"net/http"
+	"strconv"
+
+	"github.com/guttenbergovitz/umlaut/internal/content"
+	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/ui"
+)
+
+// revisionsView is the revision history of one record, newest first.
+type revisionsView struct {
+	Heading       string
+	CSRF          string
+	RestoreAction string
+	Rows          []revisionRow
+	CanRestore    bool
+}
+
+// revisionRow is one saved version.
+type revisionRow struct {
+	Seq    int
+	When   string
+	Status string
+	Title  string
+}
+
+// revisionsPage lists the saved versions of a record. Anyone who can read the record can see its
+// history; restoring needs the update right.
+func (h *handler) revisionsPage(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	s := sessionFrom(ctx)
+	typ, id := r.PathValue("type"), r.PathValue("id")
+	t, err := h.loadTarget(ctx, s, typ, identity.ActionRead)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	rec, err := h.recordOf(ctx, t, id)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	canRestore, err := h.canAct(ctx, t, rec, identity.ActionUpdate)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	revs, err := h.data.Revisions(ctx, typ, id)
+	if err != nil {
+		h.fail(w, r, typ, fmt.Errorf("revisions of %s/%s: %w", typ, id, err))
+		return
+	}
+	v := revisionsView{
+		Heading:       "Revisions of " + label(t.coll, rec, t.rules),
+		CSRF:          s.csrf,
+		RestoreAction: "/admin/" + typ + "/" + id + "/restore",
+		CanRestore:    canRestore,
+	}
+	for i := len(revs) - 1; i >= 0; i-- {
+		rv := revs[i]
+		v.Rows = append(v.Rows, revisionRow{
+			Seq:    rv.Seq,
+			When:   rv.CreatedAt.UTC().Format("2006-01-02 15:04 UTC"),
+			Status: revisionStatus(rv),
+			Title:  label(t.coll, content.Record{Data: rv.Data}, t.rules),
+		})
+	}
+	h.page(w, r, http.StatusOK, typ, typ, revisionsBody(v))
+}
+
+// revisionStatus says what a saved version was when it was written.
+func revisionStatus(rv content.Revision) string {
+	switch {
+	case rv.Publication:
+		return "Published"
+	case rv.Published:
+		return "Edit of live record"
+	default:
+		return "Draft"
+	}
+}
+
+// restoreRevision writes an earlier version back as a new revision. Fields the viewer cannot write
+// keep their current value, so restoring never changes what the viewer could not change.
+func (h *handler) restoreRevision(w http.ResponseWriter, r *http.Request) {
+	s := sessionFrom(r.Context())
+	typ, id := r.PathValue("type"), r.PathValue("id")
+	if err := h.writeForm(r, s); err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	seq, err := strconv.Atoi(r.PostForm.Get("seq"))
+	if err != nil {
+		h.fail(w, r, typ, errMalformed)
+		return
+	}
+	t, err := h.loadTarget(r.Context(), s, typ, identity.ActionUpdate)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	rec, err := h.recordOf(r.Context(), t, id)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	rv, ok, err := findRevision(r.Context(), h, typ, id, seq)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	if !ok {
+		h.fail(w, r, typ, errNoRecord)
+		return
+	}
+	_, err = h.data.Update(r.Context(), typ, id, restoreValues(t.rules, rec.Data, rv.Data))
+	var verr *content.ValidationError
+	if errors.As(err, &verr) {
+		h.page(w, r, http.StatusUnprocessableEntity, typ, typ, ui.Alert(ui.AlertProps{Message: "This version no longer fits the content model and cannot be restored."}))
+		return
+	}
+	if err != nil {
+		h.fail(w, r, typ, fmt.Errorf("restore %s/%s: %w", typ, id, err))
+		return
+	}
+	http.Redirect(w, r, "/admin/"+typ+"/"+id, http.StatusSeeOther)
+}
+
+// findRevision returns the saved version with the given number, and whether it exists.
+func findRevision(ctx context.Context, h *handler, typ, id string, seq int) (content.Revision, bool, error) {
+	revs, err := h.data.Revisions(ctx, typ, id)
+	if err != nil {
+		return content.Revision{}, false, fmt.Errorf("revisions of %s/%s: %w", typ, id, err)
+	}
+	for _, rv := range revs {
+		if rv.Seq == seq {
+			return rv, true, nil
+		}
+	}
+	return content.Revision{}, false, nil
+}
+
+// restoreValues is the data a restore writes: the saved version, except for hidden and read-only
+// fields, which keep their current value (or stay absent).
+func restoreValues(rules map[string]identity.FieldRule, current, saved map[string]any) map[string]any {
+	out := maps.Clone(saved)
+	if out == nil {
+		out = map[string]any{}
+	}
+	for name, rule := range rules {
+		if rule != identity.FieldHidden && rule != identity.FieldReadOnly {
+			continue
+		}
+		if v, ok := current[name]; ok {
+			out[name] = v
+		} else {
+			delete(out, name)
+		}
+	}
+	return out
+}
