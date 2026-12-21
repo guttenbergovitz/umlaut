@@ -7,7 +7,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 )
 
-// RunAudit checks the audit part of the identity contract (ADR 0072 of the reference).
+// RunAudit checks the audit part of the identity contract (ADR 0012).
 func RunAudit(t *testing.T, newRepo func(t *testing.T) identity.Repository) {
 	t.Helper()
 	ctx := context.Background()

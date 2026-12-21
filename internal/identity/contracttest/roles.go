@@ -8,7 +8,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 )
 
-// RunRoles checks the custom-role and grant part of the identity contract (ADR 0078).
+// RunRoles checks the custom-role and grant part of the identity contract (ADR 0012).
 func RunRoles(t *testing.T, newRepo func(t *testing.T) identity.Repository) {
 	t.Helper()
 	ctx := context.Background()

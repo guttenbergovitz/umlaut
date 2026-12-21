@@ -61,7 +61,7 @@ func (s *Service) Create(ctx context.Context, typ string, data map[string]any) (
 	return s.CreateOwned(ctx, typ, data, "")
 }
 
-// CreateOwned creates a record and records owner as its creator (ADR 0078 of the reference).
+// CreateOwned creates a record and records owner as its creator (ADR 0012).
 func (s *Service) CreateOwned(ctx context.Context, typ string, data map[string]any, owner string) (Record, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()

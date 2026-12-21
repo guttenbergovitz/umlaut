@@ -1,16 +1,32 @@
 # umlaut
 
-A headless content management system written in Go. This repository holds the
-proof of concept: a content model in YAML, validation, drafts and publishing, and a
-REST API. It does not persist data yet.
+A headless content management system written in Go. It has a content model in YAML,
+validation, drafts and publishing, revisions, users with roles and field rules, a REST
+API, and a browser admin panel. Records persist in SQLite when you pass `--db`.
 
-## Run the proof of concept
+Which parts of the product exist and which do not is tracked in
+`documentation/product/parity.md`.
+
+## Run it
 
 ```sh
 task build
-export UMLAUT_ADMIN_TOKEN=change-me
-bin/umlaut serve --schema contracts/content-types.example.yaml --addr 127.0.0.1:3000
+export UMLAUT_ADMIN_TOKEN=change-me          # bearer token for the REST API writes
+export UMLAUT_ADMIN_USERNAME=root            # first administrator, created once
+export UMLAUT_ADMIN_PASSWORD=change-me-too   # example only: use a real secret, and keep it out of shell history
+bin/umlaut serve --schema contracts/content-types.example.yaml --db umlaut.db --addr 127.0.0.1:3000
 ```
+
+Open `http://127.0.0.1:3000/admin/login` and sign in with the administrator account.
+
+Without `--db`, records live in memory and are lost when the process stops.
+Without `UMLAUT_ADMIN_TOKEN`, REST API writes are disabled. The admin panel does not use the token.
+
+`serve` flags: `--schema` (required), `--addr`, `--db`, `--accept-schema-change` (start even when
+the model has breaking changes; see ADR 0010). `UMLAUT_TRUSTED_PROXIES` lists proxy addresses whose
+forwarded client IP is trusted for sign-in rate limits.
+
+## REST API
 
 ```sh
 # create a draft (admin token required)
@@ -23,13 +39,21 @@ curl -X POST localhost:3000/api/v1/articles/00000001/publish -H "Authorization: 
 curl localhost:3000/api/v1/articles/00000001
 ```
 
-Without `UMLAUT_ADMIN_TOKEN`, writes are disabled.
+## Administrator tools
 
-## Limits of the proof of concept
+Reset a password from the command line. It reads the new password from stdin and ends that
+account's sessions and tokens:
 
-- The store is in memory. Data is lost when the process stops (ADR 0005).
-- One shared admin token. There are no user accounts, roles or sessions.
-- No GraphQL, no editor interface, no media, no scheduling, no review workflow.
+```sh
+read -s NEW_PASSWORD && printf '%s\n' "$NEW_PASSWORD" | bin/umlaut admin reset-password --db umlaut.db --login root --password-stdin
+```
+
+`bin/umlaut --version` prints the release version.
+
+## Not yet built
+
+GraphQL, OpenID Connect sign-in, two-factor authentication, AI assistant, MCP server, forms,
+media, localisation, rich text, scheduling and the review workflow. See `documentation/product/parity.md`.
 
 ## Quality gates
 
