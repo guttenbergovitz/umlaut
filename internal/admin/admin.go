@@ -106,7 +106,7 @@ func (h *handler) requireSession(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func (h *handler) loginForm(w http.ResponseWriter, r *http.Request) {
-	render(w, r, http.StatusOK, loginPage(loginView{})) //nolint:contextcheck // templ components take the request context at Render; the linter cannot see it
+	render(w, r, http.StatusOK, loginPage(loginView{}))
 }
 
 func (h *handler) signIn(w http.ResponseWriter, r *http.Request) {
@@ -119,7 +119,7 @@ func (h *handler) signIn(w http.ResponseWriter, r *http.Request) {
 	if retry, blocked := h.limiter.Blocked(ipKey, userKey); blocked {
 		h.audit(r, "login.rate_limited", login)
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Max(1, math.Ceil(retry.Seconds())))))
-		render(w, r, http.StatusTooManyRequests, loginPage(loginView{Login: login, Error: "Too many failed sign-in attempts. Wait and try again."})) //nolint:contextcheck // templ components take the request context at Render; the linter cannot see it
+		render(w, r, http.StatusTooManyRequests, loginPage(loginView{Login: login, Error: "Too many failed sign-in attempts. Wait and try again."}))
 		return
 	}
 	started, err := h.accounts.StartSession(r.Context(), login, r.PostForm.Get("password"))
@@ -127,7 +127,7 @@ func (h *handler) signIn(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, identity.ErrInvalidCredentials):
 		h.audit(r, "login.failed", login)
 		h.limiter.RecordFailure(ipKey, userKey)
-		render(w, r, http.StatusUnauthorized, loginPage(loginView{Login: login, Error: "Login or password is wrong."})) //nolint:contextcheck // templ components take the request context at Render; the linter cannot see it
+		render(w, r, http.StatusUnauthorized, loginPage(loginView{Login: login, Error: "Login or password is wrong."}))
 		return
 	case err != nil:
 		http.Error(w, "could not start a session", http.StatusInternalServerError)
@@ -139,7 +139,7 @@ func (h *handler) signIn(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) home(w http.ResponseWriter, r *http.Request) {
-	h.page(w, r, http.StatusOK, "Admin", "", homeBody(sessionFrom(r.Context()))) //nolint:contextcheck // templ components take the request context at Render; the linter cannot see it
+	h.page(w, r, http.StatusOK, "Admin", "", homeBody(sessionFrom(r.Context())))
 }
 
 // logout ends the session. The CSRF token from the page must match, so another site cannot sign
