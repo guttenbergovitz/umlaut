@@ -43,6 +43,8 @@ type Field struct {
 	Options []string `yaml:"options"`
 	// To names the collection a relation points at. Only relation uses it.
 	To string `yaml:"to"`
+	// Multiple lets a relation hold a list of distinct record IDs instead of one.
+	Multiple bool `yaml:"multiple"`
 }
 
 // Collection is a named set of fields.
@@ -87,11 +89,17 @@ func Load(data []byte) (*Model, error) {
 					return nil, fmt.Errorf("collection %s field %s: select needs options", cname, fname)
 				}
 			case Relation:
+				if f.Type == Relation && f.To == "" {
+					return nil, fmt.Errorf("collection %s field %s: relation needs a target", cname, fname)
+				}
 				if _, ok := model.Collections[f.To]; !ok {
 					return nil, fmt.Errorf("collection %s field %s: relation target %q is not a collection", cname, fname, f.To)
 				}
 			default:
 				return nil, fmt.Errorf("collection %s field %s: unknown type %q", cname, fname, f.Type)
+			}
+			if f.Multiple && f.Type != Relation {
+				return nil, fmt.Errorf("collection %s field %s: multiple applies only to relation", cname, fname)
 			}
 			if f.MaxLength < 0 {
 				return nil, fmt.Errorf("collection %s field %s: max_length must not be negative", cname, fname)
@@ -129,6 +137,9 @@ func (c Collection) Validate(record map[string]any) []FieldError {
 }
 
 func checkValue(f Field, v any) string {
+	if f.Type == Relation && f.Multiple {
+		return checkRelationList(v)
+	}
 	switch f.Type {
 	case Text, Textarea, Relation:
 		s, ok := v.(string)
@@ -216,4 +227,32 @@ func (c Collection) ParseFilter(name, raw string) (any, string) {
 		return nil, msg
 	}
 	return v, ""
+}
+
+// checkRelationList checks a multiple relation's value: a list of distinct, non-empty IDs.
+// Whether each ID names a record is checked by the content service.
+func checkRelationList(v any) string {
+	var items []any
+	switch x := v.(type) {
+	case []any:
+		items = x
+	case []string:
+		for _, id := range x {
+			items = append(items, id)
+		}
+	default:
+		return "expected relation list (an array of record IDs)"
+	}
+	seen := make(map[string]bool, len(items))
+	for _, item := range items {
+		id, ok := item.(string)
+		if !ok || id == "" {
+			return "every entry must be a non-empty record ID"
+		}
+		if seen[id] {
+			return "must not repeat an entry"
+		}
+		seen[id] = true
+	}
+	return ""
 }
