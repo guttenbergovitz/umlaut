@@ -2,6 +2,7 @@ package admin
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"net/url"
@@ -12,7 +13,6 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
-	"github.com/guttenbergovitz/umlaut/internal/ui"
 )
 
 // editorKinds are the field types this editor renders. Textarea, relation, group and blocks
@@ -54,52 +54,64 @@ type editorView struct {
 func (h *handler) newRecordForm(w http.ResponseWriter, r *http.Request) {
 	s := sessionFrom(r.Context())
 	typ := r.PathValue("type")
-	coll, rules, ok := h.editorTarget(w, r, typ, identity.ActionCreate)
-	if !ok {
+	t, err := h.loadTarget(r.Context(), s, typ, identity.ActionCreate)
+	if err != nil {
+		h.fail(w, r, typ, err)
 		return
 	}
-	v := newEditorView(coll, rules, "New "+typ, "/admin/"+typ+"/new", s.csrf, nil, nil)
+	v := newEditorView(t.coll, t.rules, "New "+typ, "/admin/"+typ+"/new", s.csrf, nil, nil)
 	h.page(w, r, http.StatusOK, typ, typ, editorBody(v)) //nolint:contextcheck // templ components take the request context at Render
 }
 
 // createRecord saves a new record owned by the viewer, or shows the form again with the errors.
 func (h *handler) createRecord(w http.ResponseWriter, r *http.Request) {
-	s, typ, coll, rules, ok := h.writeTarget(w, r, identity.ActionCreate)
-	if !ok {
+	s := sessionFrom(r.Context())
+	typ := r.PathValue("type")
+	if err := h.writeForm(r, s); err != nil {
+		h.fail(w, r, typ, err)
 		return
 	}
-	data, raw := formValues(r.PostForm, coll, rules)
+	t, err := h.loadTarget(r.Context(), s, typ, identity.ActionCreate)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	data, raw := formValues(r.PostForm, t.coll, t.rules)
 	rec, err := h.data.CreateOwned(r.Context(), typ, data, s.user.ID)
 	var verr *content.ValidationError
 	if errors.As(err, &verr) {
-		v := newEditorView(coll, rules, "New "+typ, "/admin/"+typ+"/new", s.csrf, raw, verr)
+		v := newEditorView(t.coll, t.rules, "New "+typ, "/admin/"+typ+"/new", s.csrf, raw, verr)
 		h.page(w, r, http.StatusUnprocessableEntity, typ, typ, editorBody(v)) //nolint:contextcheck // templ components take the request context at Render
 		return
 	}
 	if err != nil {
-		http.Error(w, "could not save the record", http.StatusInternalServerError)
+		h.fail(w, r, typ, fmt.Errorf("create %s: %w", typ, err))
 		return
 	}
 	http.Redirect(w, r, "/admin/"+typ+"/"+rec.ID, http.StatusSeeOther)
 }
 
-// recordForm shows a record for editing.
+// recordForm shows a record for editing. A record the viewer may read but not change is shown with
+// read-only fields and no save button.
 func (h *handler) recordForm(w http.ResponseWriter, r *http.Request) {
 	s := sessionFrom(r.Context())
 	typ, id := r.PathValue("type"), r.PathValue("id")
-	coll, rules, ok := h.editorTarget(w, r, typ, identity.ActionRead)
-	if !ok {
+	t, err := h.loadTarget(r.Context(), s, typ, identity.ActionRead)
+	if err != nil {
+		h.fail(w, r, typ, err)
 		return
 	}
-	rec, ok := h.ownedRecord(w, r, typ, id, identity.ActionRead)
-	if !ok {
+	rec, err := h.recordOf(r.Context(), t, id)
+	if err != nil {
+		h.fail(w, r, typ, err)
 		return
 	}
-	canEdit, ok := h.canUpdate(w, r, typ, rec)
-	if !ok {
+	canEdit, err := h.canUpdate(r.Context(), t, rec)
+	if err != nil {
+		h.fail(w, r, typ, err)
 		return
 	}
-	v := newEditorView(coll, rules, label(coll, rec, rules), "/admin/"+typ+"/"+id, s.csrf, recordValues(coll, rec), nil)
+	v := newEditorView(t.coll, t.rules, label(t.coll, rec, t.rules), "/admin/"+typ+"/"+id, s.csrf, recordValues(t.coll, rec), nil)
 	if !canEdit {
 		v.Saveable = false
 		for i := range v.Fields {
@@ -112,123 +124,46 @@ func (h *handler) recordForm(w http.ResponseWriter, r *http.Request) {
 // updateRecord saves the editable fields of a record. Hidden and read-only fields keep their stored
 // values, so a form cannot change what the viewer may not see or edit.
 func (h *handler) updateRecord(w http.ResponseWriter, r *http.Request) {
-	s, typ, coll, rules, ok := h.writeTarget(w, r, identity.ActionUpdate)
-	if !ok {
+	s := sessionFrom(r.Context())
+	typ, id := r.PathValue("type"), r.PathValue("id")
+	if err := h.writeForm(r, s); err != nil {
+		h.fail(w, r, typ, err)
 		return
 	}
-	id := r.PathValue("id")
-	rec, ok := h.ownedRecord(w, r, typ, id, identity.ActionUpdate)
-	if !ok {
+	t, err := h.loadTarget(r.Context(), s, typ, identity.ActionUpdate)
+	if err != nil {
+		h.fail(w, r, typ, err)
 		return
 	}
-	submitted, raw := formValues(r.PostForm, coll, rules)
+	rec, err := h.recordOf(r.Context(), t, id)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	submitted, raw := formValues(r.PostForm, t.coll, t.rules)
 	merged := maps.Clone(rec.Data)
 	if merged == nil {
 		merged = map[string]any{}
 	}
-	for name := range editableFields(coll, rules) {
+	for name := range editableFields(t.coll, t.rules) {
 		if v, ok := submitted[name]; ok {
 			merged[name] = v
 		} else {
 			delete(merged, name)
 		}
 	}
-	_, err := h.data.Update(r.Context(), typ, id, merged)
+	_, err = h.data.Update(r.Context(), typ, id, merged)
 	var verr *content.ValidationError
 	if errors.As(err, &verr) {
-		v := newEditorView(coll, rules, label(coll, rec, rules), "/admin/"+typ+"/"+id, s.csrf, raw, verr)
+		v := newEditorView(t.coll, t.rules, label(t.coll, rec, t.rules), "/admin/"+typ+"/"+id, s.csrf, raw, verr)
 		h.page(w, r, http.StatusUnprocessableEntity, typ, typ, editorBody(v)) //nolint:contextcheck // templ components take the request context at Render
 		return
 	}
 	if err != nil {
-		http.Error(w, "could not save the record", http.StatusInternalServerError)
+		h.fail(w, r, typ, fmt.Errorf("update %s/%s: %w", typ, id, err))
 		return
 	}
 	http.Redirect(w, r, "/admin/"+typ+"/"+id, http.StatusSeeOther)
-}
-
-// editorTarget checks that the type exists and that the viewer's scope allows the action.
-func (h *handler) editorTarget(w http.ResponseWriter, r *http.Request, typ string, act identity.Action) (schema.Collection, map[string]identity.FieldRule, bool) {
-	ctx := r.Context()
-	s := sessionFrom(ctx)
-	coll, err := h.data.Type(typ)
-	if errors.Is(err, content.ErrUnknownType) {
-		http.NotFound(w, r)
-		return schema.Collection{}, nil, false
-	}
-	if err != nil {
-		http.Error(w, "could not load the type", http.StatusInternalServerError)
-		return schema.Collection{}, nil, false
-	}
-	scope, err := h.accounts.Scope(ctx, s.user, typ, act)
-	if err != nil {
-		http.Error(w, "could not check permissions", http.StatusInternalServerError)
-		return schema.Collection{}, nil, false
-	}
-	if scope == identity.ScopeNone {
-		h.page(w, r, http.StatusForbidden, typ, typ, ui.Alert(ui.AlertProps{Message: "Your role may not do this with this type."}))
-		return schema.Collection{}, nil, false
-	}
-	rules, err := h.accounts.FieldRules(ctx, s.user, typ)
-	if err != nil {
-		http.Error(w, "could not check permissions", http.StatusInternalServerError)
-		return schema.Collection{}, nil, false
-	}
-	return coll, rules, true
-}
-
-// writeTarget parses a form post, checks the CSRF token and the viewer's right to act on the type.
-func (h *handler) writeTarget(w http.ResponseWriter, r *http.Request, act identity.Action) (session, string, schema.Collection, map[string]identity.FieldRule, bool) {
-	s := sessionFrom(r.Context())
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "malformed form", http.StatusBadRequest)
-		return s, "", schema.Collection{}, nil, false
-	}
-	if err := h.accounts.VerifyCSRF(r.Context(), s.token, r.PostForm.Get("csrf_token")); err != nil {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return s, "", schema.Collection{}, nil, false
-	}
-	typ := r.PathValue("type")
-	coll, rules, ok := h.editorTarget(w, r, typ, act)
-	return s, typ, coll, rules, ok
-}
-
-// ownedRecord loads a record the viewer may act on. An own scope hides other people's records as
-// not found, so their existence is not revealed.
-func (h *handler) ownedRecord(w http.ResponseWriter, r *http.Request, typ, id string, act identity.Action) (content.Record, bool) {
-	ctx := r.Context()
-	s := sessionFrom(ctx)
-	rec, err := h.data.Get(ctx, typ, id, false)
-	if errors.Is(err, content.ErrNotFound) {
-		http.NotFound(w, r)
-		return content.Record{}, false
-	}
-	if err != nil {
-		http.Error(w, "could not load the record", http.StatusInternalServerError)
-		return content.Record{}, false
-	}
-	scope, err := h.accounts.Scope(ctx, s.user, typ, act)
-	if err != nil {
-		http.Error(w, "could not check permissions", http.StatusInternalServerError)
-		return content.Record{}, false
-	}
-	if scope == identity.ScopeOwn && rec.CreatedBy != s.user.ID {
-		http.NotFound(w, r)
-		return content.Record{}, false
-	}
-	return rec, true
-}
-
-// canUpdate says whether the viewer may change this record. Own scope needs the viewer to be the
-// creator.
-func (h *handler) canUpdate(w http.ResponseWriter, r *http.Request, typ string, rec content.Record) (bool, bool) {
-	s := sessionFrom(r.Context())
-	scope, err := h.accounts.Scope(r.Context(), s.user, typ, identity.ActionUpdate)
-	if err != nil {
-		http.Error(w, "could not check permissions", http.StatusInternalServerError)
-		return false, false
-	}
-	return scope == identity.ScopeAll || (scope == identity.ScopeOwn && rec.CreatedBy == s.user.ID), true
 }
 
 // editableFields names the fields of a type the viewer may write.

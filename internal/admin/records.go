@@ -59,47 +59,29 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	s := sessionFrom(ctx)
 	typ := r.PathValue("type")
-	coll, err := h.data.Type(typ)
-	if errors.Is(err, content.ErrUnknownType) {
-		http.NotFound(w, r)
-		return
-	}
+	t, err := h.loadTarget(ctx, s, typ, identity.ActionRead)
 	if err != nil {
-		http.Error(w, "could not load the type", http.StatusInternalServerError)
+		h.fail(w, r, typ, err)
 		return
 	}
-	scope, err := h.accounts.Scope(ctx, s.user, typ, identity.ActionRead)
+	createScope, err := h.accounts.Scope(ctx, s.user, typ, identity.ActionCreate)
 	if err != nil {
-		http.Error(w, "could not check permissions", http.StatusInternalServerError)
+		h.fail(w, r, typ, fmt.Errorf("create scope of %s: %w", typ, err))
 		return
 	}
-	if scope == identity.ScopeNone {
-		h.page(w, r, http.StatusForbidden, typ, typ, ui.Alert(ui.AlertProps{Message: "Your role may not read this type."}))
-		return
-	}
-	rules, err := h.accounts.FieldRules(ctx, s.user, typ)
-	if err != nil {
-		http.Error(w, "could not check permissions", http.StatusInternalServerError)
-		return
-	}
-	q := listQuery(r, coll, scope, s.user.ID)
-	if problems := hiddenProblems(q, rules); len(problems) > 0 {
-		h.page(w, r, http.StatusBadRequest, typ, typ, ui.ValidationAlert(problems))
+	q := listQuery(r, t.coll, t.scope, s.user.ID)
+	if problems := hiddenProblems(q, t.rules); len(problems) > 0 {
+		h.page(w, r, http.StatusBadRequest, typ, typ, ui.ValidationAlert(problems)) //nolint:contextcheck // templ components take the request context at Render
 		return
 	}
 	page, err := h.data.ListPage(ctx, typ, false, q)
 	var qerr *content.QueryError
 	if errors.As(err, &qerr) {
-		h.page(w, r, http.StatusBadRequest, typ, typ, ui.ValidationAlert(queryMessages(qerr)))
+		h.page(w, r, http.StatusBadRequest, typ, typ, ui.ValidationAlert(queryMessages(qerr))) //nolint:contextcheck // templ components take the request context at Render
 		return
 	}
 	if err != nil {
-		http.Error(w, "could not list records", http.StatusInternalServerError)
-		return
-	}
-	createScope, err := h.accounts.Scope(ctx, s.user, typ, identity.ActionCreate)
-	if err != nil {
-		http.Error(w, "could not check permissions", http.StatusInternalServerError)
+		h.fail(w, r, typ, fmt.Errorf("list %s: %w", typ, err))
 		return
 	}
 	v := recordsView{
@@ -108,11 +90,11 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 		Path:      r.URL.Path,
 		Sort:      q.Sort,
 		Desc:      q.Desc,
-		Sortable:  visibleScalars(coll, rules),
-		Filters:   filterFields(r, coll, rules),
+		Sortable:  visibleScalars(t.coll, t.rules),
+		Filters:   filterFields(r, t.coll, t.rules),
 	}
 	for _, rec := range page.Items {
-		v.Rows = append(v.Rows, recordRow{ID: rec.ID, Label: label(coll, rec, rules), Href: "/admin/" + typ + "/" + rec.ID, Published: rec.Published})
+		v.Rows = append(v.Rows, recordRow{ID: rec.ID, Label: label(t.coll, rec, t.rules), Href: "/admin/" + typ + "/" + rec.ID, Published: rec.Published})
 	}
 	if page.NextCursor != "" {
 		next := r.URL.Query()
