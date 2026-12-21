@@ -42,6 +42,15 @@ type AuditEvent struct {
 }
 
 // User is an account. PasswordHash is an Argon2id encoding, never the password.
+// Session is a signed-in browser session (ADR 0017 of the reference). Only the digest of the
+// session token is stored. The CSRF token is kept so the panel can read it again.
+type Session struct {
+	Hash      string
+	UserID    string
+	CSRF      string
+	ExpiresAt time.Time
+}
+
 type User struct {
 	ID           string
 	Login        string
@@ -108,6 +117,12 @@ type Repository interface {
 	AppendAudit(ctx context.Context, ev AuditEvent) error
 	// ListAudit returns the newest events first, at most limit of them.
 	ListAudit(ctx context.Context, limit int) ([]AuditEvent, error)
+	// CreateSession stores a signed-in session.
+	CreateSession(ctx context.Context, sess Session) error
+	// SessionByHash returns a session that has not expired at now, or ErrNotFound.
+	SessionByHash(ctx context.Context, hash string, now time.Time) (Session, error)
+	// DeleteSession ends a session. Ending a missing session is not an error.
+	DeleteSession(ctx context.Context, hash string) error
 	// SetFieldRule sets the rule of one field for a role on one content type.
 	SetFieldRule(ctx context.Context, role, typ, field string, rule FieldRule) error
 	// FieldRules returns the rules of a role on one content type. Fields without a rule are editable.

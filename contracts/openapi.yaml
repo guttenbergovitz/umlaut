@@ -240,6 +240,45 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/admin/session:
+    post:
+      summary: Sign in with a login and password. Sets an HttpOnly, SameSite=Strict session cookie and returns the CSRF token. Shares the sign-in failure limit with /api/v1/auth/token. Sessions last 12 hours.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, password]
+              properties:
+                login: {type: string}
+                password: {type: string, format: password}
+      responses:
+        '201':
+          description: Session started. Cookie umlaut_session is set; csrf_token is returned once per session.
+        '400':
+          description: Malformed body.
+        '401':
+          description: Invalid login or password.
+        '429':
+          description: Too many failed sign-in attempts. Retry-After says when to try again.
+    get:
+      summary: The account behind the session cookie, with its CSRF token.
+      responses:
+        '200':
+          description: Login, role and csrf_token.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+    delete:
+      summary: End the session and clear its cookie. Needs the CSRF token in X-CSRF-Token.
+      responses:
+        '204':
+          description: Ended.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: Missing or wrong CSRF token.
+
   /api/v1/audit:
     get:
       summary: The newest audit events (roles, accounts, grants, field rules, tokens, failed and rate-limited sign-ins). Needs users.manage. Never holds a password or a token.
@@ -522,6 +561,11 @@ components:
     adminToken:
       type: http
       scheme: bearer
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: umlaut_session
+      description: Session from POST /api/v1/admin/session. Writes made with it must also send X-CSRF-Token.
   parameters:
     Type:
       name: type
