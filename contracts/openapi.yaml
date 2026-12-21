@@ -240,6 +240,41 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/auth/token:
+    post:
+      summary: Exchange a login and password for a personal API token. The token is shown once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, password]
+              properties:
+                login:
+                  type: string
+                password:
+                  type: string
+                  format: password
+      responses:
+        '201':
+          description: Token issued.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  login:
+                    type: string
+                  role:
+                    type: string
+        '400':
+          description: Malformed JSON body.
+        '401':
+          description: Wrong login or password, or no account exists.
+
 components:
   securitySchemes:
     adminToken:

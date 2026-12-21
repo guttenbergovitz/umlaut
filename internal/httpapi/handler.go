@@ -36,6 +36,7 @@ func NewHandlerWithIdentity(svc *content.Service, ids *identity.Service, adminTo
 	mux.HandleFunc("POST /api/v1/{type}", h.create)
 	mux.HandleFunc("GET /api/v1/{type}/{id}", h.get)
 	mux.HandleFunc("PUT /api/v1/{type}/{id}", h.update)
+	mux.HandleFunc("POST /api/v1/auth/token", h.issueToken)
 	mux.HandleFunc("POST /api/v1/{type}/{id}/publish", h.publish)
 	mux.HandleFunc("POST /api/v1/{type}/{id}/unpublish", h.unpublish)
 	mux.HandleFunc("POST /api/v1/{type}/{id}/discard", h.discard)
@@ -110,6 +111,34 @@ type recordJSON struct {
 type fieldProblem struct {
 	Field   string `json:"field"`
 	Message string `json:"message"`
+}
+
+// issueToken exchanges a login and password for a personal API token. The token is in the
+// response once; only its digest is stored. Every failure gives the same answer (ADR 0012).
+func (h *handler) issueToken(w http.ResponseWriter, r *http.Request) {
+	if h.ids == nil {
+		writeError(w, http.StatusUnauthorized, "invalid login or password")
+		return
+	}
+	var body struct {
+		Login    string `json:"login"`
+		Password string `json:"password"`
+	}
+	if err := decodeBody(w, r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, "malformed JSON body")
+		return
+	}
+	u, err := h.ids.SignIn(r.Context(), body.Login, body.Password)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "invalid login or password")
+		return
+	}
+	plain, err := h.ids.IssueToken(r.Context(), u)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not issue a token")
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"token": plain, "login": u.Login, "role": u.Role})
 }
 
 func (h *handler) list(w http.ResponseWriter, r *http.Request) {

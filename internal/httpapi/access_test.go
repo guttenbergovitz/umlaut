@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 
@@ -131,5 +132,43 @@ func TestAccess_StaticAdminTokenStillWorksAsABridge(t *testing.T) {
 	h, _, _ := newAccessServer(t)
 	if rec := do(t, h, "POST", "/api/v1/articles", `{"title":"x"}`, token); rec.Code != http.StatusCreated {
 		t.Fatalf("static admin token create = %d, want 201", rec.Code)
+	}
+}
+
+func signIn(t *testing.T, h http.Handler, login, pw string) *httptest.ResponseRecorder {
+	t.Helper()
+	body := `{"login":"` + login + `","password":"` + pw + `"}`
+	return do(t, h, "POST", "/api/v1/auth/token", body, "")
+}
+
+func TestAuthToken_ExchangesLoginForATokenOnce(t *testing.T) {
+	h, _, _ := newAccessServer(t)
+	rec := signIn(t, h, "root", accessPassword)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("sign-in status = %d, want 201; body=%s", rec.Code, rec.Body.String())
+	}
+	tok, _ := decode(t, rec)["token"].(string)
+	if tok == "" {
+		t.Fatal("no token in the response")
+	}
+	if rec := do(t, h, "POST", "/api/v1/articles", `{"title":"x"}`, tok); rec.Code != http.StatusCreated {
+		t.Fatalf("create with the new token = %d, want 201", rec.Code)
+	}
+}
+
+func TestAuthToken_WrongPasswordAndUnknownLoginAreUnauthorised(t *testing.T) {
+	h, _, _ := newAccessServer(t)
+	if rec := signIn(t, h, "root", "wrong wrong wrong"); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("wrong password = %d, want 401", rec.Code)
+	}
+	if rec := signIn(t, h, "nobody", accessPassword); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("unknown login = %d, want 401", rec.Code)
+	}
+}
+
+func TestAuthToken_WithoutAccountsNothingSignsIn(t *testing.T) {
+	h := newServer(t) // no identity service
+	if rec := signIn(t, h, "root", accessPassword); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("sign-in without accounts = %d, want 401", rec.Code)
 	}
 }

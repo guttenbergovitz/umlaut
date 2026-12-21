@@ -19,6 +19,7 @@ var servedRoutes = []struct{ method, path string }{
 	{"post", "/api/v1/{type}/{id}/discard"},
 	{"get", "/api/v1/{type}/{id}/revisions"},
 	{"post", "/api/v1/{type}/{id}/revisions/{seq}/restore"},
+	{"post", "/api/v1/auth/token"},
 }
 
 func TestOpenAPIContract_DocumentsEveryServedRoute(t *testing.T) {

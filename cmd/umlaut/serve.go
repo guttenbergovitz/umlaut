@@ -13,6 +13,8 @@ import (
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/httpapi"
+	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/identity/memory"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"github.com/guttenbergovitz/umlaut/internal/store/sqlitestore"
 )
@@ -42,6 +44,7 @@ func buildServer(args []string, getenv func(string) string) (string, http.Handle
 	}
 
 	var repo content.Repository = content.NewMemoryRepository()
+	var idRepo identity.Repository = memory.New()
 	cleanup := func() {}
 	if *dbPath != "" {
 		store, err := sqlitestore.Open(*dbPath)
@@ -53,10 +56,33 @@ func buildServer(args []string, getenv func(string) string) (string, http.Handle
 			return "", nil, nil, err
 		}
 		repo = store
+		idRepo = store.Identity()
 		cleanup = func() { _ = store.Close() }
 	}
+	ids := identity.NewService(idRepo)
+	if err := bootstrapAdmin(context.Background(), ids, getenv); err != nil {
+		cleanup()
+		return "", nil, nil, err
+	}
 	svc := content.NewService(model, repo)
-	return *addr, httpapi.NewHandler(svc, getenv("UMLAUT_ADMIN_TOKEN")), cleanup, nil
+	return *addr, httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN")), cleanup, nil
+}
+
+// bootstrapAdmin creates the first administrator from UMLAUT_ADMIN_USERNAME and
+// UMLAUT_ADMIN_PASSWORD. It runs only while no user exists; later starts ignore the
+// variables, so they never overwrite stored credentials (ADR 0066).
+func bootstrapAdmin(ctx context.Context, ids *identity.Service, getenv func(string) string) error {
+	login, pw := getenv("UMLAUT_ADMIN_USERNAME"), getenv("UMLAUT_ADMIN_PASSWORD")
+	if login == "" && pw == "" {
+		return nil
+	}
+	if login == "" || pw == "" {
+		return errors.New("UMLAUT_ADMIN_USERNAME and UMLAUT_ADMIN_PASSWORD must be set together")
+	}
+	if _, err := ids.Bootstrap(ctx, login, pw); err != nil && !errors.Is(err, identity.ErrAlreadyBootstrapped) {
+		return fmt.Errorf("first administrator: %w", err)
+	}
+	return nil
 }
 
 // gateModel refuses to start when the model has breaking changes since the last start,
