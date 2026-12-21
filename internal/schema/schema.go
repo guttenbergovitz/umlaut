@@ -6,7 +6,9 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -101,89 +103,132 @@ func Load(data []byte) (*Model, error) {
 	if len(model.Collections) == 0 {
 		return nil, errors.New("content model has no collections")
 	}
-	for cname, c := range model.Collections {
-		if c.Label != "" {
-			if err := checkLabel(cname, c); err != nil {
-				return nil, err
-			}
-		}
-		if c.Hierarchical {
-			if !c.Taxonomy {
-				return nil, fmt.Errorf("collection %s: hierarchical needs taxonomy", cname)
-			}
-			parent, ok := c.Fields["parent"]
-			if !ok || parent.Type != Relation || parent.To != cname || parent.Multiple {
-				return nil, fmt.Errorf("collection %s: a hierarchical taxonomy needs a single relation field parent to %s", cname, cname)
-			}
-		}
-		for fname, f := range c.Fields {
-			switch f.Type {
-			case Text, Textarea, Number, Boolean, Date, Datetime:
-			case Blocks:
-				if !f.Repeatable {
-					return nil, fmt.Errorf("collection %s field %s: blocks must be repeatable", cname, fname)
-				}
-				if len(f.Blocks) == 0 {
-					return nil, fmt.Errorf("collection %s field %s: blocks needs at least one block", cname, fname)
-				}
-				for bname, b := range f.Blocks {
-					if len(b.Fields) == 0 {
-						return nil, fmt.Errorf("collection %s field %s: block %s needs fields", cname, fname, bname)
-					}
-					if err := checkEntryFields(cname, fname+"."+bname, b.Fields); err != nil {
-						return nil, err
-					}
-				}
-			case Group:
-				if !f.Repeatable {
-					return nil, fmt.Errorf("collection %s field %s: group must be repeatable", cname, fname)
-				}
-				if len(f.Fields) == 0 {
-					return nil, fmt.Errorf("collection %s field %s: group needs fields", cname, fname)
-				}
-				if err := checkEntryFields(cname, fname, f.Fields); err != nil {
-					return nil, err
-				}
-			case Select:
-				if len(f.Options) == 0 {
-					return nil, fmt.Errorf("collection %s field %s: select needs options", cname, fname)
-				}
-			case Slug:
-				if f.From == "" {
-					break
-				}
-				src, ok := c.Fields[f.From]
-				if !ok || src.Type != Text {
-					return nil, fmt.Errorf("collection %s field %s: from must name a text field of the collection", cname, fname)
-				}
-			case Relation:
-				if f.Type == Relation && f.To == "" {
-					return nil, fmt.Errorf("collection %s field %s: relation needs a target", cname, fname)
-				}
-				if _, ok := model.Collections[f.To]; !ok {
-					return nil, fmt.Errorf("collection %s field %s: relation target %q is not a collection", cname, fname, f.To)
-				}
-			default:
-				return nil, fmt.Errorf("collection %s field %s: unknown type %q", cname, fname, f.Type)
-			}
-			if f.MaxItems < 0 {
-				return nil, fmt.Errorf("collection %s field %s: max_items cannot be negative", cname, fname)
-			}
-			if f.MaxItems > 0 && !f.Repeatable {
-				return nil, fmt.Errorf("collection %s field %s: max_items applies only to repeatable fields", cname, fname)
-			}
-			if f.Repeatable && (f.Type == Relation || f.Type == Slug) {
-				return nil, fmt.Errorf("collection %s field %s: %s cannot be repeatable; use multiple for relations", cname, fname, f.Type)
-			}
-			if f.Multiple && f.Type != Relation {
-				return nil, fmt.Errorf("collection %s field %s: multiple applies only to relation", cname, fname)
-			}
-			if f.MaxLength < 0 {
-				return nil, fmt.Errorf("collection %s field %s: max_length must not be negative", cname, fname)
-			}
+	// Names are visited in order so that the same bad model always reports the same first error.
+	for _, cname := range slices.Sorted(maps.Keys(model.Collections)) {
+		if err := checkCollection(&model, cname, model.Collections[cname]); err != nil {
+			return nil, err
 		}
 	}
 	return &model, nil
+}
+
+// checkCollection checks what a collection declares as a whole: its label, its taxonomy shape and
+// each of its fields.
+func checkCollection(model *Model, cname string, c Collection) error {
+	if c.Label != "" {
+		if err := checkLabel(cname, c); err != nil {
+			return err
+		}
+	}
+	if err := checkTaxonomy(cname, c); err != nil {
+		return err
+	}
+	for _, fname := range slices.Sorted(maps.Keys(c.Fields)) {
+		if err := checkField(model, cname, c, fname, c.Fields[fname]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkTaxonomy holds a hierarchical taxonomy to its shape: a taxonomy whose only relation is a
+// parent pointing at itself.
+func checkTaxonomy(cname string, c Collection) error {
+	if !c.Hierarchical {
+		return nil
+	}
+	if !c.Taxonomy {
+		return fmt.Errorf("collection %s: hierarchical needs taxonomy", cname)
+	}
+	parent, ok := c.Fields["parent"]
+	if !ok || parent.Type != Relation || parent.To != cname || parent.Multiple {
+		return fmt.Errorf("collection %s: a hierarchical taxonomy needs a single relation field parent to %s", cname, cname)
+	}
+	return nil
+}
+
+// checkField checks one field: its type and the options that type needs, then the modifiers that
+// apply to every type.
+func checkField(model *Model, cname string, c Collection, fname string, f Field) error {
+	if err := checkFieldType(model, cname, c, fname, f); err != nil {
+		return err
+	}
+	switch {
+	case f.MaxItems < 0:
+		return fmt.Errorf("collection %s field %s: max_items cannot be negative", cname, fname)
+	case f.MaxItems > 0 && !f.Repeatable:
+		return fmt.Errorf("collection %s field %s: max_items applies only to repeatable fields", cname, fname)
+	case f.Repeatable && (f.Type == Relation || f.Type == Slug):
+		return fmt.Errorf("collection %s field %s: %s cannot be repeatable; use multiple for relations", cname, fname, f.Type)
+	case f.Multiple && f.Type != Relation:
+		return fmt.Errorf("collection %s field %s: multiple applies only to relation", cname, fname)
+	case f.MaxLength < 0:
+		return fmt.Errorf("collection %s field %s: max_length must not be negative", cname, fname)
+	}
+	return nil
+}
+
+// checkFieldType checks what each field type needs: repeatable blocks and groups with fields,
+// select options, a slug's source, a relation's target.
+func checkFieldType(model *Model, cname string, c Collection, fname string, f Field) error {
+	switch f.Type {
+	case Text, Textarea, Number, Boolean, Date, Datetime:
+		return nil
+	case Blocks:
+		return checkBlocks(cname, fname, f)
+	case Group:
+		if !f.Repeatable {
+			return fmt.Errorf("collection %s field %s: group must be repeatable", cname, fname)
+		}
+		if len(f.Fields) == 0 {
+			return fmt.Errorf("collection %s field %s: group needs fields", cname, fname)
+		}
+		return checkEntryFields(cname, fname, f.Fields)
+	case Select:
+		if len(f.Options) == 0 {
+			return fmt.Errorf("collection %s field %s: select needs options", cname, fname)
+		}
+		return nil
+	case Slug:
+		if f.From == "" {
+			return nil
+		}
+		src, ok := c.Fields[f.From]
+		if !ok || src.Type != Text {
+			return fmt.Errorf("collection %s field %s: from must name a text field of the collection", cname, fname)
+		}
+		return nil
+	case Relation:
+		if f.To == "" {
+			return fmt.Errorf("collection %s field %s: relation needs a target", cname, fname)
+		}
+		if _, ok := model.Collections[f.To]; !ok {
+			return fmt.Errorf("collection %s field %s: relation target %q is not a collection", cname, fname, f.To)
+		}
+		return nil
+	default:
+		return fmt.Errorf("collection %s field %s: unknown type %q", cname, fname, f.Type)
+	}
+}
+
+// checkBlocks checks a blocks field: repeatable, with at least one block, each block with fields.
+func checkBlocks(cname, fname string, f Field) error {
+	if !f.Repeatable {
+		return fmt.Errorf("collection %s field %s: blocks must be repeatable", cname, fname)
+	}
+	if len(f.Blocks) == 0 {
+		return fmt.Errorf("collection %s field %s: blocks needs at least one block", cname, fname)
+	}
+	for _, bname := range slices.Sorted(maps.Keys(f.Blocks)) {
+		b := f.Blocks[bname]
+		if len(b.Fields) == 0 {
+			return fmt.Errorf("collection %s field %s: block %s needs fields", cname, fname, bname)
+		}
+		if err := checkEntryFields(cname, fname+"."+bname, b.Fields); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Validate checks a record against the collection. It returns every problem it
