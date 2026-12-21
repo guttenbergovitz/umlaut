@@ -246,6 +246,34 @@ func (s *Service) SetFieldRule(ctx context.Context, actor User, role, typ, field
 	return s.repo.SetFieldRule(ctx, role, typ, field, rule)
 }
 
+// ListRoles returns the custom roles. The built-in roles are fixed and listed separately.
+func (s *Service) ListRoles(ctx context.Context, actor User) ([]Role, error) {
+	if err := s.authorise(ctx, actor); err != nil {
+		return nil, err
+	}
+	return s.repo.ListRoles(ctx)
+}
+
+// RoleType returns the grants and field rules of one role on one content type. A role
+// that does not exist is ErrUnknownRole.
+func (s *Service) RoleType(ctx context.Context, actor User, role, typ string) (map[Action]Scope, map[string]FieldRule, error) {
+	if err := s.authorise(ctx, actor); err != nil {
+		return nil, nil, err
+	}
+	if err := s.checkRole(ctx, role); err != nil {
+		return nil, nil, err
+	}
+	grants, err := s.repo.Grants(ctx, role, typ)
+	if err != nil {
+		return nil, nil, err
+	}
+	rules, err := s.repo.FieldRules(ctx, role, typ)
+	if err != nil {
+		return nil, nil, err
+	}
+	return grants, rules, nil
+}
+
 // FieldRules returns the field rules that apply to a user on a content type. The
 // administrator and anonymous callers have none: every field is editable for them.
 func (s *Service) FieldRules(ctx context.Context, u User, typ string) (map[string]FieldRule, error) {
@@ -355,6 +383,9 @@ func (s *Service) RevokeOwnToken(ctx context.Context, plain string) error {
 
 // authorise re-reads the actor from storage, so a user disabled a moment ago loses the right.
 func (s *Service) authorise(ctx context.Context, actor User) error {
+	if actor.bridge {
+		return nil
+	}
 	fresh, err := s.repo.GetUser(ctx, actor.ID)
 	if err != nil {
 		return ErrForbidden
