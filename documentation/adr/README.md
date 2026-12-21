@@ -30,3 +30,6 @@ Routine implementation choices do not need one.
 | 0009 | Product scope is full parity with the reference CMS | Accepted |
 | 0012 | Users, roles and permissions | Accepted |
 | 0013 | Browser sessions and CSRF protection | Proposed |
+| 0014 | Singleton types | Accepted |
+| 0015 | Relations, references and taxonomies | Accepted |
+| 0016 | Admin UI in umlaut with templ | Proposed |
