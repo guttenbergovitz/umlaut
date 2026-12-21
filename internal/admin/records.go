@@ -47,9 +47,13 @@ type recordsView struct {
 	Sortable []string
 	// CanCreate shows the new-record button; the viewer's create scope decides it.
 	CanCreate bool
-	Filters   []filterField
-	Rows      []recordRow
-	Next      string
+	// CSRF protects the bulk form. CanPublish and CanDelete choose the bulk actions offered.
+	CSRF       string
+	CanPublish bool
+	CanDelete  bool
+	Filters    []filterField
+	Rows       []recordRow
+	Next       string
 }
 
 // records lists the records of one content type, with filters, sort and paging. The viewer's
@@ -96,6 +100,15 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 		Desc:      q.Desc,
 		Sortable:  visibleScalars(t.coll, t.rules),
 		Filters:   filterFields(r, t.coll, t.rules),
+		CSRF:      s.csrf,
+	}
+	if v.CanPublish, err = h.typeAllowed(ctx, s, typ, identity.ActionPublish); err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	if v.CanDelete, err = h.typeAllowed(ctx, s, typ, identity.ActionDelete); err != nil {
+		h.fail(w, r, typ, err)
+		return
 	}
 	for _, rec := range page.Items {
 		v.Rows = append(v.Rows, recordRow{ID: rec.ID, Label: label(t.coll, rec, t.rules), Href: "/admin/" + typ + "/" + rec.ID, Published: rec.Published})
