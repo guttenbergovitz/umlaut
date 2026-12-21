@@ -167,6 +167,79 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/{type}/{id}/discard:
+    parameters:
+      - $ref: '#/components/parameters/Type'
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Discard changes made after the last publication
+      operationId: discardRecord
+      description: Copies the data of the latest publication revision back into the record. Refused for a record that was never published.
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: The record with the published data.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/{type}/{id}/revisions:
+    parameters:
+      - $ref: '#/components/parameters/Type'
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: List the kept revisions of a record
+      operationId: listRevisions
+      description: Oldest first. At most 100 are kept; the latest publication is always kept.
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: The revisions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Revision'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/{type}/{id}/revisions/{seq}/restore:
+    parameters:
+      - $ref: '#/components/parameters/Type'
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/Seq'
+    post:
+      summary: Restore the data of an earlier revision
+      operationId: restoreRevision
+      description: Copies the data of the revision into the record and records the restore as a new revision. The published state is kept.
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: The restored record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
 components:
   securitySchemes:
     adminToken:
@@ -185,6 +258,14 @@ components:
       required: true
       schema:
         type: string
+    Seq:
+      name: seq
+      in: path
+      required: true
+      description: Sequence number of the revision.
+      schema:
+        type: integer
+        minimum: 1
     Limit:
       name: limit
       in: query
@@ -232,6 +313,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    Conflict:
+      description: The request cannot be done in the record's current state.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     NotFound:
       description: No record with this ID in the collection.
       content:
@@ -258,6 +345,23 @@ components:
       properties:
         error:
           type: string
+    Revision:
+      type: object
+      required: [seq, published, publication, created_at, data]
+      properties:
+        seq:
+          type: integer
+        published:
+          type: boolean
+        publication:
+          type: boolean
+          description: True when this revision made the record published.
+        created_at:
+          type: string
+          format: date-time
+        data:
+          type: object
+          additionalProperties: true
     ValidationError:
       type: object
       required: [error, fields]

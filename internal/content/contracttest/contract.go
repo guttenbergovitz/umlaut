@@ -134,6 +134,89 @@ func Run(t *testing.T, newRepo func(t *testing.T) content.Repository) {
 		}
 	})
 
+	t.Run("Revisions_InsertWritesTheFirstRevision", func(t *testing.T) {
+		repo := newRepo(t)
+		ins, err := repo.Insert(ctx, content.Record{Type: "articles", Data: map[string]any{"title": "First"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		revs, err := repo.Revisions(ctx, "articles", ins.ID)
+		if err != nil {
+			t.Fatalf("Revisions error = %v", err)
+		}
+		if len(revs) != 1 || revs[0].Seq != 1 || revs[0].Data["title"] != "First" {
+			t.Fatalf("Revisions after Insert = %+v, want one revision with seq 1", revs)
+		}
+	})
+
+	t.Run("Revisions_UpdateAppendsAndNeverRewrites", func(t *testing.T) {
+		repo := newRepo(t)
+		ins, err := repo.Insert(ctx, content.Record{Type: "articles", Data: map[string]any{"title": "One"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ins.Data["title"] = "Two"
+		if err = repo.Update(ctx, ins); err != nil {
+			t.Fatal(err)
+		}
+		revs, err := repo.Revisions(ctx, "articles", ins.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(revs) != 2 || revs[0].Data["title"] != "One" || revs[1].Data["title"] != "Two" {
+			t.Fatalf("Revisions = %+v, want the old and the new title in order", revs)
+		}
+		if revs[0].Seq >= revs[1].Seq {
+			t.Fatalf("sequence numbers not increasing: %d then %d", revs[0].Seq, revs[1].Seq)
+		}
+	})
+
+	t.Run("Revisions_UnknownRecordIsNotFound", func(t *testing.T) {
+		repo := newRepo(t)
+		if _, err := repo.Revisions(ctx, "articles", "missing"); !errors.Is(err, content.ErrNotFound) {
+			t.Fatalf("Revisions(missing) error = %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("Revisions_AreBoundedAndKeepTheLatestPublished", func(t *testing.T) {
+		repo := newRepo(t)
+		ins, err := repo.Insert(ctx, content.Record{Type: "articles", Data: map[string]any{"n": 0.0}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ins.Published = true
+		if err = repo.Update(ctx, ins); err != nil {
+			t.Fatal(err)
+		}
+		for i := 1; i <= content.MaxRevisions+5; i++ {
+			cur, gerr := repo.Get(ctx, "articles", ins.ID)
+			if gerr != nil {
+				t.Fatal(gerr)
+			}
+			cur.Published = false
+			cur.Data["n"] = float64(i)
+			if err = repo.Update(ctx, cur); err != nil {
+				t.Fatal(err)
+			}
+		}
+		revs, err := repo.Revisions(ctx, "articles", ins.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(revs) > content.MaxRevisions+1 {
+			t.Fatalf("%d revisions kept, want at most %d", len(revs), content.MaxRevisions+1)
+		}
+		kept := false
+		for _, r := range revs {
+			if r.Published {
+				kept = true
+			}
+		}
+		if !kept {
+			t.Fatal("the latest published revision was removed")
+		}
+	})
+
 	t.Run("Concurrent_InsertsAreAllStored", func(t *testing.T) {
 		repo := newRepo(t)
 		const n = 30

@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
@@ -27,6 +29,9 @@ func NewHandler(svc *content.Service, adminToken string) http.Handler {
 	mux.HandleFunc("PUT /api/v1/{type}/{id}", h.update)
 	mux.HandleFunc("POST /api/v1/{type}/{id}/publish", h.publish)
 	mux.HandleFunc("POST /api/v1/{type}/{id}/unpublish", h.unpublish)
+	mux.HandleFunc("POST /api/v1/{type}/{id}/discard", h.discard)
+	mux.HandleFunc("GET /api/v1/{type}/{id}/revisions", h.revisions)
+	mux.HandleFunc("POST /api/v1/{type}/{id}/revisions/{seq}/restore", h.restore)
 	return mux
 }
 
@@ -148,6 +153,66 @@ func (h *handler) unpublish(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, toJSON(rec))
 }
 
+func (h *handler) discard(w http.ResponseWriter, r *http.Request) {
+	if !h.isAdmin(r) {
+		writeError(w, http.StatusUnauthorized, "unauthorised")
+		return
+	}
+	rec, err := h.svc.Discard(r.Context(), r.PathValue("type"), r.PathValue("id"))
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toJSON(rec))
+}
+
+// revisionJSON is one entry of a record's history (ADR 0011).
+type revisionJSON struct {
+	Seq         int            `json:"seq"`
+	Published   bool           `json:"published"`
+	Publication bool           `json:"publication"`
+	CreatedAt   string         `json:"created_at"`
+	Data        map[string]any `json:"data"`
+}
+
+func (h *handler) revisions(w http.ResponseWriter, r *http.Request) {
+	if !h.isAdmin(r) {
+		writeError(w, http.StatusUnauthorized, "unauthorised")
+		return
+	}
+	revs, err := h.svc.Revisions(r.Context(), r.PathValue("type"), r.PathValue("id"))
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	out := make([]revisionJSON, 0, len(revs))
+	for _, rv := range revs {
+		out = append(out, revisionJSON{
+			Seq: rv.Seq, Published: rv.Published, Publication: rv.Publication,
+			CreatedAt: rv.CreatedAt.Format(time.RFC3339Nano), Data: rv.Data,
+		})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": out})
+}
+
+func (h *handler) restore(w http.ResponseWriter, r *http.Request) {
+	if !h.isAdmin(r) {
+		writeError(w, http.StatusUnauthorized, "unauthorised")
+		return
+	}
+	seq, err := strconv.Atoi(r.PathValue("seq"))
+	if err != nil {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	rec, err := h.svc.Restore(r.Context(), r.PathValue("type"), r.PathValue("id"), seq)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toJSON(rec))
+}
+
 func decodeBody(w http.ResponseWriter, r *http.Request, v any) error {
 	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
 	return json.NewDecoder(r.Body).Decode(v)
@@ -169,6 +234,8 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "unknown content type")
 	case errors.Is(err, content.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not found")
+	case errors.Is(err, content.ErrNoPublishedRevision):
+		writeError(w, http.StatusConflict, content.ErrNoPublishedRevision.Error())
 	default:
 		// The cause is not sent to the caller; it may name internal details.
 		writeError(w, http.StatusInternalServerError, "internal error")

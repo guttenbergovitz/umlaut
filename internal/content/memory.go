@@ -5,18 +5,23 @@ import (
 	"fmt"
 	"sort"
 	"sync"
+	"time"
 )
 
 // MemoryRepository keeps records in process memory. Data is lost on restart (ADR 0005).
 type MemoryRepository struct {
-	mu      sync.RWMutex
-	next    int
-	records map[string]map[string]Record // type -> id -> record
+	mu        sync.RWMutex
+	next      int
+	records   map[string]map[string]Record     // type -> id -> record
+	revisions map[string]map[string][]Revision // type -> id -> revisions, oldest first
 }
 
 // NewMemoryRepository returns an empty in-memory repository.
 func NewMemoryRepository() *MemoryRepository {
-	return &MemoryRepository{records: make(map[string]map[string]Record)}
+	return &MemoryRepository{
+		records:   make(map[string]map[string]Record),
+		revisions: make(map[string]map[string][]Revision),
+	}
 }
 
 // Insert implements Repository.
@@ -31,8 +36,10 @@ func (r *MemoryRepository) Insert(ctx context.Context, rec Record) (Record, erro
 	rec.Data = cloneData(rec.Data)
 	if r.records[rec.Type] == nil {
 		r.records[rec.Type] = make(map[string]Record)
+		r.revisions[rec.Type] = make(map[string][]Revision)
 	}
 	r.records[rec.Type][rec.ID] = rec
+	r.appendRevision(rec, 1, rec.Published)
 	return cloneRecord(rec), nil
 }
 
@@ -48,7 +55,61 @@ func (r *MemoryRepository) Update(ctx context.Context, rec Record) error {
 	}
 	rec.Data = cloneData(rec.Data)
 	r.records[rec.Type][rec.ID] = rec
+	revs := r.revisions[rec.Type][rec.ID]
+	last := revs[len(revs)-1]
+	r.appendRevision(rec, last.Seq+1, rec.Published && !last.Published)
 	return nil
+}
+
+// appendRevision adds a revision for rec and applies the retention bound. Caller holds the lock.
+func (r *MemoryRepository) appendRevision(rec Record, seq int, publication bool) {
+	revs := r.revisions[rec.Type][rec.ID]
+	revs = append(revs, Revision{
+		Seq: seq, Published: rec.Published, Publication: publication,
+		Data: cloneData(rec.Data), CreatedAt: time.Now().UTC(),
+	})
+	r.revisions[rec.Type][rec.ID] = pruneRevisions(revs)
+}
+
+// pruneRevisions drops the oldest revisions beyond MaxRevisions, except the latest published one.
+func pruneRevisions(revs []Revision) []Revision {
+	if len(revs) <= MaxRevisions {
+		return revs
+	}
+	latestPublished := -1
+	for i, rv := range revs {
+		if rv.Publication {
+			latestPublished = i
+		}
+	}
+	drop := len(revs) - MaxRevisions
+	out := make([]Revision, 0, MaxRevisions+1)
+	for i, rv := range revs {
+		if i < drop && i != latestPublished {
+			continue
+		}
+		out = append(out, rv)
+	}
+	return out
+}
+
+// Revisions implements Repository.
+func (r *MemoryRepository) Revisions(ctx context.Context, typ, id string) ([]Revision, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if _, ok := r.records[typ][id]; !ok {
+		return nil, ErrNotFound
+	}
+	src := r.revisions[typ][id]
+	out := make([]Revision, 0, len(src))
+	for _, rv := range src {
+		rv.Data = cloneData(rv.Data)
+		out = append(out, rv)
+	}
+	return out, nil
 }
 
 // Get implements Repository.
