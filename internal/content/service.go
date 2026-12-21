@@ -202,16 +202,15 @@ func (s *Service) validate(ctx context.Context, coll schema.Collection, data map
 		if f.Type != schema.Relation {
 			continue
 		}
-		id, ok := data[name].(string)
-		if !ok {
-			continue
-		}
-		_, err := s.repo.Get(ctx, f.To, id)
-		switch {
-		case errors.Is(err, ErrNotFound):
-			problems = append(problems, schema.FieldError{Field: name, Message: "must name an existing " + f.To + " record"})
-		case err != nil:
-			return err
+		for _, id := range relationIDs(data[name]) {
+			_, err := s.repo.Get(ctx, f.To, id)
+			if errors.Is(err, ErrNotFound) {
+				problems = append(problems, schema.FieldError{Field: name, Message: "must name an existing " + f.To + " record"})
+				break
+			}
+			if err != nil {
+				return err
+			}
 		}
 	}
 	if len(problems) > 0 {
@@ -248,11 +247,35 @@ func (s *Service) Delete(ctx context.Context, typ, id string) error {
 				if cname == typ && rec.ID == id {
 					continue
 				}
-				if ref, _ := rec.Data[fname].(string); ref == id {
+				if refersTo(rec.Data[fname], id) {
 					return &ReferencedError{Type: cname, ID: rec.ID, Field: fname}
 				}
 			}
 		}
 	}
 	return s.repo.Delete(ctx, typ, id)
+}
+
+// relationIDs returns the IDs a relation value names, for a single reference or a list.
+func relationIDs(v any) []string {
+	switch x := v.(type) {
+	case string:
+		return []string{x}
+	case []string:
+		return x
+	case []any:
+		out := make([]string, 0, len(x))
+		for _, e := range x {
+			if s, ok := e.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+// refersTo reports whether a relation value names the record ID.
+func refersTo(v any, id string) bool {
+	return slices.Contains(relationIDs(v), id)
 }
