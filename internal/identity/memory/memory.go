@@ -20,6 +20,8 @@ type Repo struct {
 	logins map[string]string // lower-case login -> user ID
 	tokens map[string]identity.Token
 	byHash map[string]string // digest -> token ID
+	roles  map[string]identity.Role
+	grants map[string]map[string]map[identity.Action]identity.Scope // role -> type -> action
 }
 
 // New returns an empty repository.
@@ -29,7 +31,75 @@ func New() *Repo {
 		logins: map[string]string{},
 		tokens: map[string]identity.Token{},
 		byHash: map[string]string{},
+		roles:  map[string]identity.Role{},
+		grants: map[string]map[string]map[identity.Action]identity.Scope{},
 	}
+}
+
+func (r *Repo) CreateRole(_ context.Context, role identity.Role) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.roles[role.Slug]; ok {
+		return identity.ErrRoleExists
+	}
+	role.CreatedAt = time.Now().UTC()
+	r.roles[role.Slug] = role
+	return nil
+}
+
+func (r *Repo) GetRole(_ context.Context, slug string) (identity.Role, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	role, ok := r.roles[slug]
+	if !ok {
+		return identity.Role{}, identity.ErrNotFound
+	}
+	return role, nil
+}
+
+func (r *Repo) ListRoles(_ context.Context) ([]identity.Role, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make([]identity.Role, 0, len(r.roles))
+	for _, role := range r.roles {
+		out = append(out, role)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Slug < out[j].Slug })
+	return out, nil
+}
+
+func (r *Repo) DeleteRole(_ context.Context, slug string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.roles[slug]; !ok {
+		return identity.ErrNotFound
+	}
+	delete(r.roles, slug)
+	delete(r.grants, slug)
+	return nil
+}
+
+func (r *Repo) SetGrant(_ context.Context, role, typ string, act identity.Action, scope identity.Scope) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.grants[role] == nil {
+		r.grants[role] = map[string]map[identity.Action]identity.Scope{}
+	}
+	if r.grants[role][typ] == nil {
+		r.grants[role][typ] = map[identity.Action]identity.Scope{}
+	}
+	r.grants[role][typ][act] = scope
+	return nil
+}
+
+func (r *Repo) Grants(_ context.Context, role, typ string) (map[identity.Action]identity.Scope, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := map[identity.Action]identity.Scope{}
+	for a, s := range r.grants[role][typ] {
+		out[a] = s
+	}
+	return out, nil
 }
 
 func newID() string {

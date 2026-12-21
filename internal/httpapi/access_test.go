@@ -88,7 +88,7 @@ func TestAccess_ViewerCannotPublish(t *testing.T) {
 	}
 }
 
-func TestAccess_DraftsAreVisibleOnlyWithTheRight(t *testing.T) {
+func TestAccess_DraftsNeedASignedInReadScope(t *testing.T) {
 	h, ids, admin := newAccessServer(t)
 	editor, _ := tokenFor(t, ids, admin, "ed", "editor")
 	viewer, _ := tokenFor(t, ids, admin, "vi", "viewer")
@@ -97,8 +97,9 @@ func TestAccess_DraftsAreVisibleOnlyWithTheRight(t *testing.T) {
 	if rec := do(t, h, "GET", path, "", ""); rec.Code != http.StatusNotFound {
 		t.Fatalf("anonymous draft read = %d, want 404", rec.Code)
 	}
-	if rec := do(t, h, "GET", path, "", viewer); rec.Code != http.StatusNotFound {
-		t.Fatalf("viewer draft read = %d, want 404", rec.Code)
+	// As in the reference, a viewer reads drafts: reading includes drafts for signed-in callers.
+	if rec := do(t, h, "GET", path, "", viewer); rec.Code != http.StatusOK {
+		t.Fatalf("viewer draft read = %d, want 200", rec.Code)
 	}
 	if rec := do(t, h, "GET", path, "", editor); rec.Code != http.StatusOK {
 		t.Fatalf("editor draft read = %d, want 200", rec.Code)
@@ -176,5 +177,26 @@ func TestAuthToken_WithoutAccountsNothingSignsIn(t *testing.T) {
 	h := newServer(t) // no identity service
 	if rec := signIn(t, h, "root", accessPassword); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("sign-in without accounts = %d, want 401", rec.Code)
+	}
+}
+
+func TestAccess_CustomRoleHasOnlyWhatIsGranted(t *testing.T) {
+	ctx := context.Background()
+	h, ids, admin := newAccessServer(t)
+	if _, err := ids.CreateRole(ctx, admin, "copywriter", "Copywriter", ""); err != nil {
+		t.Fatal(err)
+	}
+	cw, _ := tokenFor(t, ids, admin, "cw", "copywriter")
+	if rec := do(t, h, "POST", "/api/v1/articles", `{"title":"x"}`, cw); rec.Code != http.StatusForbidden {
+		t.Fatalf("ungranted custom role create = %d, want 403", rec.Code)
+	}
+	if err := ids.SetGrant(ctx, admin, "copywriter", "articles", identity.ActionCreate, identity.ScopeAll); err != nil {
+		t.Fatal(err)
+	}
+	if rec := do(t, h, "POST", "/api/v1/articles", `{"title":"x"}`, cw); rec.Code != http.StatusCreated {
+		t.Fatalf("granted custom role create = %d, want 201", rec.Code)
+	}
+	if rec := do(t, h, "POST", "/api/v1/pages", `{"title":"x"}`, cw); rec.Code == http.StatusCreated {
+		t.Fatal("a grant on articles leaked to another type")
 	}
 }

@@ -9,5 +9,7 @@ import (
 )
 
 func TestMemoryRepositoryContract(t *testing.T) {
-	contracttest.Run(t, func(t *testing.T) identity.Repository { return memory.New() })
+	newRepo := func(t *testing.T) identity.Repository { return memory.New() }
+	contracttest.Run(t, newRepo)
+	contracttest.RunRoles(t, newRepo)
 }

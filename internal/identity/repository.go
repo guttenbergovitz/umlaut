@@ -13,6 +13,17 @@ var ErrNotFound = errors.New("not found")
 // ErrLoginTaken is returned when a login is already used, ignoring case.
 var ErrLoginTaken = errors.New("login already taken")
 
+// ErrRoleExists is returned when a role slug is already taken, including by a built-in role.
+var ErrRoleExists = errors.New("role already exists")
+
+// Role is a custom role. The built-in roles admin, editor and viewer are fixed in code.
+type Role struct {
+	Slug        string
+	Name        string
+	Description string
+	CreatedAt   time.Time
+}
+
 // Status says whether a user may sign in.
 type Status string
 
@@ -62,4 +73,17 @@ type Repository interface {
 	TokenByHash(ctx context.Context, hash string) (Token, error)
 	// RevokeToken sets RevokedAt on a token. It returns ErrNotFound for an unknown ID.
 	RevokeToken(ctx context.Context, id string) error
+	// CreateRole stores a custom role. It returns ErrRoleExists for a taken slug.
+	CreateRole(ctx context.Context, r Role) error
+	// GetRole returns a custom role by slug, or ErrNotFound.
+	GetRole(ctx context.Context, slug string) (Role, error)
+	// ListRoles returns every custom role, ordered by slug.
+	ListRoles(ctx context.Context) ([]Role, error)
+	// DeleteRole removes a custom role and its grants. It returns ErrNotFound if unknown.
+	DeleteRole(ctx context.Context, slug string) error
+	// SetGrant sets the scope of one action on one content type for a role, replacing any
+	// earlier grant for the same pair.
+	SetGrant(ctx context.Context, role, typ string, act Action, scope Scope) error
+	// Grants returns the grants of a role on one content type.
+	Grants(ctx context.Context, role, typ string) (map[Action]Scope, error)
 }

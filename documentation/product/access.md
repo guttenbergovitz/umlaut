@@ -42,8 +42,14 @@ marked **open**.
   `update`, `delete`, `publish`) has a scope: `none`, `own` (records the user created) or `all`.
 - **Field rules.** For each role and content type, each field is `editable`, `read-only` or
   `hidden`.
-- **Default.** A custom role with no matrix entry for a type is denied everything for that
-  type.
+- **Default.** A custom role with no matrix entry for a type is denied everything for that type.
+  A built-in role uses its defaults, as in the reference: `editor` may create, read, update and
+  publish; `viewer` may read; `admin` has everything and cannot be restricted.
+  *Test:* a viewer create is refused (403); an editor delete is refused (403).
+- **Reading drafts** is the read scope. A signed-in caller with read scope `all` sees the drafts
+  of that type; an anonymous caller sees published records only.
+  *Test:* a viewer reads a draft (200); an anonymous caller does not (404).
+- **Own scope** needs record ownership. Until records carry an owner, granting `own` is refused.
 - **Enforcement.** The rule lives in the application service, so REST, GraphQL and the admin
   UI give the same answer.
   *Test:* the same request through each surface gives the same result.

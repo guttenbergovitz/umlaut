@@ -196,3 +196,124 @@ func (s *identityStore) RevokeToken(ctx context.Context, id string) error {
 	}
 	return nil
 }
+
+// roleSchema holds custom roles (ADR 0078 of the reference). Built-in roles are not stored.
+const roleSchema = `CREATE TABLE IF NOT EXISTS roles (
+	slug        TEXT PRIMARY KEY,
+	name        TEXT NOT NULL,
+	description TEXT NOT NULL,
+	created_at  TEXT NOT NULL
+)`
+
+// grantSchema holds one row per role, content type and action (ADR 0078 of the reference).
+const grantSchema = `CREATE TABLE IF NOT EXISTS role_grants (
+	role   TEXT NOT NULL,
+	type   TEXT NOT NULL,
+	action TEXT NOT NULL,
+	scope  TEXT NOT NULL,
+	PRIMARY KEY (role, type, action)
+)`
+
+func (s *identityStore) CreateRole(ctx context.Context, r identity.Role) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	var taken int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM roles WHERE slug = ?`, r.Slug).Scan(&taken); err != nil {
+		return fmt.Errorf("check role: %w", err)
+	}
+	if taken > 0 {
+		return identity.ErrRoleExists
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO roles (slug, name, description, created_at) VALUES (?, ?, ?, ?)`,
+		r.Slug, r.Name, r.Description, time.Now().UTC().Format(timeLayout)); err != nil {
+		return fmt.Errorf("insert role: %w", err)
+	}
+	return tx.Commit()
+}
+
+func (s *identityStore) GetRole(ctx context.Context, slug string) (identity.Role, error) {
+	var r identity.Role
+	var created string
+	err := s.db.QueryRowContext(ctx, `SELECT slug, name, description, created_at FROM roles WHERE slug = ?`, slug).
+		Scan(&r.Slug, &r.Name, &r.Description, &created)
+	if errors.Is(err, sql.ErrNoRows) {
+		return identity.Role{}, identity.ErrNotFound
+	}
+	if err != nil {
+		return identity.Role{}, fmt.Errorf("get role: %w", err)
+	}
+	if r.CreatedAt, err = time.Parse(timeLayout, created); err != nil {
+		return identity.Role{}, fmt.Errorf("parse created_at: %w", err)
+	}
+	return r, nil
+}
+
+func (s *identityStore) ListRoles(ctx context.Context) ([]identity.Role, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT slug, name, description, created_at FROM roles ORDER BY slug`)
+	if err != nil {
+		return nil, fmt.Errorf("list roles: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []identity.Role
+	for rows.Next() {
+		var r identity.Role
+		var created string
+		if err = rows.Scan(&r.Slug, &r.Name, &r.Description, &created); err != nil {
+			return nil, err
+		}
+		if r.CreatedAt, err = time.Parse(timeLayout, created); err != nil {
+			return nil, fmt.Errorf("parse created_at: %w", err)
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+func (s *identityStore) DeleteRole(ctx context.Context, slug string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `DELETE FROM roles WHERE slug = ?`, slug)
+	if err != nil {
+		return fmt.Errorf("delete role: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return identity.ErrNotFound
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM role_grants WHERE role = ?`, slug); err != nil {
+		return fmt.Errorf("delete grants: %w", err)
+	}
+	return tx.Commit()
+}
+
+func (s *identityStore) SetGrant(ctx context.Context, role, typ string, act identity.Action, scope identity.Scope) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO role_grants (role, type, action, scope) VALUES (?, ?, ?, ?)
+		ON CONFLICT(role, type, action) DO UPDATE SET scope = excluded.scope`,
+		role, typ, string(act), string(scope))
+	if err != nil {
+		return fmt.Errorf("set grant: %w", err)
+	}
+	return nil
+}
+
+func (s *identityStore) Grants(ctx context.Context, role, typ string) (map[identity.Action]identity.Scope, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT action, scope FROM role_grants WHERE role = ? AND type = ?`, role, typ)
+	if err != nil {
+		return nil, fmt.Errorf("grants: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[identity.Action]identity.Scope{}
+	for rows.Next() {
+		var a, sc string
+		if err := rows.Scan(&a, &sc); err != nil {
+			return nil, err
+		}
+		out[identity.Action(a)] = identity.Scope(sc)
+	}
+	return out, rows.Err()
+}
