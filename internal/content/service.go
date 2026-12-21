@@ -69,6 +69,10 @@ func (s *Service) CreateOwned(ctx context.Context, typ string, data map[string]a
 	if err != nil {
 		return Record{}, err
 	}
+	data, verr := s.withGeneratedSlugs(ctx, typ, "", coll, data)
+	if verr != nil {
+		return Record{}, verr
+	}
 	if verr := s.validate(ctx, typ, "", coll, data); verr != nil {
 		return Record{}, verr
 	}
@@ -106,6 +110,10 @@ func (s *Service) Update(ctx context.Context, typ, id string, data map[string]an
 	coll, err := s.collection(typ)
 	if err != nil {
 		return Record{}, err
+	}
+	data, verr := s.withGeneratedSlugs(ctx, typ, id, coll, data)
+	if verr != nil {
+		return Record{}, verr
 	}
 	if verr := s.validate(ctx, typ, id, coll, data); verr != nil {
 		return Record{}, verr
@@ -351,4 +359,71 @@ func (s *Service) takenSlugs(ctx context.Context, typ, self string, coll schema.
 		}
 	}
 	return taken, nil
+}
+
+// withGeneratedSlugs fills each slug field that is absent or empty from its source text
+// field, returning a copy. A generated slug that is taken gets the smallest free "-n"
+// suffix from 2. A source that yields no letters or digits is refused on the slug field.
+// An explicit slug is never rewritten, even when it is taken; validate refuses it instead.
+func (s *Service) withGeneratedSlugs(ctx context.Context, typ, self string, coll schema.Collection, data map[string]any) (map[string]any, error) {
+	var gen []string
+	for name, f := range coll.Fields {
+		if f.Type != schema.Slug || f.From == "" {
+			continue
+		}
+		if v, ok := data[name].(string); ok && v != "" {
+			continue
+		}
+		gen = append(gen, name)
+	}
+	if len(gen) == 0 {
+		return data, nil
+	}
+	slices.Sort(gen)
+	out := maps.Clone(data)
+	if out == nil {
+		out = map[string]any{}
+	}
+	taken, err := s.takenSlugs(ctx, typ, self, coll)
+	if err != nil {
+		return nil, err
+	}
+	var problems []schema.FieldError
+	for _, name := range gen {
+		base := slugify(fmt.Sprint(data[coll.Fields[name].From]))
+		if base == "" {
+			problems = append(problems, schema.FieldError{Field: name, Message: "cannot be generated: the source has no letters or digits"})
+			continue
+		}
+		candidate := base
+		for n := 2; taken[name][candidate]; n++ {
+			candidate = fmt.Sprintf("%s-%d", base, n)
+		}
+		taken[name][candidate] = true
+		out[name] = candidate
+	}
+	if len(problems) > 0 {
+		return nil, &ValidationError{Errors: problems}
+	}
+	return out, nil
+}
+
+// slugify turns text into a slug: ASCII letters and digits, lowercase, single hyphens
+// between runs, no leading or trailing hyphen. Other characters, including accented
+// letters, separate words.
+func slugify(text string) string {
+	var b strings.Builder
+	pending := false
+	for _, r := range strings.ToLower(text) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			if pending && b.Len() > 0 {
+				b.WriteByte('-')
+			}
+			pending = false
+			b.WriteRune(r)
+		} else {
+			pending = true
+		}
+	}
+	return b.String()
 }
