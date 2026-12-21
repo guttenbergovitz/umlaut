@@ -280,3 +280,27 @@ func (r *Repo) DeleteSession(_ context.Context, hash string) error {
 	delete(r.sessions, hash)
 	return nil
 }
+
+func (r *Repo) RevokeUserTokens(_ context.Context, userID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	now := time.Now().UTC()
+	for id, t := range r.tokens {
+		if t.UserID == userID && t.RevokedAt == nil {
+			t.RevokedAt = &now
+			r.tokens[id] = t
+		}
+	}
+	return nil
+}
+
+func (r *Repo) DeleteUserSessions(_ context.Context, userID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for hash, sess := range r.sessions {
+		if sess.UserID == userID {
+			delete(r.sessions, hash)
+		}
+	}
+	return nil
+}

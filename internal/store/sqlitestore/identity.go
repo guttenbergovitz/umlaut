@@ -403,3 +403,12 @@ func (s *identityStore) ListAudit(ctx context.Context, limit int) ([]identity.Au
 	}
 	return out, rows.Err()
 }
+
+func (s *identityStore) RevokeUserTokens(ctx context.Context, userID string) error {
+	if _, err := s.db.ExecContext(ctx,
+		`UPDATE user_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`,
+		time.Now().UTC().Format(timeLayout), userID); err != nil {
+		return fmt.Errorf("revoke user tokens: %w", err)
+	}
+	return nil
+}

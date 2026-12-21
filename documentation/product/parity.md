@@ -103,7 +103,9 @@ item is refined with its acceptance criteria before work starts.
 - [ ] Password reset by e-mail
 - [ ] Two-factor sign-in with a one-time code
 - [ ] Optional single sign-on through OpenID Connect, with local break-glass login
-- [ ] Command-line tools: create the first admin, reset an admin password, start a new project
+- [x] Command-line tools: reset an admin password (`umlaut admin reset-password --password-stdin`)
+- [x] Create the first admin (through the serve environment, UMLAUT_ADMIN_USERNAME and UMLAUT_ADMIN_PASSWORD)
+- [ ] Command-line tools: start a new project
 - [ ] Admin interface: forms generated from the model, navigation per collection, list views
 - [ ] Access policy for automated agents
 
