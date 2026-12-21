@@ -22,17 +22,28 @@ import (
 
 // Accounts is what the panel needs from the identity service. It is declared here, where it is
 // used, so the panel depends on these calls only.
-type Accounts interface {
+// Sessions is what the admin panel needs to sign people in and out and to check their CSRF tokens.
+type Sessions interface {
 	StartSession(ctx context.Context, login, password string) (identity.Started, error)
 	SessionUser(ctx context.Context, token string) (identity.User, error)
 	SessionCSRF(ctx context.Context, token string) (string, error)
 	VerifyCSRF(ctx context.Context, token, csrf string) error
 	EndSession(ctx context.Context, token string) error
-	Record(ctx context.Context, ev identity.AuditEvent) error
-	// Scope says which records of a type the user may read.
+}
+
+// Permissions says what a signed-in user may do with a content type.
+type Permissions interface {
+	// Scope says which records of a type the user may act on with act.
 	Scope(ctx context.Context, u identity.User, typ string, act identity.Action) (identity.Scope, error)
 	// FieldRules says which fields of a type the user may see, edit or not see at all.
 	FieldRules(ctx context.Context, u identity.User, typ string) (map[string]identity.FieldRule, error)
+}
+
+// Accounts is everything the admin panel asks of identity.
+type Accounts interface {
+	Sessions
+	Permissions
+	Record(ctx context.Context, ev identity.AuditEvent) error
 }
 
 // Content is what the admin panel reads from the content service.
