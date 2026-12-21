@@ -96,6 +96,8 @@ item is refined with its acceptance criteria before work starts.
 - [ ] Admin sessions in cookies with CSRF protection
 - [x] Personal API tokens, revocable, stored as hashes (REST checks each route)
 - [x] Argon2id password hashes with parameters stored per hash
+- [x] Sign-in rate limit: 10 failures per 15 minutes per address and per login, same as the reference
+- [x] Forwarded client address believed only from configured proxies
 - [x] Last active administrator cannot be disabled or demoted
 - [ ] Password reset by e-mail
 - [ ] Two-factor sign-in with a one-time code

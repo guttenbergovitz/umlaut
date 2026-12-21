@@ -18,6 +18,12 @@ const accessPassword = "a sufficiently long passphrase"
 // newAccessServer returns the API with identity enabled and one bootstrapped administrator.
 func newAccessServer(t *testing.T) (http.Handler, *identity.Service, identity.User) {
 	t.Helper()
+	return newAccessServerWith(t)
+}
+
+// newAccessServerWith is newAccessServer with handler options.
+func newAccessServerWith(t *testing.T, opts ...Option) (http.Handler, *identity.Service, identity.User) {
+	t.Helper()
 	data, err := os.ReadFile("../../contracts/content-types.example.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -32,7 +38,7 @@ func newAccessServer(t *testing.T) (http.Handler, *identity.Service, identity.Us
 		t.Fatal(err)
 	}
 	svc := content.NewService(model, content.NewMemoryRepository())
-	return NewHandlerWithIdentity(svc, ids, token), ids, admin
+	return NewHandlerWithIdentity(svc, ids, token, opts...), ids, admin
 }
 
 // tokenFor creates a user with the role and returns their personal token.

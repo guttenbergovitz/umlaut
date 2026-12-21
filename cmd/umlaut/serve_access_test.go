@@ -86,3 +86,15 @@ func TestServe_WithoutCredentialsNobodyCanSignIn(t *testing.T) {
 		t.Fatalf("sign-in with no accounts = %d, want 401", got)
 	}
 }
+
+func TestServe_RefusesAnInvalidTrustedProxyAddress(t *testing.T) {
+	db := filepath.Join(t.TempDir(), "u.db")
+	_, _, cleanup, err := buildServer([]string{"--schema", "../../contracts/content-types.example.yaml", "--db", db},
+		envWith(map[string]string{"UMLAUT_TRUSTED_PROXIES": "10.0.0.1, not-an-address"}))
+	if cleanup != nil {
+		cleanup()
+	}
+	if err == nil {
+		t.Fatal("an invalid trusted proxy address started the server")
+	}
+}
