@@ -1,0 +1,139 @@
+// Package memory is an in-process identity.Repository for tests and development.
+package memory
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/guttenbergovitz/umlaut/internal/identity"
+)
+
+// Repo is an in-memory identity.Repository.
+type Repo struct {
+	mu     sync.Mutex
+	users  map[string]identity.User
+	logins map[string]string // lower-case login -> user ID
+	tokens map[string]identity.Token
+	byHash map[string]string // digest -> token ID
+}
+
+// New returns an empty repository.
+func New() *Repo {
+	return &Repo{
+		users:  map[string]identity.User{},
+		logins: map[string]string{},
+		tokens: map[string]identity.Token{},
+		byHash: map[string]string{},
+	}
+}
+
+func newID() string {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		panic(err) // ponytail: crypto/rand failure is not recoverable here
+	}
+	return hex.EncodeToString(b)
+}
+
+func cloneToken(t identity.Token) identity.Token {
+	if t.RevokedAt != nil {
+		at := *t.RevokedAt
+		t.RevokedAt = &at
+	}
+	return t
+}
+
+func (r *Repo) CreateUser(_ context.Context, u identity.User) (identity.User, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	key := strings.ToLower(u.Login)
+	if _, taken := r.logins[key]; taken {
+		return identity.User{}, identity.ErrLoginTaken
+	}
+	u.ID = newID()
+	u.CreatedAt = time.Now().UTC()
+	r.users[u.ID] = u
+	r.logins[key] = u.ID
+	return u, nil
+}
+
+func (r *Repo) UpdateUser(_ context.Context, u identity.User) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	old, ok := r.users[u.ID]
+	if !ok {
+		return identity.ErrNotFound
+	}
+	u.CreatedAt = old.CreatedAt
+	r.users[u.ID] = u
+	return nil
+}
+
+func (r *Repo) GetUser(_ context.Context, id string) (identity.User, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	u, ok := r.users[id]
+	if !ok {
+		return identity.User{}, identity.ErrNotFound
+	}
+	return u, nil
+}
+
+func (r *Repo) GetUserByLogin(_ context.Context, login string) (identity.User, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	id, ok := r.logins[strings.ToLower(login)]
+	if !ok {
+		return identity.User{}, identity.ErrNotFound
+	}
+	return r.users[id], nil
+}
+
+func (r *Repo) ListUsers(_ context.Context) ([]identity.User, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make([]identity.User, 0, len(r.users))
+	for _, u := range r.users {
+		out = append(out, u)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Login < out[j].Login })
+	return out, nil
+}
+
+func (r *Repo) CreateToken(_ context.Context, t identity.Token) (identity.Token, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	t.ID = newID()
+	t.CreatedAt = time.Now().UTC()
+	r.tokens[t.ID] = cloneToken(t)
+	r.byHash[t.Hash] = t.ID
+	return cloneToken(t), nil
+}
+
+func (r *Repo) TokenByHash(_ context.Context, hash string) (identity.Token, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	id, ok := r.byHash[hash]
+	if !ok {
+		return identity.Token{}, identity.ErrNotFound
+	}
+	return cloneToken(r.tokens[id]), nil
+}
+
+func (r *Repo) RevokeToken(_ context.Context, id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	t, ok := r.tokens[id]
+	if !ok {
+		return identity.ErrNotFound
+	}
+	now := time.Now().UTC()
+	t.RevokedAt = &now
+	r.tokens[id] = t
+	return nil
+}
