@@ -1,9 +1,18 @@
 # Contract for the content model (ADR 0004). Tests load this file, so a change
 # here must come with the code that handles it.
 collections:
+  authors:
+    name: Authors
+    fields:
+      name:
+        type: text
+        required: true
   articles:
     name: Articles
     fields:
+      author:
+        type: relation
+        to: authors
       title:
         type: text
         required: true

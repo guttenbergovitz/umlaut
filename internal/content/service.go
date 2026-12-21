@@ -2,8 +2,12 @@ package content
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
+	"sync"
 
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
@@ -25,7 +29,27 @@ func (e *ValidationError) Error() string {
 type Service struct {
 	model *schema.Model
 	repo  Repository
+	// writeMu serialises writes, so a reference check and the write it guards see the same
+	// records (ADR 0015). It covers one process; several processes need storage locking.
+	writeMu sync.Mutex
 }
+
+// ErrReferenced is returned when a record cannot be deleted because another record names it.
+var ErrReferenced = errors.New("record is referenced by another record")
+
+// ReferencedError names the first record that blocks a delete.
+type ReferencedError struct {
+	Type  string
+	ID    string
+	Field string
+}
+
+func (e *ReferencedError) Error() string {
+	return fmt.Sprintf("referenced by %s %s in field %s", e.Type, e.ID, e.Field)
+}
+
+// Unwrap lets errors.Is match ErrReferenced.
+func (e *ReferencedError) Unwrap() error { return ErrReferenced }
 
 // NewService returns a service that checks records against model and stores them in repo.
 func NewService(model *schema.Model, repo Repository) *Service {
@@ -39,11 +63,13 @@ func (s *Service) Create(ctx context.Context, typ string, data map[string]any) (
 
 // CreateOwned creates a record and records owner as its creator (ADR 0078 of the reference).
 func (s *Service) CreateOwned(ctx context.Context, typ string, data map[string]any, owner string) (Record, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 	coll, err := s.collection(typ)
 	if err != nil {
 		return Record{}, err
 	}
-	if verr := checkData(coll, data); verr != nil {
+	if verr := s.validate(ctx, coll, data); verr != nil {
 		return Record{}, verr
 	}
 	rec := Record{Type: typ, Data: data, CreatedBy: owner}
@@ -75,11 +101,13 @@ func (s *Service) Singleton(ctx context.Context, typ string) (Record, error) {
 // Update replaces the data of an existing record. The ID and the published state are
 // kept. Data that does not match the model is refused and the stored record is unchanged.
 func (s *Service) Update(ctx context.Context, typ, id string, data map[string]any) (Record, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 	coll, err := s.collection(typ)
 	if err != nil {
 		return Record{}, err
 	}
-	if verr := checkData(coll, data); verr != nil {
+	if verr := s.validate(ctx, coll, data); verr != nil {
 		return Record{}, verr
 	}
 	rec, err := s.repo.Get(ctx, typ, id)
@@ -161,4 +189,70 @@ func (s *Service) collection(typ string) (schema.Collection, error) {
 		return schema.Collection{}, fmt.Errorf("%w: %s", ErrUnknownType, typ)
 	}
 	return coll, nil
+}
+
+// validate checks a record's fields against the model and that every relation names an
+// existing record.
+func (s *Service) validate(ctx context.Context, coll schema.Collection, data map[string]any) error {
+	if err := checkData(coll, data); err != nil {
+		return err
+	}
+	var problems []schema.FieldError
+	for name, f := range coll.Fields {
+		if f.Type != schema.Relation {
+			continue
+		}
+		id, ok := data[name].(string)
+		if !ok {
+			continue
+		}
+		_, err := s.repo.Get(ctx, f.To, id)
+		switch {
+		case errors.Is(err, ErrNotFound):
+			problems = append(problems, schema.FieldError{Field: name, Message: "must name an existing " + f.To + " record"})
+		case err != nil:
+			return err
+		}
+	}
+	if len(problems) > 0 {
+		slices.SortFunc(problems, func(a, b schema.FieldError) int { return strings.Compare(a.Field, b.Field) })
+		return &ValidationError{Errors: problems}
+	}
+	return nil
+}
+
+// Delete removes a record unless another record names it through a relation. A record that
+// refers to itself does not block its own delete. The first blocker in name order is
+// reported.
+func (s *Service) Delete(ctx context.Context, typ, id string) error {
+	if _, err := s.collection(typ); err != nil {
+		return err
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if _, err := s.repo.Get(ctx, typ, id); err != nil {
+		return err
+	}
+	for _, cname := range slices.Sorted(maps.Keys(s.model.Collections)) {
+		coll := s.model.Collections[cname]
+		for _, fname := range slices.Sorted(maps.Keys(coll.Fields)) {
+			f := coll.Fields[fname]
+			if f.Type != schema.Relation || f.To != typ {
+				continue
+			}
+			recs, err := s.repo.List(ctx, cname)
+			if err != nil {
+				return err
+			}
+			for _, rec := range recs {
+				if cname == typ && rec.ID == id {
+					continue
+				}
+				if ref, _ := rec.Data[fname].(string); ref == id {
+					return &ReferencedError{Type: cname, ID: rec.ID, Field: fname}
+				}
+			}
+		}
+	}
+	return s.repo.Delete(ctx, typ, id)
 }

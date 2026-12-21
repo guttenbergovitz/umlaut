@@ -74,6 +74,22 @@ paths:
         '404':
           $ref: '#/components/responses/UnknownType'
   /api/v1/{type}/{id}:
+    delete:
+      summary: Delete a record. A record another record refers to through a relation is refused with 409, naming the first blocker.
+      parameters:
+        - $ref: '#/components/parameters/Type'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not delete this record.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
     parameters:
       - $ref: '#/components/parameters/Type'
       - $ref: '#/components/parameters/Id'

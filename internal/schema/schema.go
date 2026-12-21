@@ -27,6 +27,8 @@ const (
 	Date     FieldType = "date"
 	Datetime FieldType = "datetime"
 	Slug     FieldType = "slug"
+	// Relation holds the ID of a record of the collection named by To (ADR 0015).
+	Relation FieldType = "relation"
 )
 
 // slugPattern allows lowercase words joined by single hyphens.
@@ -39,6 +41,8 @@ type Field struct {
 	MaxLength int       `yaml:"max_length"`
 	// Options lists the values a select field accepts. Only select uses it.
 	Options []string `yaml:"options"`
+	// To names the collection a relation points at. Only relation uses it.
+	To string `yaml:"to"`
 }
 
 // Collection is a named set of fields.
@@ -82,6 +86,10 @@ func Load(data []byte) (*Model, error) {
 				if len(f.Options) == 0 {
 					return nil, fmt.Errorf("collection %s field %s: select needs options", cname, fname)
 				}
+			case Relation:
+				if _, ok := model.Collections[f.To]; !ok {
+					return nil, fmt.Errorf("collection %s field %s: relation target %q is not a collection", cname, fname, f.To)
+				}
 			default:
 				return nil, fmt.Errorf("collection %s field %s: unknown type %q", cname, fname, f.Type)
 			}
@@ -122,7 +130,7 @@ func (c Collection) Validate(record map[string]any) []FieldError {
 
 func checkValue(f Field, v any) string {
 	switch f.Type {
-	case Text, Textarea:
+	case Text, Textarea, Relation:
 		s, ok := v.(string)
 		if !ok {
 			return "expected " + string(f.Type) + " (a string)"

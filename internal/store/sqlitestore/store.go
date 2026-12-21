@@ -367,3 +367,26 @@ func addOwnerColumn(ctx context.Context, db *sql.DB) error {
 	}
 	return nil
 }
+
+// Delete implements content.Repository. The record and its revisions go in one transaction.
+func (s *Store) Delete(ctx context.Context, typ, id string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin delete: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `DELETE FROM records WHERE type = ? AND id = ?`, typ, id)
+	if err != nil {
+		return fmt.Errorf("delete record: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return content.ErrNotFound
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM revisions WHERE type = ? AND id = ?`, typ, id); err != nil {
+		return fmt.Errorf("delete revisions: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit delete: %w", err)
+	}
+	return nil
+}

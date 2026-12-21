@@ -56,6 +56,8 @@ type Repository interface {
 	// InsertSingleton stores the one record of a singleton type. It returns
 	// ErrSingletonExists if the type already has a record; the check and the insert are atomic.
 	InsertSingleton(ctx context.Context, rec Record) (Record, error)
+	// Delete removes a record and its revisions. It returns ErrNotFound if the ID is unknown.
+	Delete(ctx context.Context, typ, id string) error
 	// Update replaces an existing record. It returns ErrNotFound if the ID is unknown.
 	Update(ctx context.Context, rec Record) error
 	// Get returns one record of the given type, or ErrNotFound.

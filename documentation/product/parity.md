@@ -15,10 +15,10 @@ item is refined with its acceptance criteria before work starts.
 - [x] Date, datetime (UTC only) and slug fields
 - [ ] Repeatable collection fields (ordered nested entries, with a limit)
 - [ ] Typed block fields (ordered blocks, each with its own fields)
-- [ ] Relation fields with declared target types
+- [x] Relation fields with declared target types (single reference, checked on write)
 - [ ] Filtered choices in relation pickers
 - [ ] Inline creation and editing of related records
-- [ ] Refuse deletion of a record that is referenced
+- [x] Refuse deletion of a record that is referenced (409, names the first blocker)
 - [x] Singleton records (for example site settings): at most one record, atomic create, GET /api/v1/{type}/singleton
 - [ ] Taxonomies and optional hierarchical vocabularies, assigned through relations
 - [ ] Record labels for pickers and lists

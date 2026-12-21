@@ -10,6 +10,7 @@ import (
 
 func TestOwnerContract(t *testing.T) {
 	contracttest.RunSingleton(t, newContentRepo)
+	contracttest.RunDelete(t, newContentRepo)
 	contracttest.RunOwner(t, func(t *testing.T) content.Repository {
 		s, err := Open(filepath.Join(t.TempDir(), "owner.db"))
 		if err != nil {

@@ -167,3 +167,18 @@ func cloneRecord(rec Record) Record {
 	rec.Data = cloneData(rec.Data)
 	return rec
 }
+
+// Delete implements Repository.
+func (r *MemoryRepository) Delete(ctx context.Context, typ, id string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.records[typ][id]; !ok {
+		return ErrNotFound
+	}
+	delete(r.records[typ], id)
+	delete(r.revisions[typ], id)
+	return nil
+}
