@@ -61,11 +61,16 @@ tasks:
     desc: Run every quality gate
     deps: [fmt, vet, lint, test, vuln]
 
-  ui:tokens:
-    desc: Copy the shared design tokens into the admin UI kit (path overridable with UMLAUT_UI_TOKENS)
+  ui:assets:
+    desc: Copy the reference admin stylesheets, scripts and icon into the kit, renaming the product name
+    preconditions:
+      - sh: test -n "$UMLAUT_UI_REFERENCE" && test -d "$UMLAUT_UI_REFERENCE"
+        msg: set UMLAUT_UI_REFERENCE to the reference admin assets directory
+      - sh: test -n "$UMLAUT_UI_FROM"
+        msg: set UMLAUT_UI_FROM to the reference product name, which is replaced by umlaut in the copies
     cmds:
-      - cp "${UMLAUT_UI_TOKENS:-../guttenbergovitz-ui/tokens/tokens.css}" internal/ui/assets/tokens.css
-
+      - for f in admin.css components.css admin.js components.js favicon.svg LUCIDE-LICENSE.txt; do cp "$UMLAUT_UI_REFERENCE/$f" internal/ui/assets/$f; done
+      - perl -pi -e 's/$ENV{UMLAUT_UI_FROM}/umlaut/ig' internal/ui/assets/admin.css internal/ui/assets/components.css internal/ui/assets/admin.js internal/ui/assets/components.js internal/ui/assets/favicon.svg
   ui:generate:
     desc: Generate templ components in internal/ui (the generated files are committed)
     cmds:

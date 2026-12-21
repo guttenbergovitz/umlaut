@@ -34,3 +34,4 @@ Routine implementation choices do not need one.
 | 0015 | Relations, references and taxonomies | Accepted |
 | 0016 | Admin UI in umlaut with templ | Proposed |
 | 0017 | Admin panel architecture | Accepted |
+| 0018 | UI kit matches the reference markup and assets | Accepted |

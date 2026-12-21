@@ -173,9 +173,16 @@ func TestLogout_EndsTheSession(t *testing.T) {
 	}
 }
 
-func TestAssets_ServeTokensAndStyles(t *testing.T) {
-	rec := newEnv(t).do(t, "GET", "/admin/assets/tokens.css", nil, nil)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "--bg") {
-		t.Fatalf("tokens = %d", rec.Code)
+func TestAssets_ServeStylesScriptsAndIcon(t *testing.T) {
+	env := newEnv(t)
+	for _, path := range []string{"admin.css", "components.css", "admin.js", "components.js", "favicon.svg"} {
+		rec := env.do(t, "GET", "/admin/assets/"+path, nil, nil)
+		if rec.Code != http.StatusOK {
+			t.Errorf("%s = %d, want 200", path, rec.Code)
+		}
+	}
+	rec := env.do(t, "GET", "/admin/assets/admin.css", nil, nil)
+	if !strings.Contains(rec.Body.String(), "--bg:") {
+		t.Fatal("admin.css lacks the colour tokens")
 	}
 }
