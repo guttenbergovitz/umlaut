@@ -1,5 +1,7 @@
 # Feature parity inventory
 
+Scope: full parity, decided in ADR 0009.
+
 This page lists the capabilities a complete umlaut needs, with the state of the code at
 the time of writing. It is the input for the parity epic in the issue tracker. Each row
 gets a status and a phase. Status values: **Done**, **Partial**, **Missing**.
