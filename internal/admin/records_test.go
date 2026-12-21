@@ -35,7 +35,7 @@ func TestRecords_ListsLabelsAndStatus(t *testing.T) {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"Hello", "Draft piece", `class="badge badge--success"`, `class="badge"`, `<table class="ui-table list">`} {
+	for _, want := range []string{"Hello", "Draft piece", `class="badge badge--success"`, `class="badge"`, `<table class="ui-table list">`, `href="/admin/articles/new"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("list lacks %q", want)
 		}

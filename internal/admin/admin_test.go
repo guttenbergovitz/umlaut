@@ -41,6 +41,8 @@ func newEnv(t *testing.T) env {
     fields:
       title: {type: text}
       secret: {type: text}
+      rank: {type: number}
+      published_on: {type: date}
 `))
 	if err != nil {
 		t.Fatal(err)

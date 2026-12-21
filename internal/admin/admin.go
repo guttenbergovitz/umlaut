@@ -40,6 +40,9 @@ type Content interface {
 	TypeNames() []string
 	Type(typ string) (schema.Collection, error)
 	ListPage(ctx context.Context, typ string, publicOnly bool, q content.ListQuery) (content.Page, error)
+	Get(ctx context.Context, typ, id string, publicOnly bool) (content.Record, error)
+	CreateOwned(ctx context.Context, typ string, data map[string]any, owner string) (content.Record, error)
+	Update(ctx context.Context, typ, id string, data map[string]any) (content.Record, error)
 }
 
 // session is the signed-in state a page needs, carried in the request context.
@@ -73,7 +76,7 @@ func New(accounts Accounts, data Content, trusted []netip.Addr) http.Handler {
 	mux.HandleFunc("POST /admin/login", h.signIn)
 	mux.HandleFunc("POST /admin/logout", h.requireSession(h.logout))
 	mux.HandleFunc("GET /admin/{$}", h.requireSession(h.home))
-	mux.HandleFunc("GET /admin/{type}", h.requireSession(h.records))
+	mux.Handle("/admin/", http.HandlerFunc(h.typeRoutes))
 	return mux
 }
 
