@@ -110,6 +110,11 @@ func (s *Service) Update(ctx context.Context, typ, id string, data map[string]an
 	if verr := s.validate(ctx, coll, data); verr != nil {
 		return Record{}, verr
 	}
+	if coll.Hierarchical {
+		if err = s.checkParentChain(ctx, typ, id, data["parent"]); err != nil {
+			return Record{}, err
+		}
+	}
 	rec, err := s.repo.Get(ctx, typ, id)
 	if err != nil {
 		return Record{}, err
@@ -278,4 +283,29 @@ func relationIDs(v any) []string {
 // refersTo reports whether a relation value names the record ID.
 func refersTo(v any, id string) bool {
 	return slices.Contains(relationIDs(v), id)
+}
+
+// checkParentChain refuses a parent that would make the term its own ancestor. The walk
+// starts at the proposed parent and follows parents up; reaching the term itself is a loop.
+func (s *Service) checkParentChain(ctx context.Context, typ, id string, parent any) error {
+	cur, _ := parent.(string)
+	seen := map[string]bool{}
+	for cur != "" {
+		if cur == id {
+			return &ValidationError{Errors: []schema.FieldError{{Field: "parent", Message: "would make the term its own ancestor"}}}
+		}
+		if seen[cur] {
+			return nil
+		}
+		seen[cur] = true
+		rec, err := s.repo.Get(ctx, typ, cur)
+		if errors.Is(err, ErrNotFound) {
+			return nil // a dangling parent is reported by validate
+		}
+		if err != nil {
+			return err
+		}
+		cur, _ = rec.Data["parent"].(string)
+	}
+	return nil
 }

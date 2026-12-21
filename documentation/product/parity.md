@@ -20,7 +20,7 @@ item is refined with its acceptance criteria before work starts.
 - [ ] Inline creation and editing of related records
 - [x] Refuse deletion of a record that is referenced (409, names the first blocker)
 - [x] Singleton records (for example site settings): at most one record, atomic create, GET /api/v1/{type}/singleton
-- [ ] Taxonomies and optional hierarchical vocabularies, assigned through relations
+- [x] Taxonomies and optional hierarchical vocabularies, assigned through relations (flat and hierarchical; loops refused)
 - [ ] Record labels for pickers and lists
 - [ ] Field labels, help text and editor visibility
 - [ ] Field placement and derived defaults
