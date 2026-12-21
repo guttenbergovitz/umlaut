@@ -29,9 +29,25 @@ templ recordsControls(v recordsView) {
 		</select>
 		@ui.Button(ui.ButtonProps{Label: "Apply", Variant: ui.ButtonSecondary, Submit: true})
 	</form>
-	@ui.DataTable(ui.TableProps{Class: "ui-table list", Headers: []string{"Record", "Status", "ID"}, Body: recordRows(v.Rows)})
+	@ui.DataTable(ui.TableProps{Class: "ui-table list", Headers: []string{"Select", "Record", "Status", "ID"}, Body: recordRows(v.Rows)})
 	if len(v.Rows) == 0 {
 		<p>No records match.</p>
+	}
+	if len(v.Rows) > 0 && (v.CanPublish || v.CanDelete) {
+		<form id="bulk-form" method="post" action={ templ.SafeURL("/admin/" + v.Type + "/bulk") } class="bulk-form">
+			<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+			<label class="field-label" for="bulk-action">Selected records</label>
+			<select class="ui-select" id="bulk-action" name="action">
+				if v.CanPublish {
+					<option value="publish">Publish</option>
+					<option value="unpublish">Unpublish</option>
+				}
+				if v.CanDelete {
+					<option value="delete">Delete</option>
+				}
+			</select>
+			@ui.Button(ui.ButtonProps{Label: "Apply", Variant: ui.ButtonSecondary, Submit: true})
+		</form>
 	}
 	if v.Next != "" {
 		@ui.Button(ui.ButtonProps{Label: "Next page", Variant: ui.ButtonSecondary, Href: v.Next})
@@ -41,6 +57,7 @@ templ recordsControls(v recordsView) {
 templ recordRows(rows []recordRow) {
 	for _, row := range rows {
 		<tr>
+			<td><input type="checkbox" name="id" value={ row.ID } form="bulk-form" aria-label={ "Select " + row.Label }/></td>
 			<td><a href={ templ.SafeURL(row.Href) }>{ row.Label }</a></td>
 			<td>
 				if row.Published {

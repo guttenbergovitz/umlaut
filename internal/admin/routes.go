@@ -18,6 +18,7 @@ import (
 //	POST /admin/{type}/{id}/unpublish   unpublish
 //	POST /admin/{type}/{id}/discard     discard changes since the last publish
 //	POST /admin/{type}/{id}/delete      delete
+//	POST /admin/{type}/bulk             one action on selected records, with a report
 //	GET  /admin/{type}/{id}/revisions   revision history
 //	POST /admin/{type}/{id}/restore     restore a saved version
 func (h *handler) typeRoutes(w http.ResponseWriter, r *http.Request) {
@@ -34,6 +35,8 @@ func (h *handler) typeRoutes(w http.ResponseWriter, r *http.Request) {
 		h.requireSession(h.newRecordForm)(w, r)
 	case len(parts) == 2 && parts[1] == "new" && r.Method == http.MethodPost:
 		h.requireSession(h.createRecord)(w, r)
+	case len(parts) == 2 && parts[1] == "bulk" && r.Method == http.MethodPost:
+		h.requireSession(h.bulkAction)(w, r)
 	case len(parts) == 3 && parts[2] == "publish" && r.Method == http.MethodPost:
 		r.SetPathValue("id", parts[1])
 		h.requireSession(h.publishRecord)(w, r)
