@@ -14,9 +14,11 @@ import (
 //	POST /admin/{type}/new      create
 //	GET  /admin/{type}/{id}     record form
 //	POST /admin/{type}/{id}     update
+//	POST /admin/{type}/{id}/publish     publish
+//	POST /admin/{type}/{id}/unpublish   unpublish
 func (h *handler) typeRoutes(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/admin/"), "/"), "/")
-	if len(parts) == 0 || parts[0] == "" || len(parts) > 2 {
+	if len(parts) == 0 || parts[0] == "" || len(parts) > 3 {
 		http.NotFound(w, r)
 		return
 	}
@@ -28,6 +30,12 @@ func (h *handler) typeRoutes(w http.ResponseWriter, r *http.Request) {
 		h.requireSession(h.newRecordForm)(w, r)
 	case len(parts) == 2 && parts[1] == "new" && r.Method == http.MethodPost:
 		h.requireSession(h.createRecord)(w, r)
+	case len(parts) == 3 && parts[2] == "publish" && r.Method == http.MethodPost:
+		r.SetPathValue("id", parts[1])
+		h.requireSession(h.publishRecord)(w, r)
+	case len(parts) == 3 && parts[2] == "unpublish" && r.Method == http.MethodPost:
+		r.SetPathValue("id", parts[1])
+		h.requireSession(h.unpublishRecord)(w, r)
 	case len(parts) == 2 && r.Method == http.MethodGet:
 		r.SetPathValue("id", parts[1])
 		h.requireSession(h.recordForm)(w, r)

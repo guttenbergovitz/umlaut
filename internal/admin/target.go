@@ -71,11 +71,12 @@ func (h *handler) recordOf(ctx context.Context, t target, id string) (content.Re
 	return rec, nil
 }
 
-// canUpdate says whether the viewer may change a record of the target type.
-func (h *handler) canUpdate(ctx context.Context, t target, rec content.Record) (bool, error) {
-	scope, err := h.accounts.Scope(ctx, t.s.user, t.typ, identity.ActionUpdate)
+// canAct says whether the viewer may do act to a record of the target type. Under own scope the
+// viewer must have created the record.
+func (h *handler) canAct(ctx context.Context, t target, rec content.Record, act identity.Action) (bool, error) {
+	scope, err := h.accounts.Scope(ctx, t.s.user, t.typ, act)
 	if err != nil {
-		return false, fmt.Errorf("update scope of %s: %w", t.typ, err)
+		return false, fmt.Errorf("%s scope of %s: %w", act, t.typ, err)
 	}
 	return scope == identity.ScopeAll || (scope == identity.ScopeOwn && rec.CreatedBy == t.s.user.ID), nil
 }
