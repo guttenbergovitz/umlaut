@@ -42,11 +42,13 @@ func writeIdentityError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, identity.ErrUnknownRole), errors.Is(err, identity.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not found")
-	case errors.Is(err, identity.ErrRoleExists), errors.Is(err, identity.ErrRoleInUse):
+	case errors.Is(err, identity.ErrRoleExists), errors.Is(err, identity.ErrRoleInUse),
+		errors.Is(err, identity.ErrLoginTaken), errors.Is(err, identity.ErrLastAdmin):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, identity.ErrInvalidRole), errors.Is(err, identity.ErrUnknownAction),
 		errors.Is(err, identity.ErrUnknownScope), errors.Is(err, identity.ErrUnknownType),
-		errors.Is(err, identity.ErrUnknownField), errors.Is(err, identity.ErrUnknownFieldRule):
+		errors.Is(err, identity.ErrUnknownField), errors.Is(err, identity.ErrUnknownFieldRule),
+		errors.Is(err, identity.ErrWeakPassword):
 		writeError(w, http.StatusBadRequest, err.Error())
 	default:
 		writeError(w, http.StatusInternalServerError, "internal error")
