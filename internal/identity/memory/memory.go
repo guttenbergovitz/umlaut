@@ -15,27 +15,29 @@ import (
 
 // Repo is an in-memory identity.Repository.
 type Repo struct {
-	mu     sync.Mutex
-	users  map[string]identity.User
-	logins map[string]string // lower-case login -> user ID
-	tokens map[string]identity.Token
-	byHash map[string]string // digest -> token ID
-	roles  map[string]identity.Role
-	grants map[string]map[string]map[identity.Action]identity.Scope // role -> type -> action
-	fields map[string]map[string]map[string]identity.FieldRule      // role -> type -> field
-	audit  []identity.AuditEvent
+	mu       sync.Mutex
+	users    map[string]identity.User
+	logins   map[string]string // lower-case login -> user ID
+	tokens   map[string]identity.Token
+	byHash   map[string]string // digest -> token ID
+	roles    map[string]identity.Role
+	grants   map[string]map[string]map[identity.Action]identity.Scope // role -> type -> action
+	fields   map[string]map[string]map[string]identity.FieldRule      // role -> type -> field
+	audit    []identity.AuditEvent
+	sessions map[string]identity.Session
 }
 
 // New returns an empty repository.
 func New() *Repo {
 	return &Repo{
-		users:  map[string]identity.User{},
-		logins: map[string]string{},
-		tokens: map[string]identity.Token{},
-		byHash: map[string]string{},
-		roles:  map[string]identity.Role{},
-		grants: map[string]map[string]map[identity.Action]identity.Scope{},
-		fields: map[string]map[string]map[string]identity.FieldRule{},
+		users:    map[string]identity.User{},
+		logins:   map[string]string{},
+		tokens:   map[string]identity.Token{},
+		byHash:   map[string]string{},
+		roles:    map[string]identity.Role{},
+		grants:   map[string]map[string]map[identity.Action]identity.Scope{},
+		fields:   map[string]map[string]map[string]identity.FieldRule{},
+		sessions: map[string]identity.Session{},
 	}
 }
 
@@ -253,4 +255,28 @@ func (r *Repo) ListAudit(_ context.Context, limit int) ([]identity.AuditEvent, e
 		out = append(out, r.audit[i])
 	}
 	return out, nil
+}
+
+func (r *Repo) CreateSession(_ context.Context, sess identity.Session) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.sessions[sess.Hash] = sess
+	return nil
+}
+
+func (r *Repo) SessionByHash(_ context.Context, hash string, now time.Time) (identity.Session, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	sess, ok := r.sessions[hash]
+	if !ok || sess.ExpiresAt.Before(now) {
+		return identity.Session{}, identity.ErrNotFound
+	}
+	return sess, nil
+}
+
+func (r *Repo) DeleteSession(_ context.Context, hash string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.sessions, hash)
+	return nil
 }

@@ -5,7 +5,6 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
-	"math"
 	"net/http"
 	"net/netip"
 	"reflect"
@@ -51,6 +50,9 @@ func NewHandlerWithIdentity(svc *content.Service, ids *identity.Service, adminTo
 	mux.HandleFunc("POST /api/v1/{type}/{id}/discard", h.discard)
 	mux.HandleFunc("GET /api/v1/{type}/{id}/revisions", h.revisions)
 	mux.HandleFunc("POST /api/v1/{type}/{id}/revisions/{seq}/restore", h.restore)
+	mux.HandleFunc("POST /api/v1/admin/session", h.startSession)
+	mux.HandleFunc("GET /api/v1/admin/session", h.currentSession)
+	mux.HandleFunc("DELETE /api/v1/admin/session", h.endSession)
 	mux.HandleFunc("GET /api/v1/audit", h.listAudit)
 	mux.HandleFunc("POST /api/v1/users", h.createUser)
 	mux.HandleFunc("GET /api/v1/users", h.listUsers)
@@ -62,7 +64,7 @@ func NewHandlerWithIdentity(svc *content.Service, ids *identity.Service, adminTo
 	mux.HandleFunc("GET /api/v1/roles/{role}/types/{type}", h.roleType)
 	mux.HandleFunc("PUT /api/v1/roles/{role}/types/{type}/grants/{action}", h.setGrant)
 	mux.HandleFunc("PUT /api/v1/roles/{role}/types/{type}/fields/{field}", h.setFieldRule)
-	return mux
+	return h.guard(mux)
 }
 
 // Sign-in limits, as in the reference product: 10 failures per 15 minutes per address
@@ -100,7 +102,15 @@ type caller struct {
 func (h *handler) resolve(r *http.Request) (caller, bool) {
 	raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !ok {
-		return caller{}, true
+		c, err := r.Cookie(sessionCookie)
+		if err != nil || h.ids == nil {
+			return caller{}, true
+		}
+		u, err := h.ids.SessionUser(r.Context(), c.Value)
+		if err != nil {
+			return caller{}, false
+		}
+		return caller{user: u, authenticated: true}, true
 	}
 	if h.adminToken != "" && subtle.ConstantTimeCompare([]byte(raw), []byte(h.adminToken)) == 1 {
 		return caller{authenticated: true, static: true}, true
@@ -242,18 +252,13 @@ func (h *handler) issueToken(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "malformed JSON body")
 		return
 	}
-	ipKey := "ip:" + clientIP(r, h.trusted)
-	userKey := "user:" + strings.ToLower(strings.TrimSpace(body.Login))
-	if retry, blocked := h.limiter.Blocked(ipKey, userKey); blocked {
-		_ = h.ids.Record(r.Context(), identity.AuditEvent{Actor: "anonymous", Action: "login.rate_limited", Target: body.Login})
-		w.Header().Set("Retry-After", strconv.Itoa(int(math.Max(1, math.Ceil(retry.Seconds())))))
-		writeError(w, http.StatusTooManyRequests, "too many failed sign-in attempts; wait and try again")
+	ipKey, userKey, ok := h.checkSignInLimit(w, r, body.Login)
+	if !ok {
 		return
 	}
 	u, err := h.ids.SignIn(r.Context(), body.Login, body.Password)
 	if err != nil {
-		_ = h.ids.Record(r.Context(), identity.AuditEvent{Actor: "anonymous", Action: "login.failed", Target: body.Login})
-		h.limiter.RecordFailure(ipKey, userKey)
+		h.signInFailed(r, ipKey, userKey, body.Login)
 		writeError(w, http.StatusUnauthorized, "invalid login or password")
 		return
 	}

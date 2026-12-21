@@ -14,4 +14,5 @@ func TestMemoryRepositoryContract(t *testing.T) {
 	contracttest.RunRoles(t, newRepo)
 	contracttest.RunFields(t, newRepo)
 	contracttest.RunAudit(t, newRepo)
+	contracttest.RunSessions(t, newRepo)
 }

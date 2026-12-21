@@ -29,3 +29,4 @@ Routine implementation choices do not need one.
 | 0008 | Multiple storage backends behind one repository contract | Proposed |
 | 0009 | Product scope is full parity with the reference CMS | Accepted |
 | 0012 | Users, roles and permissions | Accepted |
+| 0013 | Browser sessions and CSRF protection | Proposed |
