@@ -51,6 +51,11 @@ type Field struct {
 type Collection struct {
 	Name   string           `yaml:"name"`
 	Fields map[string]Field `yaml:"fields"`
+	// Taxonomy marks a vocabulary of terms that content refers to (ADR 0015).
+	Taxonomy bool `yaml:"taxonomy"`
+	// Hierarchical taxonomies form trees: each term has at most one parent term, and
+	// the parent chain must not loop. It needs a single relation field named parent.
+	Hierarchical bool `yaml:"hierarchical"`
 	// Singleton types hold at most one record (ADR 0014).
 	Singleton bool `yaml:"singleton"`
 }
@@ -81,6 +86,15 @@ func Load(data []byte) (*Model, error) {
 		return nil, errors.New("content model has no collections")
 	}
 	for cname, c := range model.Collections {
+		if c.Hierarchical {
+			if !c.Taxonomy {
+				return nil, fmt.Errorf("collection %s: hierarchical needs taxonomy", cname)
+			}
+			parent, ok := c.Fields["parent"]
+			if !ok || parent.Type != Relation || parent.To != cname || parent.Multiple {
+				return nil, fmt.Errorf("collection %s: a hierarchical taxonomy needs a single relation field parent to %s", cname, cname)
+			}
+		}
 		for fname, f := range c.Fields {
 			switch f.Type {
 			case Text, Textarea, Number, Boolean, Date, Datetime, Slug:
