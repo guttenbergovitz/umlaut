@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/netip"
 	"os"
 	"strings"
 	"time"
@@ -47,11 +48,11 @@ func buildServer(args []string, getenv func(string) string) (string, http.Handle
 	var idRepo identity.Repository = memory.New()
 	cleanup := func() {}
 	if *dbPath != "" {
-		store, err := sqlitestore.Open(*dbPath)
-		if err != nil {
-			return "", nil, nil, fmt.Errorf("open database: %w", err)
+		store, openErr := sqlitestore.Open(*dbPath)
+		if openErr != nil {
+			return "", nil, nil, fmt.Errorf("open database: %w", openErr)
 		}
-		if err := gateModel(store, model, data, *accept); err != nil {
+		if err = gateModel(store, model, data, *accept); err != nil {
 			_ = store.Close()
 			return "", nil, nil, err
 		}
@@ -60,12 +61,36 @@ func buildServer(args []string, getenv func(string) string) (string, http.Handle
 		cleanup = func() { _ = store.Close() }
 	}
 	ids := identity.NewService(idRepo)
-	if err := bootstrapAdmin(context.Background(), ids, getenv); err != nil {
+	if err = bootstrapAdmin(context.Background(), ids, getenv); err != nil {
+		cleanup()
+		return "", nil, nil, err
+	}
+	proxies, err := trustedProxies(getenv("UMLAUT_TRUSTED_PROXIES"))
+	if err != nil {
 		cleanup()
 		return "", nil, nil, err
 	}
 	svc := content.NewService(model, repo)
-	return *addr, httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN")), cleanup, nil
+	h := httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN"), httpapi.TrustedProxies(proxies...))
+	return *addr, h, cleanup, nil
+}
+
+// trustedProxies parses UMLAUT_TRUSTED_PROXIES, a comma-separated list of addresses whose
+// forwarded client address is believed. An invalid entry stops the start.
+func trustedProxies(raw string) ([]netip.Addr, error) {
+	var out []netip.Addr
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		a, err := netip.ParseAddr(part)
+		if err != nil {
+			return nil, fmt.Errorf("UMLAUT_TRUSTED_PROXIES: %q is not an IP address", part)
+		}
+		out = append(out, a)
+	}
+	return out, nil
 }
 
 // bootstrapAdmin creates the first administrator from UMLAUT_ADMIN_USERNAME and

@@ -5,7 +5,9 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -29,8 +31,14 @@ func NewHandler(svc *content.Service, adminToken string) http.Handler {
 // static admin token, which is kept as a bridge until users exist. Every write and
 // every draft read checks the caller's permission. A presented credential that is
 // neither is refused with 401, even on public reads.
-func NewHandlerWithIdentity(svc *content.Service, ids *identity.Service, adminToken string) http.Handler {
-	h := &handler{svc: svc, ids: ids, adminToken: adminToken}
+func NewHandlerWithIdentity(svc *content.Service, ids *identity.Service, adminToken string, opts ...Option) http.Handler {
+	h := &handler{
+		svc: svc, ids: ids, adminToken: adminToken,
+		limiter: identity.NewLimiter(loginMaxFailures, loginWindow, time.Now),
+	}
+	for _, o := range opts {
+		o(h)
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/{type}", h.list)
 	mux.HandleFunc("POST /api/v1/{type}", h.create)
@@ -45,10 +53,27 @@ func NewHandlerWithIdentity(svc *content.Service, ids *identity.Service, adminTo
 	return mux
 }
 
+// Sign-in limits, as in the reference product: 10 failures per 15 minutes per address
+// and per login (ADR 0087).
+const (
+	loginMaxFailures = 10
+	loginWindow      = 15 * time.Minute
+)
+
+// Option configures the handler.
+type Option func(*handler)
+
+// TrustedProxies names the proxies whose forwarded client address is believed.
+func TrustedProxies(addrs ...netip.Addr) Option {
+	return func(h *handler) { h.trusted = append(h.trusted, addrs...) }
+}
+
 type handler struct {
 	svc        *content.Service
 	ids        *identity.Service
 	adminToken string
+	limiter    *identity.Limiter
+	trusted    []netip.Addr
 }
 
 // caller is who sent the request. The zero value is an anonymous public caller.
@@ -128,11 +153,20 @@ func (h *handler) issueToken(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "malformed JSON body")
 		return
 	}
+	ipKey := "ip:" + clientIP(r, h.trusted)
+	userKey := "user:" + strings.ToLower(strings.TrimSpace(body.Login))
+	if retry, blocked := h.limiter.Blocked(ipKey, userKey); blocked {
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Max(1, math.Ceil(retry.Seconds())))))
+		writeError(w, http.StatusTooManyRequests, "too many failed sign-in attempts; wait and try again")
+		return
+	}
 	u, err := h.ids.SignIn(r.Context(), body.Login, body.Password)
 	if err != nil {
+		h.limiter.RecordFailure(ipKey, userKey)
 		writeError(w, http.StatusUnauthorized, "invalid login or password")
 		return
 	}
+	h.limiter.Clear(userKey)
 	plain, err := h.ids.IssueToken(r.Context(), u)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not issue a token")
