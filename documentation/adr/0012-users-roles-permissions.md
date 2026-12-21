@@ -2,66 +2,58 @@
 
 - **Status:** Proposed
 - **Date:** 2026-12-21
+- **Behaviour:** `documentation/product/access.md` is the reference for every rule here.
 
 ## Context
 
-umlaut has one admin token (ADR 0006). Every caller who has it can do everything, and
-no action can be traced to a person. Full parity (ADR 0009) needs editors who write but
-do not publish, readers who see drafts, and people who manage other people.
+umlaut has one admin token (ADR 0006). Any caller with it can do everything, and no action
+can be traced to a person. Full parity (ADR 0009) needs editors who write but do not publish,
+authors who see only their own records, field rules, and sign-in beyond a shared secret.
 
 ## Decision (proposed)
 
-### Users
+### Users and sign-in
 
-- A user has an ID, a unique login name, a display name, a password hash and a status
-  (`active` or `disabled`). A disabled user cannot authenticate, and their tokens stop
-  working at once.
-- Passwords are hashed with Argon2id. The parameters are stored with each hash so they
-  can be raised later without invalidating existing passwords.
-- The first administrator is created by a command, `umlaut user create --role admin`,
-  run once on the server. There is no default password.
+- A user has a unique login, display name, password hash (Argon2id, parameters stored with each
+  hash) and a status (`active` or `disabled`).
+- The first administrator is created from configuration when the user store is empty. No default
+  account and no public registration.
+- The last active administrator cannot be disabled or demoted.
+- Operator recovery: a server-side command sets a new administrator password.
+- Admin UI sessions: server-side, revocable, in an `HttpOnly`, `SameSite=Strict` cookie, with a
+  CSRF token on every state-changing request.
+- API access: personal tokens, 256 random bits, shown once, stored as SHA-256 digests, revocable,
+  carrying the owner's role.
+- Password reset by e-mail, two-factor sign-in (TOTP) and optional single sign-on (OIDC) are
+  separate slices, each with its own acceptance list in `access.md`, section 5.
 
-### Roles and permissions
+### Roles
 
-Permissions are fixed names checked by the service layer, so REST, GraphQL and the admin
-UI share one rule:
+- Built-in roles `admin`, `editor`, `viewer`. `admin` has every permission and cannot be locked out.
+- Custom roles are stored and edited in the admin UI, without code changes. A role with users cannot
+  be deleted.
 
-| Permission | Allows |
-| --- | --- |
-| `content.read` | Read published records |
-| `content.read_drafts` | Read unpublished records and their revisions |
-| `content.write` | Create and update records, unpublish, restore and discard |
-| `content.publish` | Publish a record |
-| `users.manage` | Create, disable and change roles of users |
+### Permissions
 
-Built-in roles, fixed in code:
+- Permission matrix: role × content type × action (`create`, `read`, `update`, `delete`, `publish`)
+  with scope `none`, `own` or `all`.
+- Field rules: role × content type × field, each `editable`, `read-only` or `hidden`.
+- A custom role without a matrix entry for a content type is denied for that type.
+- Each record stores the ID of the user who created it; `own` compares against it.
+- Content types may declare allowed roles per action in the model. An unknown role name stops
+  the start.
+- Enforcement lives in the application service, so REST, GraphQL and the admin UI agree.
 
-- `admin`: all permissions.
-- `editor`: read, read drafts, write, publish.
-- `author`: read, read drafts, write. Cannot publish.
-- `reader`: read.
+### Agent access
 
-Roles are not editable in this phase. A custom role would need its own ADR.
+- Machine interface over JSON-RPC 2.0 with a personal token only. Modes `disabled`, `read_only`
+  (default) and `draft_write`. Agents never publish. An environment setting can fix the mode.
+  Details in `access.md`, section 6.
 
-### Authentication
+### Audit
 
-- API calls use a **personal API token**: 256 random bits, shown once, stored as a SHA-256
-  hash. A token belongs to one user and inherits that user's role. A token can be revoked.
-- The admin UI (later phase) uses a server-side session cookie with CSRF protection. That
-  design gets its own section when the UI is built.
-- The single admin token from ADR 0006 keeps working until the first user exists, then it
-  is removed. Removal is a separate change.
-
-### Where the rule lives
-
-- The service layer checks the permission before it touches storage. Handlers only map
-  the caller to a user; they never decide access by themselves.
-- Public reads are the anonymous caller, who has `content.read` only.
-
-### Storage
-
-- Users, roles and token hashes live in the durable store and follow the same contract
-  test pattern as records (ADR 0008).
+- Every change to users, roles, permissions, tokens and sign-in settings is recorded with actor,
+  time, action and target, after the change succeeds.
 
 ## Options considered
 
@@ -69,20 +61,21 @@ Roles are not editable in this phase. A custom role would need its own ADR.
 
 - Rejected. It cannot separate editors from publishers and gives no audit trail.
 
-### External identity provider only (OIDC)
+### Global roles only
 
-- Deferred, not rejected. It fits organisations that already have one. It needs a
-  provider to test against, so it follows the local model rather than replacing it.
+- Rejected. Without per-type, per-scope and per-field rules, the editorial roles in full parity
+  cannot be expressed.
 
-### Users with roles and personal API tokens (proposed)
+### External identity provider only
 
-- Chosen. It is small, self-contained and covers parity for API use.
+- Deferred. Single sign-on is added as an optional layer over local accounts, so a provider outage
+  never locks out every administrator.
 
 ## Consequences
 
-- Every write can name the user who made it. That is the base for the audit log (P4).
-- Argon2id adds a dependency: `golang.org/x/crypto`. Its module-graph size is checked when
-  added, as for the SQLite driver (ADR 0007).
-- Token revocation and disabled users are checked on every request, so a lookup happens
-  per call. The cost is small for a store with an index on the token hash.
-- Login failures and rate limiting are not in this ADR. They follow once login exists.
+- Every write names the user who made it, which is the base of the audit trail.
+- Argon2id adds `golang.org/x/crypto`. Its module-graph size is checked when it is added.
+- Ownership and field rules are checked on every request; storage holds an index on token hashes
+  and on the record creator.
+- Storage for users, roles, permissions, tokens and sessions follows the shared contract-test
+  pattern (ADR 0008).
