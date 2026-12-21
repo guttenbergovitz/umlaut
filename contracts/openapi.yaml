@@ -279,6 +279,40 @@ paths:
         '403':
           description: Missing or wrong CSRF token.
 
+  /api/v1/users/{id}/tokens:
+    get:
+      summary: List a user's tokens by ID, revoked ones included. Token values are never returned. Needs users.manage.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Tokens, each with id, created_at and revoked.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage users.
+
+  /api/v1/tokens/{id}:
+    delete:
+      summary: Revoke one token. Its bearer calls stop working at once. Needs users.manage.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '204':
+          description: Revoked.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage users.
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/audit:
     get:
       summary: The newest audit events (roles, accounts, grants, field rules, tokens, failed and rate-limited sign-ins). Needs users.manage. Never holds a password or a token.
