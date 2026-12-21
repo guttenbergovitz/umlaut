@@ -33,3 +33,4 @@ Routine implementation choices do not need one.
 | 0014 | Singleton types | Accepted |
 | 0015 | Relations, references and taxonomies | Accepted |
 | 0016 | Admin UI in umlaut with templ | Proposed |
+| 0017 | Admin panel architecture | Accepted |
