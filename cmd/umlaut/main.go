@@ -24,6 +24,9 @@ func run(args []string, out io.Writer) error {
 	if len(args) > 0 && args[0] == "serve" {
 		return runServe(args[1:], out)
 	}
+	if len(args) > 0 && args[0] == "admin" {
+		return runAdmin(args[1:], os.Stdin, out)
+	}
 	fs := flag.NewFlagSet("umlaut", flag.ContinueOnError)
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {

@@ -57,3 +57,10 @@ func (s *identityStore) DeleteSession(ctx context.Context, hash string) error {
 	}
 	return nil
 }
+
+func (s *identityStore) DeleteUserSessions(ctx context.Context, userID string) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, userID); err != nil {
+		return fmt.Errorf("delete user sessions: %w", err)
+	}
+	return nil
+}
