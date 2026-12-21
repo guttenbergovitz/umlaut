@@ -28,3 +28,4 @@ Routine implementation choices do not need one.
 | 0007 | SQLite driver for the durable store | Accepted |
 | 0008 | Multiple storage backends behind one repository contract | Proposed |
 | 0009 | Product scope is full parity with the reference CMS | Accepted |
+| 0012 | Users, roles and permissions | Proposed |
