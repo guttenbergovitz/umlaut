@@ -237,5 +237,9 @@ func (h *handler) nav(ctx context.Context, u identity.User, active string) ([]ui
 		}
 		items = append(items, ui.NavLink{Label: name, Href: "/admin/" + url.PathEscape(name), Icon: "file", Active: name == active})
 	}
-	return []ui.NavGroup{{Heading: "Content", Icon: "file", Active: active != "", Items: items}}, nil
+	groups := []ui.NavGroup{{Heading: "Content", Icon: "file", Active: active != "", Items: items}}
+	if admin := adminNav(u, active); len(admin.Items) > 0 {
+		groups = append(groups, admin)
+	}
+	return groups, nil
 }
