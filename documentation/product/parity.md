@@ -15,7 +15,7 @@ item is refined with its acceptance criteria before work starts.
 - [x] Date, datetime (UTC only) and slug fields
 - [ ] Repeatable collection fields (ordered nested entries, with a limit)
 - [ ] Typed block fields (ordered blocks, each with its own fields)
-- [x] Relation fields with declared target types (single reference, checked on write)
+- [x] Relation fields with declared target types (single or multiple references, checked on write)
 - [ ] Filtered choices in relation pickers
 - [ ] Inline creation and editing of related records
 - [x] Refuse deletion of a record that is referenced (409, names the first blocker)
