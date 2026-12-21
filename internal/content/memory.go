@@ -26,11 +26,23 @@ func NewMemoryRepository() *MemoryRepository {
 
 // Insert implements Repository.
 func (r *MemoryRepository) Insert(ctx context.Context, rec Record) (Record, error) {
+	return r.insert(ctx, rec, false)
+}
+
+// InsertSingleton implements Repository.
+func (r *MemoryRepository) InsertSingleton(ctx context.Context, rec Record) (Record, error) {
+	return r.insert(ctx, rec, true)
+}
+
+func (r *MemoryRepository) insert(ctx context.Context, rec Record, singleton bool) (Record, error) {
 	if err := ctx.Err(); err != nil {
 		return Record{}, err
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if singleton && len(r.records[rec.Type]) > 0 {
+		return Record{}, ErrSingletonExists
+	}
 	r.next++
 	rec.ID = fmt.Sprintf("%08d", r.next)
 	rec.Data = cloneData(rec.Data)

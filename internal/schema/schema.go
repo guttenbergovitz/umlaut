@@ -45,6 +45,8 @@ type Field struct {
 type Collection struct {
 	Name   string           `yaml:"name"`
 	Fields map[string]Field `yaml:"fields"`
+	// Singleton types hold at most one record (ADR 0014).
+	Singleton bool `yaml:"singleton"`
 }
 
 // Model is the whole content model.

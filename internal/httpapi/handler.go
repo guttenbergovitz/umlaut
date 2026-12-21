@@ -42,6 +42,7 @@ func NewHandlerWithIdentity(svc *content.Service, ids *identity.Service, adminTo
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/{type}", h.list)
 	mux.HandleFunc("POST /api/v1/{type}", h.create)
+	mux.HandleFunc("GET /api/v1/{type}/singleton", h.singleton)
 	mux.HandleFunc("GET /api/v1/{type}/{id}", h.get)
 	mux.HandleFunc("PUT /api/v1/{type}/{id}", h.update)
 	mux.HandleFunc("POST /api/v1/auth/token", h.issueToken)
@@ -540,8 +541,10 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeProblems(w, toProblems(qerr.Errors))
 	case errors.Is(err, content.ErrUnknownType):
 		writeError(w, http.StatusNotFound, "unknown content type")
-	case errors.Is(err, content.ErrNotFound):
+	case errors.Is(err, content.ErrNotFound), errors.Is(err, content.ErrNotSingleton):
 		writeError(w, http.StatusNotFound, "not found")
+	case errors.Is(err, content.ErrSingletonExists):
+		writeError(w, http.StatusConflict, content.ErrSingletonExists.Error())
 	case errors.Is(err, content.ErrNoPublishedRevision):
 		writeError(w, http.StatusConflict, content.ErrNoPublishedRevision.Error())
 	default:

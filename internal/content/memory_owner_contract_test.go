@@ -9,4 +9,5 @@ import (
 
 func TestMemoryOwnerContract(t *testing.T) {
 	contracttest.RunOwner(t, func(t *testing.T) content.Repository { return content.NewMemoryRepository() })
+	contracttest.RunSingleton(t, func(t *testing.T) content.Repository { return content.NewMemoryRepository() })
 }

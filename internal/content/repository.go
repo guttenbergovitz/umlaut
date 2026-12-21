@@ -10,6 +10,12 @@ import (
 // ErrNotFound is returned when a record does not exist or is hidden from the caller.
 var ErrNotFound = errors.New("record not found")
 
+// ErrSingletonExists is returned when a singleton type already has its record.
+var ErrSingletonExists = errors.New("the singleton already has a record")
+
+// ErrNotSingleton is returned when a singleton read names an ordinary type.
+var ErrNotSingleton = errors.New("the type is not a singleton")
+
 // ErrUnknownType is returned when a collection is not in the content model.
 var ErrUnknownType = errors.New("unknown content type")
 
@@ -47,6 +53,9 @@ type Record struct {
 type Repository interface {
 	// Insert stores a new record, assigns its ID, and returns the stored copy.
 	Insert(ctx context.Context, rec Record) (Record, error)
+	// InsertSingleton stores the one record of a singleton type. It returns
+	// ErrSingletonExists if the type already has a record; the check and the insert are atomic.
+	InsertSingleton(ctx context.Context, rec Record) (Record, error)
 	// Update replaces an existing record. It returns ErrNotFound if the ID is unknown.
 	Update(ctx context.Context, rec Record) error
 	// Get returns one record of the given type, or ErrNotFound.

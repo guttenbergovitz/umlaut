@@ -25,3 +25,9 @@ collections:
       url_name:
         type: slug
         max_length: 80
+  settings:
+    singleton: true
+    fields:
+      title:
+        type: text
+        required: true

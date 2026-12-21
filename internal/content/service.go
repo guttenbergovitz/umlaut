@@ -46,7 +46,30 @@ func (s *Service) CreateOwned(ctx context.Context, typ string, data map[string]a
 	if verr := checkData(coll, data); verr != nil {
 		return Record{}, verr
 	}
-	return s.repo.Insert(ctx, Record{Type: typ, Data: data, CreatedBy: owner})
+	rec := Record{Type: typ, Data: data, CreatedBy: owner}
+	if coll.Singleton {
+		return s.repo.InsertSingleton(ctx, rec)
+	}
+	return s.repo.Insert(ctx, rec)
+}
+
+// Singleton returns the one record of a singleton type, or ErrNotFound while it has none.
+func (s *Service) Singleton(ctx context.Context, typ string) (Record, error) {
+	coll, err := s.collection(typ)
+	if err != nil {
+		return Record{}, err
+	}
+	if !coll.Singleton {
+		return Record{}, ErrNotSingleton
+	}
+	recs, err := s.repo.List(ctx, typ)
+	if err != nil {
+		return Record{}, err
+	}
+	if len(recs) == 0 {
+		return Record{}, ErrNotFound
+	}
+	return recs[0], nil
 }
 
 // Update replaces the data of an existing record. The ID and the published state are

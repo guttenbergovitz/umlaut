@@ -313,6 +313,22 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/{type}/singleton:
+    get:
+      summary: The one record of a singleton type (ADR 0014). 404 while it has none, or when the caller may not see it.
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: The record.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/audit:
     get:
       summary: The newest audit events (roles, accounts, grants, field rules, tokens, failed and rate-limited sign-ins). Needs users.manage. Never holds a password or a token.
