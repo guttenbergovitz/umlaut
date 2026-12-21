@@ -41,6 +41,15 @@ type User struct {
 	Role         string
 	Status       Status
 	CreatedAt    time.Time
+
+	// bridge marks the static administrator token's actor (see StaticAdmin).
+	bridge bool
+}
+
+// StaticAdmin is the actor for the static administrator token, which predates accounts
+// (ADR 0012, bridge). It may manage users and roles and has no record of its own.
+func StaticAdmin() User {
+	return User{Login: "static-admin-token", Role: "admin", Status: StatusActive, bridge: true}
 }
 
 // Token is a personal API token. Only the SHA-256 digest of the secret is stored.

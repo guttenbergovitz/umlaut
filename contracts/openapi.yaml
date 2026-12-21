@@ -240,6 +240,146 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/roles:
+    get:
+      summary: List custom roles. Needs users.manage (the administrator).
+      responses:
+        '200':
+          description: Custom roles.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage roles.
+    post:
+      summary: Create a custom role. It denies everything until granted.
+      responses:
+        '201':
+          description: The role.
+        '400':
+          description: The slug or name is invalid.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage roles.
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/roles/{role}:
+    delete:
+      summary: Delete a custom role. Built-in roles cannot be deleted; a role that users hold cannot be deleted.
+      parameters:
+        - name: role
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: Built-in role, or the caller may not manage roles.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/roles/{role}/types/{type}:
+    get:
+      summary: Grants and field rules of a role on one content type.
+      parameters:
+        - name: role
+          in: path
+          required: true
+          schema: {type: string}
+        - name: type
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: "{grants: {action: scope}, fields: {field: rule}}."
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage roles.
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/roles/{role}/types/{type}/grants/{action}:
+    put:
+      summary: Set one action's scope for a role on a type. The administrator's access is fixed.
+      parameters:
+        - name: role
+          in: path
+          required: true
+          schema: {type: string}
+        - name: type
+          in: path
+          required: true
+          schema: {type: string}
+        - name: action
+          in: path
+          required: true
+          schema: {type: string, enum: [create, read, update, delete, publish]}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope]
+              properties:
+                scope: {type: string, enum: [none, own, all]}
+      responses:
+        '204':
+          description: Set.
+        '400':
+          description: Unknown action or scope.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage roles, or the role is the administrator.
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/roles/{role}/types/{type}/fields/{field}:
+    put:
+      summary: Set one field's rule for a role on a type. Hidden fields are left out of reads and cannot be set or changed by the role.
+      parameters:
+        - name: role
+          in: path
+          required: true
+          schema: {type: string}
+        - name: type
+          in: path
+          required: true
+          schema: {type: string}
+        - name: field
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rule]
+              properties:
+                rule: {type: string, enum: [editable, readonly, hidden]}
+      responses:
+        '204':
+          description: Set.
+        '400':
+          description: Unknown rule.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage roles, or the role is the administrator.
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/auth/token:
     post:
       summary: Exchange a login and password for a personal API token. The token is shown once.

@@ -51,6 +51,12 @@ func NewHandlerWithIdentity(svc *content.Service, ids *identity.Service, adminTo
 	mux.HandleFunc("POST /api/v1/{type}/{id}/discard", h.discard)
 	mux.HandleFunc("GET /api/v1/{type}/{id}/revisions", h.revisions)
 	mux.HandleFunc("POST /api/v1/{type}/{id}/revisions/{seq}/restore", h.restore)
+	mux.HandleFunc("POST /api/v1/roles", h.createRole)
+	mux.HandleFunc("GET /api/v1/roles", h.listRoles)
+	mux.HandleFunc("DELETE /api/v1/roles/{role}", h.deleteRole)
+	mux.HandleFunc("GET /api/v1/roles/{role}/types/{type}", h.roleType)
+	mux.HandleFunc("PUT /api/v1/roles/{role}/types/{type}/grants/{action}", h.setGrant)
+	mux.HandleFunc("PUT /api/v1/roles/{role}/types/{type}/fields/{field}", h.setFieldRule)
 	return mux
 }
 

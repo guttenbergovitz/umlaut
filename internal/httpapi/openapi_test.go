@@ -20,6 +20,12 @@ var servedRoutes = []struct{ method, path string }{
 	{"get", "/api/v1/{type}/{id}/revisions"},
 	{"post", "/api/v1/{type}/{id}/revisions/{seq}/restore"},
 	{"post", "/api/v1/auth/token"},
+	{"post", "/api/v1/roles"},
+	{"get", "/api/v1/roles"},
+	{"delete", "/api/v1/roles/{role}"},
+	{"get", "/api/v1/roles/{role}/types/{type}"},
+	{"put", "/api/v1/roles/{role}/types/{type}/grants/{action}"},
+	{"put", "/api/v1/roles/{role}/types/{type}/fields/{field}"},
 }
 
 func TestOpenAPIContract_DocumentsEveryServedRoute(t *testing.T) {
