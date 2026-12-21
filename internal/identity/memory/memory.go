@@ -304,3 +304,15 @@ func (r *Repo) DeleteUserSessions(_ context.Context, userID string) error {
 	}
 	return nil
 }
+
+func (r *Repo) ListUserTokens(_ context.Context, userID string) ([]identity.Token, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []identity.Token
+	for _, t := range r.tokens {
+		if t.UserID == userID {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}

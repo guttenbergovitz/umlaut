@@ -24,4 +24,5 @@ func TestIdentityContract(t *testing.T) {
 	identitycontract.RunAudit(t, newRepo)
 	identitycontract.RunSessions(t, newRepo)
 	identitycontract.RunRevokeAll(t, newRepo)
+	identitycontract.RunListTokens(t, newRepo)
 }

@@ -123,6 +123,8 @@ type Repository interface {
 	SessionByHash(ctx context.Context, hash string, now time.Time) (Session, error)
 	// DeleteSession ends a session. Ending a missing session is not an error.
 	DeleteSession(ctx context.Context, hash string) error
+	// ListUserTokens returns the tokens of one user, revoked ones included.
+	ListUserTokens(ctx context.Context, userID string) ([]Token, error)
 	// RevokeUserTokens revokes every live token of a user.
 	RevokeUserTokens(ctx context.Context, userID string) error
 	// DeleteUserSessions ends every session of a user.

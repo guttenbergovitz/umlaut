@@ -478,3 +478,23 @@ func (s *Service) ResetPassword(ctx context.Context, login, pw string) error {
 	}
 	return s.Record(ctx, AuditEvent{Actor: "cli", Action: "password.reset", Target: login})
 }
+
+// ListTokens returns a user's tokens. The values are not in Token, only their digests, so
+// the list cannot be used to sign in. Only users.manage may read it.
+func (s *Service) ListTokens(ctx context.Context, actor User, userID string) ([]Token, error) {
+	if err := s.authorise(ctx, actor); err != nil {
+		return nil, err
+	}
+	return s.repo.ListUserTokens(ctx, userID)
+}
+
+// RevokeToken ends one token by its ID. Only users.manage may revoke.
+func (s *Service) RevokeToken(ctx context.Context, actor User, id string) error {
+	if err := s.authorise(ctx, actor); err != nil {
+		return err
+	}
+	if err := s.repo.RevokeToken(ctx, id); err != nil {
+		return err
+	}
+	return s.Record(ctx, AuditEvent{Actor: actor.Login, Action: "token.revoke", Target: id})
+}

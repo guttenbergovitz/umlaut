@@ -54,6 +54,8 @@ func NewHandlerWithIdentity(svc *content.Service, ids *identity.Service, adminTo
 	mux.HandleFunc("GET /api/v1/admin/session", h.currentSession)
 	mux.HandleFunc("DELETE /api/v1/admin/session", h.endSession)
 	mux.HandleFunc("GET /api/v1/audit", h.listAudit)
+	mux.HandleFunc("GET /api/v1/users/{id}/tokens", h.listUserTokens)
+	mux.HandleFunc("DELETE /api/v1/tokens/{id}", h.revokeToken)
 	mux.HandleFunc("POST /api/v1/users", h.createUser)
 	mux.HandleFunc("GET /api/v1/users", h.listUsers)
 	mux.HandleFunc("PUT /api/v1/users/{id}/role", h.setUserRole)

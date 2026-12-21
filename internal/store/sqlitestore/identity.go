@@ -412,3 +412,33 @@ func (s *identityStore) RevokeUserTokens(ctx context.Context, userID string) err
 	}
 	return nil
 }
+
+func (s *identityStore) ListUserTokens(ctx context.Context, userID string) ([]identity.Token, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, user_id, hash, created_at, revoked_at
+		FROM user_tokens WHERE user_id = ? ORDER BY created_at`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list tokens: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []identity.Token
+	for rows.Next() {
+		var t identity.Token
+		var created string
+		var revoked sql.NullString
+		if err := rows.Scan(&t.ID, &t.UserID, &t.Hash, &created, &revoked); err != nil {
+			return nil, err
+		}
+		if t.CreatedAt, err = time.Parse(timeLayout, created); err != nil {
+			return nil, fmt.Errorf("parse created_at: %w", err)
+		}
+		if revoked.Valid {
+			at, err := time.Parse(timeLayout, revoked.String)
+			if err != nil {
+				return nil, fmt.Errorf("parse revoked_at: %w", err)
+			}
+			t.RevokedAt = &at
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
