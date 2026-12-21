@@ -9,7 +9,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guttenbergovitz/umlaut/internal/admin"
+	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/identity/memory"
+	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
 
 // bulkPost sends a bulk action for ids and returns the response.
@@ -159,5 +163,44 @@ func TestBulk_ListOffersTheActionsTheViewerMayUse(t *testing.T) {
 	}
 	if !strings.Contains(body, `<option value="publish">`) || !strings.Contains(body, `<option value="delete">`) {
 		t.Error("bulk form does not offer publish and delete to an administrator")
+	}
+}
+
+func TestBulk_DeleteReportsTheBlockerForAReferencedRecord(t *testing.T) {
+	ids := identity.NewService(memory.New())
+	root, err := ids.Bootstrap(context.Background(), "root", password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	model, err := schema.Load([]byte(`collections:
+  authors:
+    fields:
+      name: {type: text}
+  articles:
+    label: title
+    fields:
+      title: {type: text}
+      author: {type: relation, to: authors}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := content.NewService(model, content.NewMemoryRepository())
+	e := env{h: admin.New(ids, svc, nil), ids: ids, svc: svc, root: root}
+	author, err := svc.Create(context.Background(), "authors", map[string]any{"name": "Ada"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = svc.Create(context.Background(), "articles", map[string]any{"title": "Notes", "author": author.ID}); err != nil {
+		t.Fatal(err)
+	}
+	cookie := signIn(t, e, "root")
+	csrf := csrfFrom(t, e.do(t, "GET", "/admin/authors/"+author.ID, nil, cookie).Body.String())
+	got := e.do(t, "POST", "/admin/authors/bulk", url.Values{"csrf_token": {csrf}, "action": {"delete"}, "id": {author.ID}}, cookie)
+	if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), "Referenced by articles") {
+		t.Fatalf("bulk delete of referenced author = %d, want 200 reporting the reference: %s", got.Code, got.Body.String())
+	}
+	if _, err = svc.Get(context.Background(), "authors", author.ID, false); err != nil {
+		t.Fatal("referenced author was deleted anyway")
 	}
 }

@@ -44,6 +44,7 @@ type Accounts interface {
 	Sessions
 	Permissions
 	Record(ctx context.Context, ev identity.AuditEvent) error
+	Audit(ctx context.Context, actor identity.User, limit int) ([]identity.AuditEvent, error)
 }
 
 // Content is what the admin panel reads from the content service.
@@ -93,6 +94,7 @@ func New(accounts Accounts, data Content, trusted []netip.Addr) http.Handler {
 	mux.HandleFunc("POST /admin/login", h.signIn)
 	mux.HandleFunc("POST /admin/logout", h.requireSession(h.logout))
 	mux.HandleFunc("GET /admin/{$}", h.requireSession(h.home))
+	mux.HandleFunc("GET /admin/audit", h.requireSession(h.auditPage))
 	mux.Handle("/admin/", http.HandlerFunc(h.typeRoutes))
 	return mux
 }
