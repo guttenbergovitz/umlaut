@@ -317,7 +317,7 @@ func pruneRevisions(ctx context.Context, tx *sql.Tx, typ, id string) error {
 		return fmt.Errorf("list revisions for pruning: %w", err)
 	}
 	var seqs []int
-	latestPublished := -1
+	var published []bool
 	for rows.Next() {
 		var seq, publication int
 		if err := rows.Scan(&seq, &publication); err != nil {
@@ -325,9 +325,7 @@ func pruneRevisions(ctx context.Context, tx *sql.Tx, typ, id string) error {
 			return fmt.Errorf("scan revision for pruning: %w", err)
 		}
 		seqs = append(seqs, seq)
-		if publication != 0 {
-			latestPublished = seq
-		}
+		published = append(published, publication != 0)
 	}
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
@@ -336,14 +334,7 @@ func pruneRevisions(ctx context.Context, tx *sql.Tx, typ, id string) error {
 	if err := rows.Close(); err != nil {
 		return fmt.Errorf("close revision rows: %w", err)
 	}
-	if len(seqs) <= content.MaxRevisions {
-		return nil
-	}
-	drop := len(seqs) - content.MaxRevisions
-	for i := 0; i < drop; i++ {
-		if seqs[i] == latestPublished {
-			continue
-		}
+	for _, i := range content.PrunePlan(published) {
 		if _, err := tx.ExecContext(ctx,
 			`DELETE FROM revisions WHERE type = ? AND id = ? AND seq = ?`, typ, id, seqs[i]); err != nil {
 			return fmt.Errorf("prune revision: %w", err)

@@ -83,24 +83,22 @@ func (r *MemoryRepository) appendRevision(rec Record, seq int, publication bool)
 	r.revisions[rec.Type][rec.ID] = pruneRevisions(revs)
 }
 
-// pruneRevisions drops the oldest revisions beyond MaxRevisions, except the latest published one.
+// pruneRevisions drops the oldest revisions beyond MaxRevisions, except the latest published one
+// (see PrunePlan).
 func pruneRevisions(revs []Revision) []Revision {
-	if len(revs) <= MaxRevisions {
-		return revs
-	}
-	latestPublished := -1
+	published := make([]bool, len(revs))
 	for i, rv := range revs {
-		if rv.Publication {
-			latestPublished = i
-		}
+		published[i] = rv.Publication
 	}
-	drop := len(revs) - MaxRevisions
-	out := make([]Revision, 0, MaxRevisions+1)
+	gone := map[int]bool{}
+	for _, i := range PrunePlan(published) {
+		gone[i] = true
+	}
+	out := make([]Revision, 0, len(revs))
 	for i, rv := range revs {
-		if i < drop && i != latestPublished {
-			continue
+		if !gone[i] {
+			out = append(out, rv)
 		}
-		out = append(out, rv)
 	}
 	return out
 }
