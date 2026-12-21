@@ -86,7 +86,7 @@ item is refined with its acceptance criteria before work starts.
 
 ## 6. Access and administration
 
-- [x] Persisted user accounts with a disabled state (store and service; no admin UI yet)
+- [x] Persisted user accounts with a disabled state (store, service and HTTP endpoints; no admin UI yet)
 - [x] Built-in roles: admin, editor, viewer (defaults as in the reference)
 - [ ] Custom roles, created without code changes (service and grants done; HTTP endpoints for roles and rules done)
 - [x] Permissions per role, per content type: create, read, update, delete, publish (none and all)
