@@ -13,7 +13,8 @@ item is refined with its acceptance criteria before work starts.
 - [x] Text, textarea, number, boolean fields
 - [x] Select field with a fixed option list
 - [x] Date, datetime (UTC only) and slug fields
-- [ ] Repeatable collection fields (ordered nested entries, with a limit)
+- [x] Repeatable fields holding a list of plain values of one field type, with max_items
+- [ ] Repeatable collection fields with ordered nested entries (objects), with a limit
 - [ ] Typed block fields (ordered blocks, each with its own fields)
 - [x] Relation fields with declared target types (single or multiple references, checked on write)
 - [ ] Filtered choices in relation pickers

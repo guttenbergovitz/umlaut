@@ -47,6 +47,9 @@ type Field struct {
 	Multiple bool `yaml:"multiple"`
 	// From names the text field a slug is generated from when the slug is not given.
 	From string `yaml:"from"`
+	// Repeatable holds a list of values of the field's type. MaxItems caps its length; 0 means no cap.
+	Repeatable bool `yaml:"repeatable"`
+	MaxItems   int  `yaml:"max_items"`
 }
 
 // Collection is a named set of fields.
@@ -122,6 +125,15 @@ func Load(data []byte) (*Model, error) {
 			default:
 				return nil, fmt.Errorf("collection %s field %s: unknown type %q", cname, fname, f.Type)
 			}
+			if f.MaxItems < 0 {
+				return nil, fmt.Errorf("collection %s field %s: max_items cannot be negative", cname, fname)
+			}
+			if f.MaxItems > 0 && !f.Repeatable {
+				return nil, fmt.Errorf("collection %s field %s: max_items applies only to repeatable fields", cname, fname)
+			}
+			if f.Repeatable && (f.Type == Relation || f.Type == Slug) {
+				return nil, fmt.Errorf("collection %s field %s: %s cannot be repeatable; use multiple for relations", cname, fname, f.Type)
+			}
 			if f.Multiple && f.Type != Relation {
 				return nil, fmt.Errorf("collection %s field %s: multiple applies only to relation", cname, fname)
 			}
@@ -161,6 +173,23 @@ func (c Collection) Validate(record map[string]any) []FieldError {
 }
 
 func checkValue(f Field, v any) string {
+	if f.Repeatable {
+		items, ok := v.([]any)
+		if !ok {
+			return "expected a list of " + string(f.Type) + " values"
+		}
+		if f.MaxItems > 0 && len(items) > f.MaxItems {
+			return fmt.Sprintf("has more than %d items", f.MaxItems)
+		}
+		one := f
+		one.Repeatable, one.MaxItems = false, 0
+		for i, item := range items {
+			if msg := checkValue(one, item); msg != "" {
+				return fmt.Sprintf("item %d %s", i+1, msg)
+			}
+		}
+		return ""
+	}
 	if f.Type == Relation && f.Multiple {
 		return checkRelationList(v)
 	}
