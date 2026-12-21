@@ -70,7 +70,11 @@ func (s *Service) CreateUser(ctx context.Context, actor User, login, pw, role st
 	if err := s.authorise(ctx, actor); err != nil {
 		return User{}, err
 	}
-	return s.create(ctx, login, pw, role)
+	u, err := s.create(ctx, login, pw, role)
+	if err != nil {
+		return User{}, err
+	}
+	return u, s.Record(ctx, AuditEvent{Actor: actor.Login, Action: "user.create", Target: login, Detail: "role=" + role})
 }
 
 func (s *Service) create(ctx context.Context, login, pw, role string) (User, error) {
@@ -128,7 +132,10 @@ func (s *Service) SetStatus(ctx context.Context, actor User, userID string, stat
 		return ErrLastAdmin
 	}
 	target.Status = status
-	return s.repo.UpdateUser(ctx, target)
+	if err := s.repo.UpdateUser(ctx, target); err != nil {
+		return err
+	}
+	return s.Record(ctx, AuditEvent{Actor: actor.Login, Action: "user.status", Target: target.Login, Detail: string(status)})
 }
 
 // SetRole changes a user's role. The actor must hold users.manage.
@@ -147,7 +154,10 @@ func (s *Service) SetRole(ctx context.Context, actor User, userID, role string) 
 		return ErrLastAdmin
 	}
 	target.Role = role
-	return s.repo.UpdateUser(ctx, target)
+	if err := s.repo.UpdateUser(ctx, target); err != nil {
+		return err
+	}
+	return s.Record(ctx, AuditEvent{Actor: actor.Login, Action: "user.role", Target: target.Login, Detail: "role=" + role})
 }
 
 // checkRole accepts a built-in role or a stored custom role.
@@ -176,6 +186,9 @@ func (s *Service) CreateRole(ctx context.Context, actor User, slug, name, descri
 	if err := s.repo.CreateRole(ctx, r); err != nil {
 		return Role{}, err
 	}
+	if err := s.Record(ctx, AuditEvent{Actor: actor.Login, Action: "role.create", Target: slug}); err != nil {
+		return Role{}, err
+	}
 	return s.repo.GetRole(ctx, slug)
 }
 
@@ -196,7 +209,10 @@ func (s *Service) DeleteRole(ctx context.Context, actor User, slug string) error
 			return ErrRoleInUse
 		}
 	}
-	return s.repo.DeleteRole(ctx, slug)
+	if err := s.repo.DeleteRole(ctx, slug); err != nil {
+		return err
+	}
+	return s.Record(ctx, AuditEvent{Actor: actor.Login, Action: "role.delete", Target: slug})
 }
 
 // SetGrant sets what a role may do with one content type. The administrator's access is fixed.
@@ -219,7 +235,10 @@ func (s *Service) SetGrant(ctx context.Context, actor User, role, typ string, ac
 	if !scope.valid() {
 		return ErrUnknownScope
 	}
-	return s.repo.SetGrant(ctx, role, typ, act, scope)
+	if err := s.repo.SetGrant(ctx, role, typ, act, scope); err != nil {
+		return err
+	}
+	return s.Record(ctx, AuditEvent{Actor: actor.Login, Action: "grant.set", Target: role + "/" + typ, Detail: string(act) + "=" + string(scope)})
 }
 
 // SetFieldRule sets what a role may do with one field of a content type. The administrator
@@ -243,7 +262,10 @@ func (s *Service) SetFieldRule(ctx context.Context, actor User, role, typ, field
 	if !rule.valid() {
 		return ErrUnknownFieldRule
 	}
-	return s.repo.SetFieldRule(ctx, role, typ, field, rule)
+	if err := s.repo.SetFieldRule(ctx, role, typ, field, rule); err != nil {
+		return err
+	}
+	return s.Record(ctx, AuditEvent{Actor: actor.Login, Action: "field.set", Target: role + "/" + typ + "/" + field, Detail: string(rule)})
 }
 
 // ListUsers returns every account. Password hashes stay in the store; callers see the
@@ -365,7 +387,7 @@ func (s *Service) IssueToken(ctx context.Context, u User) (string, error) {
 	if _, err := s.repo.CreateToken(ctx, Token{UserID: fresh.ID, Hash: digest(plain)}); err != nil {
 		return "", err
 	}
-	return plain, nil
+	return plain, s.Record(ctx, AuditEvent{Actor: fresh.Login, Action: "token.issue", Target: fresh.Login})
 }
 
 // Authenticate returns the user behind a token. Revoked tokens and disabled users fail.
@@ -408,4 +430,24 @@ func (s *Service) authorise(ctx context.Context, actor User) error {
 func digest(plain string) string {
 	sum := sha256.Sum256([]byte(plain))
 	return hex.EncodeToString(sum[:])
+}
+
+// Record writes an audit event. Events say who did what to what, never a password or a token.
+func (s *Service) Record(ctx context.Context, ev AuditEvent) error {
+	return s.repo.AppendAudit(ctx, ev)
+}
+
+// Audit returns the newest audit events. Only users.manage may read them; the limit is
+// kept between 1 and 200, with 50 by default.
+func (s *Service) Audit(ctx context.Context, actor User, limit int) ([]AuditEvent, error) {
+	if err := s.authorise(ctx, actor); err != nil {
+		return nil, err
+	}
+	if limit < 1 {
+		limit = 50
+	}
+	if limit > 200 {
+		limit = 200
+	}
+	return s.repo.ListAudit(ctx, limit)
 }

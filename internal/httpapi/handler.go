@@ -51,6 +51,7 @@ func NewHandlerWithIdentity(svc *content.Service, ids *identity.Service, adminTo
 	mux.HandleFunc("POST /api/v1/{type}/{id}/discard", h.discard)
 	mux.HandleFunc("GET /api/v1/{type}/{id}/revisions", h.revisions)
 	mux.HandleFunc("POST /api/v1/{type}/{id}/revisions/{seq}/restore", h.restore)
+	mux.HandleFunc("GET /api/v1/audit", h.listAudit)
 	mux.HandleFunc("POST /api/v1/users", h.createUser)
 	mux.HandleFunc("GET /api/v1/users", h.listUsers)
 	mux.HandleFunc("PUT /api/v1/users/{id}/role", h.setUserRole)
@@ -244,12 +245,14 @@ func (h *handler) issueToken(w http.ResponseWriter, r *http.Request) {
 	ipKey := "ip:" + clientIP(r, h.trusted)
 	userKey := "user:" + strings.ToLower(strings.TrimSpace(body.Login))
 	if retry, blocked := h.limiter.Blocked(ipKey, userKey); blocked {
+		_ = h.ids.Record(r.Context(), identity.AuditEvent{Actor: "anonymous", Action: "login.rate_limited", Target: body.Login})
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Max(1, math.Ceil(retry.Seconds())))))
 		writeError(w, http.StatusTooManyRequests, "too many failed sign-in attempts; wait and try again")
 		return
 	}
 	u, err := h.ids.SignIn(r.Context(), body.Login, body.Password)
 	if err != nil {
+		_ = h.ids.Record(r.Context(), identity.AuditEvent{Actor: "anonymous", Action: "login.failed", Target: body.Login})
 		h.limiter.RecordFailure(ipKey, userKey)
 		writeError(w, http.StatusUnauthorized, "invalid login or password")
 		return

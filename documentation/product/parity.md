@@ -78,7 +78,7 @@ item is refined with its acceptance criteria before work starts.
 - [ ] Approval step before publication
 - [ ] Scheduled revisions
 - [ ] Soft delete (trash) with a retention period
-- [ ] Audit log of who changed what
+- [x] Audit log of who changed what (roles, accounts, grants, field rules, tokens, failed and rate-limited sign-ins; read at GET /api/v1/audit)
 - [ ] Signed preview URLs so a separate frontend can show drafts
 - [ ] Navigation menus managed as content
 - [ ] Forms with submissions, including uploads

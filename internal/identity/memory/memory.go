@@ -23,6 +23,7 @@ type Repo struct {
 	roles  map[string]identity.Role
 	grants map[string]map[string]map[identity.Action]identity.Scope // role -> type -> action
 	fields map[string]map[string]map[string]identity.FieldRule      // role -> type -> field
+	audit  []identity.AuditEvent
 }
 
 // New returns an empty repository.
@@ -230,6 +231,26 @@ func (r *Repo) FieldRules(_ context.Context, role, typ string) (map[string]ident
 	out := map[string]identity.FieldRule{}
 	for f, rule := range r.fields[role][typ] {
 		out[f] = rule
+	}
+	return out, nil
+}
+
+func (r *Repo) AppendAudit(_ context.Context, ev identity.AuditEvent) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if ev.At.IsZero() {
+		ev.At = time.Now().UTC()
+	}
+	r.audit = append(r.audit, ev)
+	return nil
+}
+
+func (r *Repo) ListAudit(_ context.Context, limit int) ([]identity.AuditEvent, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []identity.AuditEvent
+	for i := len(r.audit) - 1; i >= 0 && len(out) < limit; i-- {
+		out = append(out, r.audit[i])
 	}
 	return out, nil
 }

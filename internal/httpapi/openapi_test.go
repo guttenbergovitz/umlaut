@@ -20,6 +20,7 @@ var servedRoutes = []struct{ method, path string }{
 	{"get", "/api/v1/{type}/{id}/revisions"},
 	{"post", "/api/v1/{type}/{id}/revisions/{seq}/restore"},
 	{"post", "/api/v1/auth/token"},
+	{"get", "/api/v1/audit"},
 	{"post", "/api/v1/users"},
 	{"get", "/api/v1/users"},
 	{"put", "/api/v1/users/{id}/role"},
