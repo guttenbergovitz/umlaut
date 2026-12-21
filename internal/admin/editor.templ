@@ -31,6 +31,7 @@ templ editorPanel(v editorView) {
 					@ui.Button(ui.ButtonProps{Label: "Discard changes", Variant: ui.ButtonSecondary, Submit: true})
 				</form>
 			}
+			<a class="revisions-link" href={ templ.SafeURL(v.RevisionsHref) }>Revisions</a>
 			if v.CanDuplicate {
 				@ui.Button(ui.ButtonProps{Label: "Duplicate", Variant: ui.ButtonSecondary, Symbol: "plus", Href: v.DuplicateHref})
 			}

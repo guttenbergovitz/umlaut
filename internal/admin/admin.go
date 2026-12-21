@@ -59,6 +59,7 @@ type Content interface {
 	Delete(ctx context.Context, typ, id string) error
 	Discard(ctx context.Context, typ, id string) (content.Record, error)
 	Singleton(ctx context.Context, typ string) (content.Record, error)
+	Revisions(ctx context.Context, typ, id string) ([]content.Revision, error)
 }
 
 // session is the signed-in state a page needs, carried in the request context.

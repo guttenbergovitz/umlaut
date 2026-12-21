@@ -1,0 +1,35 @@
+package admin
+
+import (
+	"strconv"
+
+	"github.com/guttenbergovitz/umlaut/internal/ui"
+)
+
+templ revisionsBody(v revisionsView) {
+	@ui.Panel(ui.PanelProps{ID: "revisions", Title: v.Heading, Body: revisionsTable(v)})
+}
+
+templ revisionsTable(v revisionsView) {
+	@ui.DataTable(ui.TableProps{Class: "ui-table", Headers: []string{"Revision", "Saved", "Status", "Title", ""}, Body: revisionRows(v)})
+}
+
+templ revisionRows(v revisionsView) {
+	for _, row := range v.Rows {
+		<tr>
+			<td>{ strconv.Itoa(row.Seq) }</td>
+			<td>{ row.When }</td>
+			<td>{ row.Status }</td>
+			<td>{ row.Title }</td>
+			<td>
+				if v.CanRestore {
+					<form method="post" action={ templ.SafeURL(v.RestoreAction) } class="restore-form">
+						<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+						<input type="hidden" name="seq" value={ strconv.Itoa(row.Seq) }/>
+						@ui.Button(ui.ButtonProps{Label: "Restore", Variant: ui.ButtonSecondary, Submit: true})
+					</form>
+				}
+			</td>
+		</tr>
+	}
+}

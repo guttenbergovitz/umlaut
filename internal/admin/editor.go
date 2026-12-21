@@ -60,6 +60,7 @@ type editorView struct {
 	DeleteAction  string
 	CanDuplicate  bool
 	DuplicateHref string
+	RevisionsHref string
 	// Saveable is false when the viewer may read a record but not change it; the fields are then
 	// read-only and the save button is left out.
 	Saveable bool
@@ -392,6 +393,7 @@ func (v *editorView) setActions(typ, id string, canDiscard, canDelete, canDuplic
 	v.DeleteAction = recordPath + "/delete"
 	v.CanDuplicate = canDuplicate
 	v.DuplicateHref = "/admin/" + typ + "/new?from=" + url.QueryEscape(id)
+	v.RevisionsHref = recordPath + "/revisions"
 }
 
 // canCreate says whether the viewer may create records of the target type.

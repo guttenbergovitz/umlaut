@@ -18,6 +18,8 @@ import (
 //	POST /admin/{type}/{id}/unpublish   unpublish
 //	POST /admin/{type}/{id}/discard     discard changes since the last publish
 //	POST /admin/{type}/{id}/delete      delete
+//	GET  /admin/{type}/{id}/revisions   revision history
+//	POST /admin/{type}/{id}/restore     restore a saved version
 func (h *handler) typeRoutes(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/admin/"), "/"), "/")
 	if len(parts) == 0 || parts[0] == "" || len(parts) > 3 {
@@ -41,6 +43,12 @@ func (h *handler) typeRoutes(w http.ResponseWriter, r *http.Request) {
 	case len(parts) == 3 && parts[2] == "discard" && r.Method == http.MethodPost:
 		r.SetPathValue("id", parts[1])
 		h.requireSession(h.discardRecord)(w, r)
+	case len(parts) == 3 && parts[2] == "revisions" && r.Method == http.MethodGet:
+		r.SetPathValue("id", parts[1])
+		h.requireSession(h.revisionsPage)(w, r)
+	case len(parts) == 3 && parts[2] == "restore" && r.Method == http.MethodPost:
+		r.SetPathValue("id", parts[1])
+		h.requireSession(h.restoreRevision)(w, r)
 	case len(parts) == 3 && parts[2] == "delete" && r.Method == http.MethodPost:
 		r.SetPathValue("id", parts[1])
 		h.requireSession(h.deleteRecord)(w, r)
