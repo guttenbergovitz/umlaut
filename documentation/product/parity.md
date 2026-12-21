@@ -1,58 +1,138 @@
-# Feature parity inventory
+# Feature list for full parity
 
-Scope: full parity, decided in ADR 0009.
+Scope: full parity (ADR 0009). Each line is one feature. `[x]` means it works in umlaut
+today with tests; `[ ]` means it does not exist yet. Phases are in `parity.md` history only;
+the order of work is set when items are turned into issues.
 
-This page lists the capabilities a complete umlaut needs, with the state of the code at
-the time of writing. It is the input for the parity epic in the issue tracker. Each row
-gets a status and a phase. Status values: **Done**, **Partial**, **Missing**.
+The list is built from the decisions and features the reference CMS already has. Each
+item is refined with its acceptance criteria before work starts.
 
-Phases order the work. A phase starts when the phase before it is done.
+## 1. Content model
 
-- **P0 Foundation:** schema field kinds, the full record lifecycle and query shape.
-- **P1 Access:** users, roles, sessions and permissions.
-- **P2 Delivery:** GraphQL and public rendering.
-- **P3 Content depth:** locales, media, rich text and relations.
-- **P4 Operations:** storage backends, audit, webhooks, scheduling and review.
+- [x] Collections defined in YAML, strictly parsed
+- [x] Text, textarea, number, boolean fields
+- [x] Select field with a fixed option list
+- [x] Date, datetime (UTC only) and slug fields
+- [ ] Repeatable collection fields (ordered nested entries, with a limit)
+- [ ] Typed block fields (ordered blocks, each with its own fields)
+- [ ] Relation fields with declared target types
+- [ ] Filtered choices in relation pickers
+- [ ] Inline creation and editing of related records
+- [ ] Refuse deletion of a record that is referenced
+- [ ] Singleton records (for example site settings)
+- [ ] Taxonomies and optional hierarchical vocabularies, assigned through relations
+- [ ] Record labels for pickers and lists
+- [ ] Field labels, help text and editor visibility
+- [ ] Field placement and derived defaults
+- [ ] Slug generation from a source field
+- [ ] Slug uniqueness, enforced by storage
+- [x] Schema change gate for breaking changes
+- [ ] Semantic schema diff and data migration
+- [ ] Schema split across several files
+- [ ] Reusable content components
+- [ ] Integration data fields and configuration constants
+- [ ] Opt-in schema editing in development
 
-## Capability matrix
+## 2. Rich content
 
-| Capability | Status | Phase | Notes |
-| --- | --- | --- | --- |
-| Content model in YAML, strict parsing | Done | P0 | `internal/schema`, `Load` rejects unknown keys. |
-| Field kinds: text, textarea, number, boolean | Done | P0 | Validation in `Collection.Validate`. |
-| Field kinds: select, date, datetime, slug | Missing | P0 | Needed before admin forms. |
-| Field kinds: relation (reference to another type) | Missing | P3 | Needs cross-type validation. |
-| Repeatable collection fields | Missing | P3 | Nested validation. |
-| Schema change gate (hash or diff) | Missing | P0 | Protects stored data when the model changes. |
-| Create, read, list, publish by REST | Done | P0 | `internal/httpapi`, OpenAPI in `contracts/`. |
-| Update and unpublish by REST | Missing | P0 | Repository has `Update`; not exposed. |
-| Discard draft, revision history | Missing | P0 | Needed for safe editing. |
-| List filtering, sorting, pagination | Missing | P0 | `List` returns all records of a type. |
-| Public and admin reads | Done | P0 | Drafts visible only with the admin token. |
-| Single admin token | Partial | P1 | ADR 0006. No users. |
-| Users, roles, sessions, permissions | Missing | P1 | Needs its own ADR before code. |
-| GraphQL reads and mutations | Missing | P2 | Same service layer as REST. |
-| Public rendering and templates | Missing | P2 | Headless first; optional. |
-| Locales and translations | Missing | P3 | |
-| Media library and uploads | Missing | P3 | |
-| Rich text | Missing | P3 | Start with a validated text subset. |
-| Storage: memory | Done | P0 | `content.MemoryRepository`. |
-| Storage: SQLite | Done | P0 | `internal/store/sqlitestore`, ADR 0007. Wired behind `serve --db`. |
-| Storage: PostgreSQL, MariaDB | Missing | P4 | ADR 0008 (proposed). |
-| Full-text search | Missing | P4 | |
-| Webhooks | Missing | P4 | |
-| Audit log | Missing | P4 | |
-| Scheduled publishing | Missing | P4 | |
-| Review workflow | Missing | P4 | |
-| Command-line `init` and `serve` | Partial | P4 | `serve` only. |
-| Backup and restore | Missing | P4 | Litestream is a candidate; no decision yet. |
+- [ ] Structured rich text, with a validated subset
+- [ ] Tables in rich text
+- [ ] Images inside rich text
+- [ ] Embeds in rich text (video, posts from allowlisted services)
+- [ ] Markdown authoring alongside structured rich text
+- [ ] Video field
+- [ ] Location field with geocoding and a map embed
+- [ ] Preset for search-engine metadata fields
 
-## Order of work
+## 3. Localisation
 
-1. P0: finish the field kinds, expose update, unpublish and discard, add pagination and filtering.
-2. P1: write the access ADR, then implement users and roles.
-3. P2: GraphQL on the existing service layer.
-4. P3: locales, media, relations, rich text and collections.
-5. P4: operations.
+- [ ] Locales declared in configuration
+- [ ] Localisation policy per content type
+- [ ] Translations stored as overlays on the base record
+- [ ] Localised lookup with fallback to the base locale
+- [ ] Localised list results without underfilling pages
 
-Each item is built test-first and contract-first, as the ADRs require.
+## 4. Media
+
+- [ ] Media library with uploads, original files and metadata (title, alt text, focal point)
+- [ ] Non-destructive crop box
+- [ ] Derivative images from presets, with stable URLs
+- [ ] Low-quality placeholder preset
+- [ ] File and image fields that reference the library
+- [ ] Inline upload and picker inside editorial fields
+- [ ] Downloadable documents
+- [ ] Private storage for uploads from public forms
+
+## 5. Editorial workflow
+
+- [x] Draft and published states; publish and unpublish
+- [x] Changes made after publication stay as draft until published
+- [x] Revision history on every write
+- [x] Restore an earlier revision (recorded as a new revision)
+- [x] Discard changes made after the last publication
+- [x] Retention limit for revisions that keeps the latest publication
+- [ ] Optimistic concurrency: refuse a save over a newer version
+- [ ] Scheduled publication and expiry
+- [ ] Approval step before publication
+- [ ] Scheduled revisions
+- [ ] Soft delete (trash) with a retention period
+- [ ] Audit log of who changed what
+- [ ] Signed preview URLs so a separate frontend can show drafts
+- [ ] Navigation menus managed as content
+- [ ] Forms with submissions, including uploads
+- [ ] Browse and export form submissions
+
+## 6. Access and administration
+
+- [ ] Persisted user accounts with a disabled state
+- [ ] Built-in roles: admin, editor, viewer
+- [ ] Custom roles, created without code changes
+- [ ] Permissions per role, per content type: create, read, update, delete, publish
+- [ ] Record-level scope per action: none, own records, all records
+- [ ] Field-level permissions: editable, read-only, hidden
+- [ ] Collection-level permissions
+- [ ] Admin sessions in cookies with CSRF protection
+- [ ] Personal API tokens, revocable, stored as hashes
+- [ ] Password reset by e-mail
+- [ ] Two-factor sign-in with a one-time code
+- [ ] Optional single sign-on through OpenID Connect, with local break-glass login
+- [ ] Command-line tools: create the first admin, reset an admin password, start a new project
+- [ ] Admin interface: forms generated from the model, navigation per collection, list views
+- [ ] Access policy for automated agents
+
+## 7. Delivery
+
+- [ ] GraphQL API: reads, lists and mutations
+- [ ] REST API: lists, reads, writes and publish
+- [ ] Published OpenAPI 3.1 description, with generated client types
+- [ ] Relation expansion in REST
+- [ ] List paging that reports whether another page exists
+- [ ] Explicit publish contract; partial updates; field visibility rules
+- [ ] Public content queries with a shared typed interface
+- [ ] Query public content by inverse reference
+- [ ] Lookup by slug
+- [ ] Built-in public HTML routes with a documented transition policy
+- [ ] Machine interface for schema introspection, dry-run validation and draft authoring
+
+## 8. Integrations and operations
+
+- [ ] Webhooks on content events, signed, with delivery history for administrators
+- [ ] Full-text search over records and translations
+- [ ] Storage backends: SQLite, PostgreSQL, MariaDB
+- [ ] Optional object storage for media
+- [ ] Optional Git-backed content layer
+- [ ] Backup and restore
+- [ ] Single executable; standalone default deployment; container image
+- [ ] Configuration through environment variables, with safe defaults
+- [ ] Outbound e-mail
+- [ ] Measured performance targets
+- [ ] Health endpoint
+- [ ] Documentation site with decision records
+
+## 9. Quality
+
+- [x] Shared contract tests for every storage backend
+- [x] Race detector and shuffled test order in the gate
+- [x] Vulnerability scan in the gate
+- [ ] Browser tests for the main editorial flows
+- [ ] Fuzzing for parsers and input handling
