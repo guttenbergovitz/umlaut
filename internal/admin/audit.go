@@ -58,12 +58,15 @@ func (h *handler) auditPage(w http.ResponseWriter, r *http.Request) {
 	h.page(w, r, http.StatusOK, "Audit log", "audit", auditBody(v))
 }
 
-// adminNav is the administration group of the sidebar. It is shown only to users who may read the
-// audit log.
+// adminNav is the administration group of the sidebar. It is shown only to users who may manage
+// accounts, which is also what reads the audit log.
 func adminNav(u identity.User, active string) ui.NavGroup {
 	var items []ui.NavLink
 	if identity.Can(u, identity.PermUsersManage) {
-		items = append(items, ui.NavLink{Label: "Audit log", Href: "/admin/audit", Icon: "file", Active: active == "audit"})
+		items = append(items,
+			ui.NavLink{Label: "Users", Href: "/admin/users", Icon: "file", Active: active == "users"},
+			ui.NavLink{Label: "Audit log", Href: "/admin/audit", Icon: "file", Active: active == "audit"},
+		)
 	}
-	return ui.NavGroup{Heading: "Administration", Icon: "file", Active: active == "audit", Items: items}
+	return ui.NavGroup{Heading: "Administration", Icon: "file", Active: active == "audit" || active == "users", Items: items}
 }
