@@ -452,6 +452,36 @@ func (s *Service) Audit(ctx context.Context, actor User, limit int) ([]AuditEven
 	return s.repo.ListAudit(ctx, limit)
 }
 
+// SetPassword sets a new password for another account, as an administrator does from the panel.
+// The account's tokens and sessions end, and the change is audited. The actor must hold users.manage.
+func (s *Service) SetPassword(ctx context.Context, actor User, userID, pw string) error {
+	if err := s.authorise(ctx, actor); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(pw) < MinPasswordLength {
+		return ErrWeakPassword
+	}
+	target, err := s.repo.GetUser(ctx, userID)
+	if err != nil {
+		return err
+	}
+	hash, err := password.Hash(pw)
+	if err != nil {
+		return fmt.Errorf("hash password: %w", err)
+	}
+	target.PasswordHash = hash
+	if err := s.repo.UpdateUser(ctx, target); err != nil {
+		return err
+	}
+	if err := s.repo.RevokeUserTokens(ctx, target.ID); err != nil {
+		return err
+	}
+	if err := s.repo.DeleteUserSessions(ctx, target.ID); err != nil {
+		return err
+	}
+	return s.Record(ctx, AuditEvent{Actor: actor.Login, Action: "password.set", Target: target.Login})
+}
+
 // ResetPassword sets a new password for an account and ends its tokens and sessions. The
 // operator calls it from the command line, which has direct access to the store.
 func (s *Service) ResetPassword(ctx context.Context, login, pw string) error {

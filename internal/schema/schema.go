@@ -114,7 +114,15 @@ func Load(data []byte) (*Model, error) {
 
 // checkCollection checks what a collection declares as a whole: its label, its taxonomy shape and
 // each of its fields.
+// reservedNames are collection names the admin panel uses for its own fixed paths (ADR 0020).
+var reservedNames = map[string]bool{
+	"assets": true, "audit": true, "login": true, "logout": true, "users": true, "roles": true,
+}
+
 func checkCollection(model *Model, cname string, c Collection) error {
+	if reservedNames[cname] {
+		return fmt.Errorf("collection %q: the name is reserved for an admin path (ADR 0020)", cname)
+	}
 	if c.Label != "" {
 		if err := checkLabel(cname, c); err != nil {
 			return err

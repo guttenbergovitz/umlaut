@@ -40,9 +40,23 @@ type Permissions interface {
 }
 
 // Accounts is everything the admin panel asks of identity.
+// Users is what the users page needs from the identity service. Each call is checked there
+// against the viewer's users.manage right.
+type Users interface {
+	ListUsers(ctx context.Context, actor identity.User) ([]identity.User, error)
+	CreateUser(ctx context.Context, actor identity.User, login, pw, role string) (identity.User, error)
+	SetRole(ctx context.Context, actor identity.User, userID, role string) error
+	SetStatus(ctx context.Context, actor identity.User, userID string, status identity.Status) error
+	SetPassword(ctx context.Context, actor identity.User, userID, pw string) error
+	ListRoles(ctx context.Context, actor identity.User) ([]identity.Role, error)
+	ListTokens(ctx context.Context, actor identity.User, userID string) ([]identity.Token, error)
+	RevokeToken(ctx context.Context, actor identity.User, id string) error
+}
+
 type Accounts interface {
 	Sessions
 	Permissions
+	Users
 	Record(ctx context.Context, ev identity.AuditEvent) error
 	Audit(ctx context.Context, actor identity.User, limit int) ([]identity.AuditEvent, error)
 }
@@ -95,6 +109,13 @@ func New(accounts Accounts, data Content, trusted []netip.Addr) http.Handler {
 	mux.HandleFunc("POST /admin/logout", h.requireSession(h.logout))
 	mux.HandleFunc("GET /admin/{$}", h.requireSession(h.home))
 	mux.HandleFunc("GET /admin/audit", h.requireSession(h.auditPage))
+	mux.HandleFunc("GET /admin/users", h.requireSession(h.usersPage))
+	mux.HandleFunc("POST /admin/users", h.requireSession(h.createUser))
+	mux.HandleFunc("POST /admin/users/{id}/role", h.requireSession(h.setUserRole))
+	mux.HandleFunc("POST /admin/users/{id}/status", h.requireSession(h.setUserStatus))
+	mux.HandleFunc("POST /admin/users/{id}/password", h.requireSession(h.setUserPassword))
+	mux.HandleFunc("GET /admin/users/{id}/tokens", h.requireSession(h.tokensPage))
+	mux.HandleFunc("POST /admin/users/{id}/tokens/{token}/revoke", h.requireSession(h.revokeToken))
 	mux.Handle("/admin/", http.HandlerFunc(h.typeRoutes))
 	return mux
 }
