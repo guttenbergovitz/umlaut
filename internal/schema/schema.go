@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -69,6 +70,8 @@ type Collection struct {
 	// Hierarchical taxonomies form trees: each term has at most one parent term, and
 	// the parent chain must not loop. It needs a single relation field named parent.
 	Hierarchical bool `yaml:"hierarchical"`
+	// Label names the field, or gives a pattern of {field} placeholders, that shows a record.
+	Label string `yaml:"label"`
 	// Singleton types hold at most one record (ADR 0014).
 	Singleton bool `yaml:"singleton"`
 }
@@ -99,6 +102,11 @@ func Load(data []byte) (*Model, error) {
 		return nil, errors.New("content model has no collections")
 	}
 	for cname, c := range model.Collections {
+		if c.Label != "" {
+			if err := checkLabel(cname, c); err != nil {
+				return nil, err
+			}
+		}
 		if c.Hierarchical {
 			if !c.Taxonomy {
 				return nil, fmt.Errorf("collection %s: hierarchical needs taxonomy", cname)
@@ -429,4 +437,41 @@ func checkBlock(f Field, v any) string {
 		}
 	}
 	return checkEntry(Field{Fields: b.Fields}, rest)
+}
+
+// checkLabel checks a collection's label: a field name, or a pattern whose {field} placeholders
+// all name labelable fields. Labelable fields are text-like, number, date, datetime and select.
+func checkLabel(cname string, c Collection) error {
+	labelable := map[FieldType]bool{Text: true, Textarea: true, Slug: true, Number: true, Date: true, Datetime: true, Select: true}
+	var refs []string
+	if !strings.Contains(c.Label, "{") {
+		refs = []string{c.Label}
+	} else {
+		rest := c.Label
+		for {
+			open := strings.IndexByte(rest, '{')
+			if open < 0 {
+				break
+			}
+			end := strings.IndexByte(rest[open:], '}')
+			if end < 0 {
+				return fmt.Errorf("collection %s: label has an unclosed placeholder", cname)
+			}
+			refs = append(refs, rest[open+1:open+end])
+			rest = rest[open+end+1:]
+		}
+		if strings.Contains(rest, "}") {
+			return fmt.Errorf("collection %s: label has a stray }", cname)
+		}
+	}
+	for _, name := range refs {
+		f, ok := c.Fields[name]
+		if !ok {
+			return fmt.Errorf("collection %s: label names unknown field %q", cname, name)
+		}
+		if !labelable[f.Type] {
+			return fmt.Errorf("collection %s: label field %q of type %s cannot be shown", cname, name, f.Type)
+		}
+	}
+	return nil
 }
