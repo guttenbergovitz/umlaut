@@ -57,6 +57,7 @@ item is refined with its acceptance criteria before work starts.
 - [ ] Media library with uploads, original files and metadata (title, alt text, focal point)
 - [ ] Non-destructive crop box
 - [ ] Derivative images from presets, with stable URLs
+- [ ] Derivative generation safe under concurrent requests
 - [ ] Low-quality placeholder preset
 - [ ] File and image fields that reference the library
 - [ ] Inline upload and picker inside editorial fields
@@ -70,6 +71,7 @@ item is refined with its acceptance criteria before work starts.
 - [x] Revision history on every write
 - [x] Restore an earlier revision (recorded as a new revision)
 - [x] Discard changes made after the last publication
+- [ ] First and last publication times on each record, as RFC 3339 timestamps
 - [x] Retention limit for revisions that keeps the latest publication
 - [ ] Optimistic concurrency: refuse a save over a newer version
 - [ ] Scheduled publication and expiry
@@ -84,15 +86,17 @@ item is refined with its acceptance criteria before work starts.
 
 ## 6. Access and administration
 
-- [ ] Persisted user accounts with a disabled state
-- [ ] Built-in roles: admin, editor, viewer
+- [x] Persisted user accounts with a disabled state (store and service; no admin UI yet)
+- [x] Built-in roles: admin, editor, viewer (global permissions)
 - [ ] Custom roles, created without code changes
-- [ ] Permissions per role, per content type: create, read, update, delete, publish
+- [ ] Permissions per role, per content type: create, read, update, delete, publish (today: global only)
 - [ ] Record-level scope per action: none, own records, all records
 - [ ] Field-level permissions: editable, read-only, hidden
 - [ ] Collection-level permissions
 - [ ] Admin sessions in cookies with CSRF protection
-- [ ] Personal API tokens, revocable, stored as hashes
+- [x] Personal API tokens, revocable, stored as hashes (REST checks each route)
+- [x] Argon2id password hashes with parameters stored per hash
+- [x] Last active administrator cannot be disabled or demoted
 - [ ] Password reset by e-mail
 - [ ] Two-factor sign-in with a one-time code
 - [ ] Optional single sign-on through OpenID Connect, with local break-glass login
@@ -106,7 +110,10 @@ item is refined with its acceptance criteria before work starts.
 - [ ] REST API: lists, reads, writes and publish
 - [ ] Published OpenAPI 3.1 description, with generated client types
 - [ ] Relation expansion in REST
-- [ ] List paging that reports whether another page exists
+- [ ] Errors in the problem-detail format (RFC 9457) with field paths
+- [ ] Sane API defaults and RFC 3339 timestamps everywhere
+- [x] Filter, sort and paging on list reads (REST, next cursor)
+- [ ] List paging that reports has_next (ADR 0090) and grouped list options in GraphQL
 - [ ] Explicit publish contract; partial updates; field visibility rules
 - [ ] Public content queries with a shared typed interface
 - [ ] Query public content by inverse reference
@@ -131,8 +138,10 @@ item is refined with its acceptance criteria before work starts.
 
 ## 9. Quality
 
-- [x] Shared contract tests for every storage backend
-- [x] Race detector and shuffled test order in the gate
+- [x] Shared contract tests for every storage backend in use (memory, SQLite), for records and identity
+- [ ] Shared contract tests for PostgreSQL and MariaDB (ADR 0008 not decided yet)
+- [x] Race detector in the gate
+- [ ] Shuffled test order in the gate (the task exists; not yet part of `check`)
 - [x] Vulnerability scan in the gate
 - [ ] Browser tests for the main editorial flows
 - [ ] Fuzzing for parsers and input handling
