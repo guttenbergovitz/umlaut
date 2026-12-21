@@ -425,16 +425,16 @@ func (s *identityStore) ListUserTokens(ctx context.Context, userID string) ([]id
 		var t identity.Token
 		var created string
 		var revoked sql.NullString
-		if err := rows.Scan(&t.ID, &t.UserID, &t.Hash, &created, &revoked); err != nil {
+		if err = rows.Scan(&t.ID, &t.UserID, &t.Hash, &created, &revoked); err != nil {
 			return nil, err
 		}
 		if t.CreatedAt, err = time.Parse(timeLayout, created); err != nil {
 			return nil, fmt.Errorf("parse created_at: %w", err)
 		}
 		if revoked.Valid {
-			at, err := time.Parse(timeLayout, revoked.String)
-			if err != nil {
-				return nil, fmt.Errorf("parse revoked_at: %w", err)
+			at, perr := time.Parse(timeLayout, revoked.String)
+			if perr != nil {
+				return nil, fmt.Errorf("parse revoked_at: %w", perr)
 			}
 			t.RevokedAt = &at
 		}
