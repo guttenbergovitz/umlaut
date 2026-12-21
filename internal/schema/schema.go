@@ -29,6 +29,8 @@ const (
 	Slug     FieldType = "slug"
 	// Relation holds the ID of a record of the collection named by To (ADR 0015).
 	Relation FieldType = "relation"
+	// Group holds a list of entries, each an object of the fields declared under Fields (one level).
+	Group FieldType = "group"
 )
 
 // slugPattern allows lowercase words joined by single hyphens.
@@ -50,6 +52,8 @@ type Field struct {
 	// Repeatable holds a list of values of the field's type. MaxItems caps its length; 0 means no cap.
 	Repeatable bool `yaml:"repeatable"`
 	MaxItems   int  `yaml:"max_items"`
+	// Fields declares the keys of each entry of a group. Only group uses it.
+	Fields map[string]Field `yaml:"fields"`
 }
 
 // Collection is a named set of fields.
@@ -103,6 +107,27 @@ func Load(data []byte) (*Model, error) {
 		for fname, f := range c.Fields {
 			switch f.Type {
 			case Text, Textarea, Number, Boolean, Date, Datetime:
+			case Group:
+				if !f.Repeatable {
+					return nil, fmt.Errorf("collection %s field %s: group must be repeatable", cname, fname)
+				}
+				if len(f.Fields) == 0 {
+					return nil, fmt.Errorf("collection %s field %s: group needs fields", cname, fname)
+				}
+				for sname, sf := range f.Fields {
+					switch sf.Type {
+					case Text, Textarea, Number, Boolean, Date, Datetime:
+					case Select:
+						if len(sf.Options) == 0 {
+							return nil, fmt.Errorf("collection %s field %s.%s: select needs options", cname, fname, sname)
+						}
+					default:
+						return nil, fmt.Errorf("collection %s field %s.%s: %s is not allowed inside a group", cname, fname, sname, sf.Type)
+					}
+					if sf.Repeatable || sf.Multiple || sf.MaxItems != 0 || sf.From != "" || sf.To != "" {
+						return nil, fmt.Errorf("collection %s field %s.%s: list and reference options are not allowed inside a group", cname, fname, sname)
+					}
+				}
 			case Select:
 				if len(f.Options) == 0 {
 					return nil, fmt.Errorf("collection %s field %s: select needs options", cname, fname)
@@ -173,6 +198,9 @@ func (c Collection) Validate(record map[string]any) []FieldError {
 }
 
 func checkValue(f Field, v any) string {
+	if f.Type == Group && !f.Repeatable {
+		return checkEntry(f, v)
+	}
 	if f.Repeatable {
 		items, ok := v.([]any)
 		if !ok {
@@ -306,6 +334,44 @@ func checkRelationList(v any) string {
 			return "must not repeat an entry"
 		}
 		seen[id] = true
+	}
+	return ""
+}
+
+// checkEntry checks one group entry: an object whose keys are declared fields, with the
+// required ones present and each value of its field's type.
+func checkEntry(f Field, v any) string {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return "expected an entry (an object)"
+	}
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if _, ok := f.Fields[k]; !ok {
+			return fmt.Sprintf("has unknown field %s", k)
+		}
+	}
+	names := make([]string, 0, len(f.Fields))
+	for name := range f.Fields {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		sf := f.Fields[name]
+		sv, present := m[name]
+		if !present || sv == nil || sv == "" {
+			if sf.Required {
+				return fmt.Sprintf("field %s is required", name)
+			}
+			continue
+		}
+		if msg := checkValue(sf, sv); msg != "" {
+			return fmt.Sprintf("field %s %s", name, msg)
+		}
 	}
 	return ""
 }
