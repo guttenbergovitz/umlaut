@@ -5,24 +5,15 @@ import (
 	"math"
 	"net/http"
 	"strconv"
-	"strings"
-	"time"
 
 	"github.com/guttenbergovitz/umlaut/internal/identity"
-)
-
-// sessionCookie holds the session token. The panel reads its CSRF token from the response
-// of sign-in and from GET /api/v1/admin/session.
-const (
-	sessionCookie = "umlaut_session"
-	csrfHeader    = "X-CSRF-Token"
+	"github.com/guttenbergovitz/umlaut/internal/webauth"
 )
 
 // checkSignInLimit refuses a sign-in that the failure limit blocks. It answers 429 and
 // records the refusal; otherwise it returns the keys to count a failure against.
 func (h *handler) checkSignInLimit(w http.ResponseWriter, r *http.Request, login string) (ipKey, userKey string, ok bool) {
-	ipKey = "ip:" + clientIP(r, h.trusted)
-	userKey = "user:" + strings.ToLower(strings.TrimSpace(login))
+	ipKey, userKey = webauth.SignInKeys(r, h.trusted, login)
 	if retry, blocked := h.limiter.Blocked(ipKey, userKey); blocked {
 		_ = h.ids.Record(r.Context(), identity.AuditEvent{Actor: "anonymous", Action: "login.rate_limited", Target: login})
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Max(1, math.Ceil(retry.Seconds())))))
@@ -67,15 +58,7 @@ func (h *handler) startSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.limiter.Clear(userKey)
-	http.SetCookie(w, &http.Cookie{
-		Name:     sessionCookie,
-		Value:    started.Token,
-		Path:     "/",
-		HttpOnly: true,
-		SameSite: http.SameSiteStrictMode,
-		Secure:   r.TLS != nil,
-		MaxAge:   int(identity.SessionTTL / time.Second),
-	})
+	webauth.SetSessionCookie(w, r, started.Token)
 	writeJSON(w, http.StatusCreated, map[string]any{"login": started.User.Login, "role": started.User.Role, "csrf_token": started.CSRF})
 }
 
@@ -85,7 +68,7 @@ func (h *handler) currentSession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "unauthorised")
 		return
 	}
-	c, err := r.Cookie(sessionCookie)
+	c, err := r.Cookie(webauth.SessionCookie)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "unauthorised")
 		return
@@ -106,7 +89,7 @@ func (h *handler) currentSession(w http.ResponseWriter, r *http.Request) {
 // endSession ends the session and clears the cookie. The guard has already checked the
 // CSRF token.
 func (h *handler) endSession(w http.ResponseWriter, r *http.Request) {
-	c, err := r.Cookie(sessionCookie)
+	c, err := r.Cookie(webauth.SessionCookie)
 	if h.ids == nil || err != nil {
 		writeError(w, http.StatusUnauthorized, "unauthorised")
 		return
@@ -115,7 +98,7 @@ func (h *handler) endSession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not end the session")
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: -1})
+	webauth.ClearSessionCookie(w)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -130,12 +113,12 @@ func (h *handler) guard(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		c, err := r.Cookie(sessionCookie)
+		c, err := r.Cookie(webauth.SessionCookie)
 		if err != nil {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if err := h.ids.VerifyCSRF(r.Context(), c.Value, r.Header.Get(csrfHeader)); err != nil {
+		if err := h.ids.VerifyCSRF(r.Context(), c.Value, r.Header.Get(webauth.CSRFHeader)); err != nil {
 			if errors.Is(err, identity.ErrUnauthenticated) {
 				writeError(w, http.StatusUnauthorized, "unauthorised")
 				return
