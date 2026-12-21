@@ -4,6 +4,7 @@ package content
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 // ErrNotFound is returned when a record does not exist or is hidden from the caller.
@@ -11,6 +12,24 @@ var ErrNotFound = errors.New("record not found")
 
 // ErrUnknownType is returned when a collection is not in the content model.
 var ErrUnknownType = errors.New("unknown content type")
+
+// ErrNoPublishedRevision is returned when discarding a record that was never published.
+var ErrNoPublishedRevision = errors.New("no published revision to discard to")
+
+// MaxRevisions bounds the history kept for one record. The latest published revision is
+// kept even beyond the bound, so discard keeps working (ADR 0011).
+const MaxRevisions = 100
+
+// Revision is an immutable copy of a record's data and published flag (ADR 0011).
+// Publication is true when the write made the record published: a publish, or an insert
+// that is published. Discard returns to the data of the latest such revision.
+type Revision struct {
+	Seq         int
+	Published   bool
+	Publication bool
+	Data        map[string]any
+	CreatedAt   time.Time
+}
 
 // Record is one stored item of a collection.
 type Record struct {
@@ -32,4 +51,7 @@ type Repository interface {
 	Get(ctx context.Context, typ, id string) (Record, error)
 	// List returns every record of the given type, ordered by ID.
 	List(ctx context.Context, typ string) ([]Record, error)
+	// Revisions returns the kept revisions of one record, oldest first. Every Insert and
+	// Update appends one. It returns ErrNotFound if the record does not exist.
+	Revisions(ctx context.Context, typ, id string) ([]Revision, error)
 }
