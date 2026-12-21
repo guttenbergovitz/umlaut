@@ -88,3 +88,24 @@ func TestBuildServer_WithDBKeepsRecordsAcrossRestarts(t *testing.T) {
 		t.Fatalf("record not found after restart; list = %s", out.Body.String())
 	}
 }
+
+func TestBuildServer_MountsTheAdminBesideTheAPI(t *testing.T) {
+	addr, h, cleanup, err := buildServer([]string{"--schema", "../../contracts/content-types.example.yaml"}, noEnv)
+	if err != nil {
+		t.Fatalf("buildServer: %v", err)
+	}
+	defer cleanup()
+	_ = addr
+
+	page := httptest.NewRecorder()
+	h.ServeHTTP(page, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/admin/login", nil))
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), `action="/admin/login"`) {
+		t.Fatalf("GET /admin/login = %d, want the sign-in page", page.Code)
+	}
+
+	api := httptest.NewRecorder()
+	h.ServeHTTP(api, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/articles", nil))
+	if api.Code == http.StatusNotFound {
+		t.Fatalf("GET /api/v1/articles = 404; the API is not reachable beside the admin")
+	}
+}

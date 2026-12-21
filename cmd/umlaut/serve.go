@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guttenbergovitz/umlaut/internal/admin"
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/httpapi"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
@@ -71,8 +72,11 @@ func buildServer(args []string, getenv func(string) string) (string, http.Handle
 		return "", nil, nil, err
 	}
 	svc := content.NewService(model, repo)
-	h := httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN"), httpapi.TrustedProxies(proxies...))
-	return *addr, h, cleanup, nil
+	api := httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN"), httpapi.TrustedProxies(proxies...))
+	mux := http.NewServeMux()
+	mux.Handle("/admin/", admin.New(ids, proxies))
+	mux.Handle("/", api)
+	return *addr, mux, cleanup, nil
 }
 
 // trustedProxies parses UMLAUT_TRUSTED_PROXIES, a comma-separated list of addresses whose

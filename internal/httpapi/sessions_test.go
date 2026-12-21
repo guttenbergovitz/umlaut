@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"github.com/guttenbergovitz/umlaut/internal/webauth"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,7 +14,7 @@ func doSession(t *testing.T, h http.Handler, method, path, body, cookie, csrf st
 	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	if cookie != "" {
-		req.AddCookie(&http.Cookie{Name: sessionCookie, Value: cookie})
+		req.AddCookie(&http.Cookie{Name: webauth.SessionCookie, Value: cookie})
 	}
 	if csrf != "" {
 		req.Header.Set("X-CSRF-Token", csrf)
@@ -30,7 +31,7 @@ func signInSession(t *testing.T, h http.Handler, login, pw string) (cookie, csrf
 		t.Fatalf("session start = %d, want 201: %s", rec.Code, rec.Body.String())
 	}
 	for _, c := range rec.Result().Cookies() {
-		if c.Name == sessionCookie {
+		if c.Name == webauth.SessionCookie {
 			cookie = c.Value
 			if !c.HttpOnly || c.SameSite != http.SameSiteStrictMode {
 				t.Fatalf("cookie flags = HttpOnly %v SameSite %v", c.HttpOnly, c.SameSite)

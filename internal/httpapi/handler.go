@@ -15,6 +15,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
+	"github.com/guttenbergovitz/umlaut/internal/webauth"
 )
 
 // maxBodyBytes caps the size of a request body.
@@ -34,7 +35,7 @@ func NewHandler(svc *content.Service, adminToken string) http.Handler {
 func NewHandlerWithIdentity(svc *content.Service, ids *identity.Service, adminToken string, opts ...Option) http.Handler {
 	h := &handler{
 		svc: svc, ids: ids, adminToken: adminToken,
-		limiter: identity.NewLimiter(loginMaxFailures, loginWindow, time.Now),
+		limiter: webauth.NewSignInLimiter(),
 	}
 	for _, o := range opts {
 		o(h)
@@ -73,10 +74,7 @@ func NewHandlerWithIdentity(svc *content.Service, ids *identity.Service, adminTo
 
 // Sign-in limits, as in the reference product: 10 failures per 15 minutes per address
 // and per login (ADR 0087).
-const (
-	loginMaxFailures = 10
-	loginWindow      = 15 * time.Minute
-)
+const ()
 
 // Option configures the handler.
 type Option func(*handler)
@@ -106,7 +104,7 @@ type caller struct {
 func (h *handler) resolve(r *http.Request) (caller, bool) {
 	raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !ok {
-		c, err := r.Cookie(sessionCookie)
+		c, err := r.Cookie(webauth.SessionCookie)
 		if err != nil || h.ids == nil {
 			return caller{}, true
 		}
