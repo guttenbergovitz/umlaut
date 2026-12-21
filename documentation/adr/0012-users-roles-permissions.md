@@ -1,6 +1,6 @@
 # ADR 0012: Users, roles and permissions
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-21)
 - **Date:** 2026-12-21
 - **Behaviour:** `documentation/product/access.md` is the reference for every rule here.
 
@@ -10,7 +10,7 @@ umlaut has one admin token (ADR 0006). Any caller with it can do everything, and
 can be traced to a person. Full parity (ADR 0009) needs editors who write but do not publish,
 authors who see only their own records, field rules, and sign-in beyond a shared secret.
 
-## Decision (proposed)
+## Decision
 
 ### Users and sign-in
 
