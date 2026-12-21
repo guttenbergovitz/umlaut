@@ -31,6 +31,8 @@ const (
 	Relation FieldType = "relation"
 	// Group holds a list of entries, each an object of the fields declared under Fields (one level).
 	Group FieldType = "group"
+	// Blocks holds a list of entries; each names its block with "type" and follows that block's fields.
+	Blocks FieldType = "blocks"
 )
 
 // slugPattern allows lowercase words joined by single hyphens.
@@ -54,6 +56,8 @@ type Field struct {
 	MaxItems   int  `yaml:"max_items"`
 	// Fields declares the keys of each entry of a group. Only group uses it.
 	Fields map[string]Field `yaml:"fields"`
+	// Blocks declares the block types of a blocks field, each with its own fields.
+	Blocks map[string]Field `yaml:"blocks"`
 }
 
 // Collection is a named set of fields.
@@ -107,6 +111,21 @@ func Load(data []byte) (*Model, error) {
 		for fname, f := range c.Fields {
 			switch f.Type {
 			case Text, Textarea, Number, Boolean, Date, Datetime:
+			case Blocks:
+				if !f.Repeatable {
+					return nil, fmt.Errorf("collection %s field %s: blocks must be repeatable", cname, fname)
+				}
+				if len(f.Blocks) == 0 {
+					return nil, fmt.Errorf("collection %s field %s: blocks needs at least one block", cname, fname)
+				}
+				for bname, b := range f.Blocks {
+					if len(b.Fields) == 0 {
+						return nil, fmt.Errorf("collection %s field %s: block %s needs fields", cname, fname, bname)
+					}
+					if err := checkEntryFields(cname, fname+"."+bname, b.Fields); err != nil {
+						return nil, err
+					}
+				}
 			case Group:
 				if !f.Repeatable {
 					return nil, fmt.Errorf("collection %s field %s: group must be repeatable", cname, fname)
@@ -114,19 +133,8 @@ func Load(data []byte) (*Model, error) {
 				if len(f.Fields) == 0 {
 					return nil, fmt.Errorf("collection %s field %s: group needs fields", cname, fname)
 				}
-				for sname, sf := range f.Fields {
-					switch sf.Type {
-					case Text, Textarea, Number, Boolean, Date, Datetime:
-					case Select:
-						if len(sf.Options) == 0 {
-							return nil, fmt.Errorf("collection %s field %s.%s: select needs options", cname, fname, sname)
-						}
-					default:
-						return nil, fmt.Errorf("collection %s field %s.%s: %s is not allowed inside a group", cname, fname, sname, sf.Type)
-					}
-					if sf.Repeatable || sf.Multiple || sf.MaxItems != 0 || sf.From != "" || sf.To != "" {
-						return nil, fmt.Errorf("collection %s field %s.%s: list and reference options are not allowed inside a group", cname, fname, sname)
-					}
+				if err := checkEntryFields(cname, fname, f.Fields); err != nil {
+					return nil, err
 				}
 			case Select:
 				if len(f.Options) == 0 {
@@ -200,6 +208,9 @@ func (c Collection) Validate(record map[string]any) []FieldError {
 func checkValue(f Field, v any) string {
 	if f.Type == Group && !f.Repeatable {
 		return checkEntry(f, v)
+	}
+	if f.Type == Blocks && !f.Repeatable {
+		return checkBlock(f, v)
 	}
 	if f.Repeatable {
 		items, ok := v.([]any)
@@ -374,4 +385,48 @@ func checkEntry(f Field, v any) string {
 		}
 	}
 	return ""
+}
+
+// checkEntryFields checks the fields declared under a group or a block: one level, scalar
+// types only, no lists or references. The key "type" is reserved for the block choice.
+func checkEntryFields(cname, fname string, fields map[string]Field) error {
+	if _, ok := fields["type"]; ok {
+		return fmt.Errorf("collection %s field %s: type is a reserved key", cname, fname)
+	}
+	for sname, sf := range fields {
+		switch sf.Type {
+		case Text, Textarea, Number, Boolean, Date, Datetime:
+		case Select:
+			if len(sf.Options) == 0 {
+				return fmt.Errorf("collection %s field %s.%s: select needs options", cname, fname, sname)
+			}
+		default:
+			return fmt.Errorf("collection %s field %s.%s: %s is not allowed inside a group", cname, fname, sname, sf.Type)
+		}
+		if sf.Repeatable || sf.Multiple || sf.MaxItems != 0 || sf.From != "" || sf.To != "" {
+			return fmt.Errorf("collection %s field %s.%s: list and reference options are not allowed inside a group", cname, fname, sname)
+		}
+	}
+	return nil
+}
+
+// checkBlock checks one entry of a blocks field: its "type" names a block, and the rest of
+// the entry follows that block's fields.
+func checkBlock(f Field, v any) string {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return "expected an entry (an object)"
+	}
+	t, _ := m["type"].(string)
+	b, ok := f.Blocks[t]
+	if !ok {
+		return "has no known block type"
+	}
+	rest := make(map[string]any, len(m))
+	for k, val := range m {
+		if k != "type" {
+			rest[k] = val
+		}
+	}
+	return checkEntry(Field{Fields: b.Fields}, rest)
 }
