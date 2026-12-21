@@ -1,0 +1,30 @@
+package admin
+
+import "github.com/guttenbergovitz/umlaut/internal/ui"
+
+templ loginPage(v loginView) {
+	@ui.Shell(ui.ShellProps{Title: "Sign in", Body: loginForm(v)})
+}
+
+templ loginForm(v loginView) {
+	<form method="post" action="/admin/login" class="ui-panel">
+		if v.Error != "" {
+			@ui.Alert(ui.AlertProps{Tone: ui.Danger, Message: v.Error})
+		}
+		@ui.Field(ui.FieldProps{Name: "login", Label: "Login", Value: v.Login, Required: true})
+		@ui.Field(ui.FieldProps{Name: "password", Label: "Password", Type: "password", Required: true})
+		@ui.Button(ui.ButtonProps{Label: "Sign in", Kind: ui.ButtonPrimary, Type: "submit"})
+	</form>
+}
+
+templ homePage(s session) {
+	@ui.Shell(ui.ShellProps{Title: "Admin", Nav: []ui.NavItem{{Label: "Home", Href: "/admin/", Active: true}}, Body: homeBody(s)})
+}
+
+templ homeBody(s session) {
+	<p>Signed in as <strong>{ s.user.Login }</strong></p>
+	<form method="post" action="/admin/logout">
+		<input type="hidden" name="csrf_token" value={ s.csrf }/>
+		@ui.Button(ui.ButtonProps{Label: "Sign out", Kind: ui.ButtonSecondary, Type: "submit"})
+	</form>
+}
