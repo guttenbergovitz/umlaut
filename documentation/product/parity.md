@@ -19,7 +19,7 @@ item is refined with its acceptance criteria before work starts.
 - [ ] Filtered choices in relation pickers
 - [ ] Inline creation and editing of related records
 - [ ] Refuse deletion of a record that is referenced
-- [ ] Singleton records (for example site settings)
+- [x] Singleton records (for example site settings): at most one record, atomic create, GET /api/v1/{type}/singleton
 - [ ] Taxonomies and optional hierarchical vocabularies, assigned through relations
 - [ ] Record labels for pickers and lists
 - [ ] Field labels, help text and editor visibility

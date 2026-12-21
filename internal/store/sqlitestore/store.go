@@ -83,6 +83,15 @@ func (s *Store) Close() error {
 
 // Insert implements content.Repository. IDs are random, so they stay unique across restarts.
 func (s *Store) Insert(ctx context.Context, rec content.Record) (content.Record, error) {
+	return s.insert(ctx, rec, false)
+}
+
+// InsertSingleton implements content.Repository. The count and the insert share a transaction.
+func (s *Store) InsertSingleton(ctx context.Context, rec content.Record) (content.Record, error) {
+	return s.insert(ctx, rec, true)
+}
+
+func (s *Store) insert(ctx context.Context, rec content.Record, singleton bool) (content.Record, error) {
 	id, err := newID()
 	if err != nil {
 		return content.Record{}, err
@@ -96,6 +105,15 @@ func (s *Store) Insert(ctx context.Context, rec content.Record) (content.Record,
 		return content.Record{}, fmt.Errorf("begin insert: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	if singleton {
+		var n int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM records WHERE type = ?`, rec.Type).Scan(&n); err != nil {
+			return content.Record{}, fmt.Errorf("count singleton: %w", err)
+		}
+		if n > 0 {
+			return content.Record{}, content.ErrSingletonExists
+		}
+	}
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO records (type, id, published, data, created_by) VALUES (?, ?, ?, ?, ?)`,
 		rec.Type, id, boolToInt(rec.Published), string(data), rec.CreatedBy); err != nil {
