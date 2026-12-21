@@ -18,9 +18,8 @@ umlaut aims at full feature parity with the reference CMS, as listed in
 
 - Query needs are relational: filtering on arbitrary fields, joins across revisions,
   translations and users, substring and full-text search. Storage must support SQL.
-  Key-value stores (for example bbolt) and DynamoDB are not candidates for the main backend.
-  The analysis is in the research notes and conversation record; they can be added to
-  `documentation/research/` if needed.
+  Key-value stores (for example bbolt) and DynamoDB are not candidates for the main backend
+  for that reason.
 - Storage backends follow ADR 0007 (SQLite, pure-Go or WebAssembly driver, no cgo) and
   ADR 0008 (one package per backend, one shared contract suite). ADR 0008 remains Proposed
   until a driver is chosen for PostgreSQL and MariaDB.
