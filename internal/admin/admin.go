@@ -58,6 +58,7 @@ type Content interface {
 	Unpublish(ctx context.Context, typ, id string) (content.Record, error)
 	Delete(ctx context.Context, typ, id string) error
 	Discard(ctx context.Context, typ, id string) (content.Record, error)
+	Singleton(ctx context.Context, typ string) (content.Record, error)
 }
 
 // session is the signed-in state a page needs, carried in the request context.
