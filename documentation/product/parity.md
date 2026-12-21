@@ -94,7 +94,7 @@ item is refined with its acceptance criteria before work starts.
 - [ ] Record-level scope per action: none, own records, all records
 - [x] Field-level permissions: editable, read-only, hidden
 - [ ] Collection-level permissions
-- [ ] Admin sessions in cookies with CSRF protection
+- [x] Admin sessions in cookies with CSRF protection (HTTP; no admin UI yet)
 - [x] Personal API tokens, revocable, stored as hashes (REST checks each route)
 - [x] Argon2id password hashes with parameters stored per hash
 - [x] Sign-in rate limit: 10 failures per 15 minutes per address and per login, same as the reference
