@@ -1,0 +1,40 @@
+package admin
+
+import (
+	"net/http"
+	"strings"
+)
+
+// typeRoutes serves the pages of content types. They are matched by hand, not as ServeMux
+// patterns: a type page /admin/{type}/new would overlap the assets prefix at /admin/assets/new,
+// and ServeMux refuses overlapping patterns.
+//
+//	GET  /admin/{type}          records list
+//	GET  /admin/{type}/new      new record form
+//	POST /admin/{type}/new      create
+//	GET  /admin/{type}/{id}     record form
+//	POST /admin/{type}/{id}     update
+func (h *handler) typeRoutes(w http.ResponseWriter, r *http.Request) {
+	parts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/admin/"), "/"), "/")
+	if len(parts) == 0 || parts[0] == "" || len(parts) > 2 {
+		http.NotFound(w, r)
+		return
+	}
+	r.SetPathValue("type", parts[0])
+	switch {
+	case len(parts) == 1 && r.Method == http.MethodGet:
+		h.requireSession(h.records)(w, r)
+	case len(parts) == 2 && parts[1] == "new" && r.Method == http.MethodGet:
+		h.requireSession(h.newRecordForm)(w, r)
+	case len(parts) == 2 && parts[1] == "new" && r.Method == http.MethodPost:
+		h.requireSession(h.createRecord)(w, r)
+	case len(parts) == 2 && r.Method == http.MethodGet:
+		r.SetPathValue("id", parts[1])
+		h.requireSession(h.recordForm)(w, r)
+	case len(parts) == 2 && r.Method == http.MethodPost:
+		r.SetPathValue("id", parts[1])
+		h.requireSession(h.updateRecord)(w, r)
+	default:
+		http.NotFound(w, r)
+	}
+}

@@ -1,0 +1,185 @@
+// Package admin is the presentation layer of the admin panel (ADR 0017). It turns HTTP requests
+// into calls on the identity service and renders pages with the ui kit. It holds no rules of its
+// own: the service decides who may sign in and what a session may do.
+package admin
+
+import (
+	"context"
+	"errors"
+	"math"
+	"net/http"
+	"net/netip"
+	"strconv"
+
+	"github.com/a-h/templ"
+
+	"github.com/guttenbergovitz/umlaut/internal/content"
+	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/schema"
+	"github.com/guttenbergovitz/umlaut/internal/ui"
+	"github.com/guttenbergovitz/umlaut/internal/webauth"
+)
+
+// Accounts is what the panel needs from the identity service. It is declared here, where it is
+// used, so the panel depends on these calls only.
+// Sessions is what the admin panel needs to sign people in and out and to check their CSRF tokens.
+type Sessions interface {
+	StartSession(ctx context.Context, login, password string) (identity.Started, error)
+	SessionUser(ctx context.Context, token string) (identity.User, error)
+	SessionCSRF(ctx context.Context, token string) (string, error)
+	VerifyCSRF(ctx context.Context, token, csrf string) error
+	EndSession(ctx context.Context, token string) error
+}
+
+// Permissions says what a signed-in user may do with a content type.
+type Permissions interface {
+	// Scope says which records of a type the user may act on with act.
+	Scope(ctx context.Context, u identity.User, typ string, act identity.Action) (identity.Scope, error)
+	// FieldRules says which fields of a type the user may see, edit or not see at all.
+	FieldRules(ctx context.Context, u identity.User, typ string) (map[string]identity.FieldRule, error)
+}
+
+// Accounts is everything the admin panel asks of identity.
+type Accounts interface {
+	Sessions
+	Permissions
+	Record(ctx context.Context, ev identity.AuditEvent) error
+}
+
+// Content is what the admin panel reads from the content service.
+type Content interface {
+	TypeNames() []string
+	Type(typ string) (schema.Collection, error)
+	ListPage(ctx context.Context, typ string, publicOnly bool, q content.ListQuery) (content.Page, error)
+	Get(ctx context.Context, typ, id string, publicOnly bool) (content.Record, error)
+	CreateOwned(ctx context.Context, typ string, data map[string]any, owner string) (content.Record, error)
+	Update(ctx context.Context, typ, id string, data map[string]any) (content.Record, error)
+}
+
+// session is the signed-in state a page needs, carried in the request context.
+type session struct {
+	user  identity.User
+	token string
+	csrf  string
+}
+
+type sessionKey struct{}
+
+func sessionFrom(ctx context.Context) session {
+	s, _ := ctx.Value(sessionKey{}).(session)
+	return s
+}
+
+type handler struct {
+	accounts Accounts
+	data     Content
+	trusted  []netip.Addr
+	limiter  *identity.Limiter
+}
+
+// New returns the admin panel's HTTP handler, mounted under /admin/. trusted lists the proxy
+// addresses whose forwarded client address is believed.
+func New(accounts Accounts, data Content, trusted []netip.Addr) http.Handler {
+	h := &handler{accounts: accounts, data: data, trusted: trusted, limiter: webauth.NewSignInLimiter()}
+	mux := http.NewServeMux()
+	mux.Handle("GET /admin/assets/", http.StripPrefix("/admin/assets/", http.FileServerFS(ui.Assets())))
+	mux.HandleFunc("GET /admin/login", h.loginForm)
+	mux.HandleFunc("POST /admin/login", h.signIn)
+	mux.HandleFunc("POST /admin/logout", h.requireSession(h.logout))
+	mux.HandleFunc("GET /admin/{$}", h.requireSession(h.home))
+	mux.Handle("/admin/", http.HandlerFunc(h.typeRoutes))
+	return mux
+}
+
+// requireSession lets a request through only with a live session. Otherwise it sends the
+// browser to the sign-in page.
+func (h *handler) requireSession(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		c, err := r.Cookie(webauth.SessionCookie)
+		if err != nil {
+			http.Redirect(w, r, "/admin/login", http.StatusSeeOther)
+			return
+		}
+		u, err := h.accounts.SessionUser(r.Context(), c.Value)
+		if err != nil {
+			webauth.ClearSessionCookie(w)
+			http.Redirect(w, r, "/admin/login", http.StatusSeeOther)
+			return
+		}
+		csrf, err := h.accounts.SessionCSRF(r.Context(), c.Value)
+		if err != nil {
+			http.Redirect(w, r, "/admin/login", http.StatusSeeOther)
+			return
+		}
+		ctx := context.WithValue(r.Context(), sessionKey{}, session{user: u, token: c.Value, csrf: csrf})
+		next(w, r.WithContext(ctx))
+	}
+}
+
+func (h *handler) loginForm(w http.ResponseWriter, r *http.Request) {
+	render(w, r, http.StatusOK, loginPage(loginView{}))
+}
+
+func (h *handler) signIn(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "malformed form", http.StatusBadRequest)
+		return
+	}
+	login := r.PostForm.Get("login")
+	ipKey, userKey := webauth.SignInKeys(r, h.trusted, login)
+	if retry, blocked := h.limiter.Blocked(ipKey, userKey); blocked {
+		h.audit(r, "login.rate_limited", login)
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Max(1, math.Ceil(retry.Seconds())))))
+		render(w, r, http.StatusTooManyRequests, loginPage(loginView{Login: login, Error: "Too many failed sign-in attempts. Wait and try again."}))
+		return
+	}
+	started, err := h.accounts.StartSession(r.Context(), login, r.PostForm.Get("password"))
+	switch {
+	case errors.Is(err, identity.ErrInvalidCredentials):
+		h.audit(r, "login.failed", login)
+		h.limiter.RecordFailure(ipKey, userKey)
+		render(w, r, http.StatusUnauthorized, loginPage(loginView{Login: login, Error: "Login or password is wrong."}))
+		return
+	case err != nil:
+		http.Error(w, "could not start a session", http.StatusInternalServerError)
+		return
+	}
+	h.limiter.Clear(userKey)
+	webauth.SetSessionCookie(w, r, started.Token)
+	http.Redirect(w, r, "/admin/", http.StatusSeeOther)
+}
+
+func (h *handler) home(w http.ResponseWriter, r *http.Request) {
+	h.page(w, r, http.StatusOK, "Admin", "", homeBody(sessionFrom(r.Context())))
+}
+
+// logout ends the session. The CSRF token from the page must match, so another site cannot sign
+// the viewer out.
+func (h *handler) logout(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "malformed form", http.StatusBadRequest)
+		return
+	}
+	s := sessionFrom(r.Context())
+	if err := h.accounts.VerifyCSRF(r.Context(), s.token, r.PostForm.Get("csrf_token")); err != nil {
+		http.Error(w, "missing or wrong CSRF token", http.StatusForbidden)
+		return
+	}
+	if err := h.accounts.EndSession(r.Context(), s.token); err != nil {
+		http.Error(w, "could not end the session", http.StatusInternalServerError)
+		return
+	}
+	webauth.ClearSessionCookie(w)
+	http.Redirect(w, r, "/admin/login", http.StatusSeeOther)
+}
+
+// audit records an anonymous sign-in event. It never stores the password.
+func (h *handler) audit(r *http.Request, action, login string) {
+	_ = h.accounts.Record(r.Context(), identity.AuditEvent{Actor: "anonymous", Action: action, Target: login})
+}
+
+func render(w http.ResponseWriter, r *http.Request, status int, c templ.Component) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_ = c.Render(r.Context(), w)
+}

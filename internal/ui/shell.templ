@@ -1,0 +1,72 @@
+package ui
+
+import "strings"
+
+// Shell renders a signed-in page: sidebar navigation, records pane, top bar, content and the
+// quick-search dialog, in the reference layout.
+templ Shell(p ShellProps) {
+	@Document(DocumentProps{Title: p.Title, Body: shellBody(p)})
+}
+
+templ shellBody(p ShellProps) {
+	<div class="admin-shell">
+		<aside class="admin-sidebar">
+			<div class="sidebar-header">
+				<a class="brand" href="/admin/" data-tooltip="Umlaut · Overview">
+					<span class="brand-mark">@templ.Raw(brandMark)</span>
+					<span class="brand-text"><strong>Umlaut</strong><small>A little order.</small></span>
+				</a>
+				<button type="button" class="nav-pane__icon-btn sidebar-collapse-btn" data-sidebar-collapse aria-expanded="true" aria-label="Collapse sidebar" data-tooltip="Collapse sidebar">@Icon("arrow_left")</button>
+			</div>
+			<details class="admin-navigation" open>
+				<summary class="admin-navigation-toggle">Menu</summary>
+				<nav aria-label="Administration">
+					for _, g := range p.Nav {
+						<details class="nav-group" data-nav-group={ strings.ToLower(g.Heading) } data-nav-active?={ g.Active } open>
+							<summary>@Icon(g.Icon)<span>{ g.Heading }</span>@Icon("chevron_right")</summary>
+							<div class="nav-group-items">
+								for _, l := range g.Items {
+									@navLink(l)
+								}
+							</div>
+						</details>
+					}
+				</nav>
+			</details>
+			<div class="sidebar-footer">
+				@navLink(p.Account)
+				if p.CSRF != "" {
+					<form method="post" action="/admin/logout">
+						<input type="hidden" name="csrf_token" value={ p.CSRF }/>
+						<button class="sign-out" type="submit" data-tooltip="Sign out">@Icon("log_out")<span>Sign out</span></button>
+					</form>
+				}
+			</div>
+			<div class="pane-resizer" data-resize-target="sidebar" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" title="Drag to resize · double-click to reset" tabindex="0"></div>
+		</aside>
+		@templ.Raw(recordsPane())
+		<div class="admin-workspace">
+			<header class="admin-topbar">
+				<a class="mobile-brand" href="/admin/">Umlaut</a>
+				<button type="button" class="button button-secondary nav-pane-restore" data-nav-pane-expand hidden aria-label="Show records pane">@Icon("file")<span data-nav-pane-expand-label>Records</span></button>
+				<span class="topbar-note">A quiet place for thoughtful content.</span>
+				<button type="button" class="button button-secondary ui-command-trigger" data-command-open aria-label="Quick search"><span>Search…</span><kbd class="ui-kbd">⌘K</kbd></button>
+				@ThemeToggle()
+			</header>
+			<main class="admin-main">
+				if p.Body != nil {
+					@p.Body
+				}
+			</main>
+		</div>
+	</div>
+	@templ.Raw(commandPaletteHTML)
+}
+
+templ navLink(l NavLink) {
+	if l.Active {
+		<a class={ navLinkClass(true) } href={ templ.SafeURL(l.Href) } data-tooltip={ l.Label } aria-current="page">@Icon(l.Icon)<span>{ l.Label }</span>@Icon("chevron_right")</a>
+	} else {
+		<a class={ navLinkClass(false) } href={ templ.SafeURL(l.Href) } data-tooltip={ l.Label }>@Icon(l.Icon)<span>{ l.Label }</span>@Icon("chevron_right")</a>
+	}
+}

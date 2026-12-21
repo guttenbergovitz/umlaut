@@ -1,0 +1,26 @@
+version: "2"
+
+# Lint rules that catch the mistakes in .agents/skills/go-idioms/SKILL.md.
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - gocritic
+    - noctx
+    - nilerr
+    - unparam
+    - contextcheck
+  settings:
+    govet:
+      enable:
+        - shadow
+  exclusions:
+    warn-unused: true
+    rules:
+      # templ components take the request context when rendered (Render(ctx, w)), but the call
+      # site is built without it, so contextcheck reports every page render in the admin. The
+      # exception covers only that message, and only in the admin package.
+      - path: internal/admin/
+        linters: [contextcheck]
+        text: "should pass the context parameter"

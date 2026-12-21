@@ -1,0 +1,54 @@
+package content
+
+import "context"
+
+// Revisions returns the kept history of a record, oldest first (ADR 0011).
+func (s *Service) Revisions(ctx context.Context, typ, id string) ([]Revision, error) {
+	if _, err := s.collection(typ); err != nil {
+		return nil, err
+	}
+	return s.repo.Revisions(ctx, typ, id)
+}
+
+// Restore copies the data of revision seq into the record. The published state is kept,
+// and the restore is recorded as a new revision.
+func (s *Service) Restore(ctx context.Context, typ, id string, seq int) (Record, error) {
+	revs, err := s.Revisions(ctx, typ, id)
+	if err != nil {
+		return Record{}, err
+	}
+	for _, rv := range revs {
+		if rv.Seq == seq {
+			return s.setData(ctx, typ, id, rv.Data)
+		}
+	}
+	return Record{}, ErrNotFound
+}
+
+// Discard drops changes made after publication by copying the data of the latest
+// publication revision into the record. A record that was never published has nothing to
+// discard to.
+func (s *Service) Discard(ctx context.Context, typ, id string) (Record, error) {
+	revs, err := s.Revisions(ctx, typ, id)
+	if err != nil {
+		return Record{}, err
+	}
+	for i := len(revs) - 1; i >= 0; i-- {
+		if revs[i].Publication {
+			return s.setData(ctx, typ, id, revs[i].Data)
+		}
+	}
+	return Record{}, ErrNoPublishedRevision
+}
+
+func (s *Service) setData(ctx context.Context, typ, id string, data map[string]any) (Record, error) {
+	rec, err := s.repo.Get(ctx, typ, id)
+	if err != nil {
+		return Record{}, err
+	}
+	rec.Data = cloneData(data)
+	if err := s.repo.Update(ctx, rec); err != nil {
+		return Record{}, err
+	}
+	return rec, nil
+}

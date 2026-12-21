@@ -1,0 +1,522 @@
+// Package schema loads the content model and validates records against it.
+// The model format is the contract in contracts/content-types.example.yaml (ADR 0004).
+package schema
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"gopkg.in/yaml.v3"
+)
+
+// FieldType names the kind of value a field holds.
+type FieldType string
+
+const (
+	Text     FieldType = "text"
+	Textarea FieldType = "textarea"
+	Number   FieldType = "number"
+	Boolean  FieldType = "boolean"
+	Select   FieldType = "select"
+	Date     FieldType = "date"
+	Datetime FieldType = "datetime"
+	Slug     FieldType = "slug"
+	// Relation holds the ID of a record of the collection named by To (ADR 0015).
+	Relation FieldType = "relation"
+	// Group holds a list of entries, each an object of the fields declared under Fields (one level).
+	Group FieldType = "group"
+	// Blocks holds a list of entries; each names its block with "type" and follows that block's fields.
+	Blocks FieldType = "blocks"
+)
+
+// slugPattern allows lowercase words joined by single hyphens.
+var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// Field describes one field of a collection.
+type Field struct {
+	Type      FieldType `yaml:"type"`
+	Required  bool      `yaml:"required"`
+	MaxLength int       `yaml:"max_length"`
+	// Options lists the values a select field accepts. Only select uses it.
+	Options []string `yaml:"options"`
+	// To names the collection a relation points at. Only relation uses it.
+	To string `yaml:"to"`
+	// Multiple lets a relation hold a list of distinct record IDs instead of one.
+	Multiple bool `yaml:"multiple"`
+	// From names the text field a slug is generated from when the slug is not given.
+	From string `yaml:"from"`
+	// Repeatable holds a list of values of the field's type. MaxItems caps its length; 0 means no cap.
+	Repeatable bool `yaml:"repeatable"`
+	MaxItems   int  `yaml:"max_items"`
+	// Fields declares the keys of each entry of a group. Only group uses it.
+	Fields map[string]Field `yaml:"fields"`
+	// Blocks declares the block types of a blocks field, each with its own fields.
+	Blocks map[string]Field `yaml:"blocks"`
+}
+
+// Collection is a named set of fields.
+type Collection struct {
+	Name   string           `yaml:"name"`
+	Fields map[string]Field `yaml:"fields"`
+	// Taxonomy marks a vocabulary of terms that content refers to (ADR 0015).
+	Taxonomy bool `yaml:"taxonomy"`
+	// Hierarchical taxonomies form trees: each term has at most one parent term, and
+	// the parent chain must not loop. It needs a single relation field named parent.
+	Hierarchical bool `yaml:"hierarchical"`
+	// Label names the field, or gives a pattern of {field} placeholders, that shows a record.
+	Label string `yaml:"label"`
+	// Singleton types hold at most one record (ADR 0014).
+	Singleton bool `yaml:"singleton"`
+}
+
+// Model is the whole content model.
+type Model struct {
+	Collections map[string]Collection `yaml:"collections"`
+}
+
+// FieldError reports one invalid field in a record.
+type FieldError struct {
+	Field   string
+	Message string
+}
+
+func (e FieldError) Error() string { return e.Field + ": " + e.Message }
+
+// Load parses and checks a content model. Unknown keys are rejected so that a
+// misspelt option fails loudly instead of being ignored.
+func Load(data []byte) (*Model, error) {
+	var model Model
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(&model); err != nil {
+		return nil, fmt.Errorf("parse content model: %w", err)
+	}
+	if len(model.Collections) == 0 {
+		return nil, errors.New("content model has no collections")
+	}
+	// Names are visited in order so that the same bad model always reports the same first error.
+	for _, cname := range slices.Sorted(maps.Keys(model.Collections)) {
+		if err := checkCollection(&model, cname, model.Collections[cname]); err != nil {
+			return nil, err
+		}
+	}
+	return &model, nil
+}
+
+// checkCollection checks what a collection declares as a whole: its label, its taxonomy shape and
+// each of its fields.
+func checkCollection(model *Model, cname string, c Collection) error {
+	if c.Label != "" {
+		if err := checkLabel(cname, c); err != nil {
+			return err
+		}
+	}
+	if err := checkTaxonomy(cname, c); err != nil {
+		return err
+	}
+	for _, fname := range slices.Sorted(maps.Keys(c.Fields)) {
+		if err := checkField(model, cname, c, fname, c.Fields[fname]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkTaxonomy holds a hierarchical taxonomy to its shape: a taxonomy whose only relation is a
+// parent pointing at itself.
+func checkTaxonomy(cname string, c Collection) error {
+	if !c.Hierarchical {
+		return nil
+	}
+	if !c.Taxonomy {
+		return fmt.Errorf("collection %s: hierarchical needs taxonomy", cname)
+	}
+	parent, ok := c.Fields["parent"]
+	if !ok || parent.Type != Relation || parent.To != cname || parent.Multiple {
+		return fmt.Errorf("collection %s: a hierarchical taxonomy needs a single relation field parent to %s", cname, cname)
+	}
+	return nil
+}
+
+// checkField checks one field: its type and the options that type needs, then the modifiers that
+// apply to every type.
+func checkField(model *Model, cname string, c Collection, fname string, f Field) error {
+	if err := checkFieldType(model, cname, c, fname, f); err != nil {
+		return err
+	}
+	switch {
+	case f.MaxItems < 0:
+		return fmt.Errorf("collection %s field %s: max_items cannot be negative", cname, fname)
+	case f.MaxItems > 0 && !f.Repeatable:
+		return fmt.Errorf("collection %s field %s: max_items applies only to repeatable fields", cname, fname)
+	case f.Repeatable && (f.Type == Relation || f.Type == Slug):
+		return fmt.Errorf("collection %s field %s: %s cannot be repeatable; use multiple for relations", cname, fname, f.Type)
+	case f.Multiple && f.Type != Relation:
+		return fmt.Errorf("collection %s field %s: multiple applies only to relation", cname, fname)
+	case f.MaxLength < 0:
+		return fmt.Errorf("collection %s field %s: max_length must not be negative", cname, fname)
+	}
+	return nil
+}
+
+// checkFieldType checks what each field type needs: repeatable blocks and groups with fields,
+// select options, a slug's source, a relation's target.
+func checkFieldType(model *Model, cname string, c Collection, fname string, f Field) error {
+	switch f.Type {
+	case Text, Textarea, Number, Boolean, Date, Datetime:
+		return nil
+	case Blocks:
+		return checkBlocks(cname, fname, f)
+	case Group:
+		if !f.Repeatable {
+			return fmt.Errorf("collection %s field %s: group must be repeatable", cname, fname)
+		}
+		if len(f.Fields) == 0 {
+			return fmt.Errorf("collection %s field %s: group needs fields", cname, fname)
+		}
+		return checkEntryFields(cname, fname, f.Fields)
+	case Select:
+		if len(f.Options) == 0 {
+			return fmt.Errorf("collection %s field %s: select needs options", cname, fname)
+		}
+		return nil
+	case Slug:
+		if f.From == "" {
+			return nil
+		}
+		src, ok := c.Fields[f.From]
+		if !ok || src.Type != Text {
+			return fmt.Errorf("collection %s field %s: from must name a text field of the collection", cname, fname)
+		}
+		return nil
+	case Relation:
+		if f.To == "" {
+			return fmt.Errorf("collection %s field %s: relation needs a target", cname, fname)
+		}
+		if _, ok := model.Collections[f.To]; !ok {
+			return fmt.Errorf("collection %s field %s: relation target %q is not a collection", cname, fname, f.To)
+		}
+		return nil
+	default:
+		return fmt.Errorf("collection %s field %s: unknown type %q", cname, fname, f.Type)
+	}
+}
+
+// checkBlocks checks a blocks field: repeatable, with at least one block, each block with fields.
+func checkBlocks(cname, fname string, f Field) error {
+	if !f.Repeatable {
+		return fmt.Errorf("collection %s field %s: blocks must be repeatable", cname, fname)
+	}
+	if len(f.Blocks) == 0 {
+		return fmt.Errorf("collection %s field %s: blocks needs at least one block", cname, fname)
+	}
+	for _, bname := range slices.Sorted(maps.Keys(f.Blocks)) {
+		b := f.Blocks[bname]
+		if len(b.Fields) == 0 {
+			return fmt.Errorf("collection %s field %s: block %s needs fields", cname, fname, bname)
+		}
+		if err := checkEntryFields(cname, fname+"."+bname, b.Fields); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Validate checks a record against the collection. It returns every problem it
+// finds, ordered by field name. Fields that are not in the collection are not
+// reported here; the API layer rejects them.
+func (c Collection) Validate(record map[string]any) []FieldError {
+	names := make([]string, 0, len(c.Fields))
+	for name := range c.Fields {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	var errs []FieldError
+	for _, name := range names {
+		f := c.Fields[name]
+		v, present := record[name]
+		if !present || v == nil || v == "" {
+			if f.Required {
+				errs = append(errs, FieldError{name, "is required"})
+			}
+			continue
+		}
+		if msg := checkValue(f, v); msg != "" {
+			errs = append(errs, FieldError{name, msg})
+		}
+	}
+	return errs
+}
+
+func checkValue(f Field, v any) string {
+	if f.Type == Group && !f.Repeatable {
+		return checkEntry(f, v)
+	}
+	if f.Type == Blocks && !f.Repeatable {
+		return checkBlock(f, v)
+	}
+	if f.Repeatable {
+		items, ok := v.([]any)
+		if !ok {
+			return "expected a list of " + string(f.Type) + " values"
+		}
+		if f.MaxItems > 0 && len(items) > f.MaxItems {
+			return fmt.Sprintf("has more than %d items", f.MaxItems)
+		}
+		one := f
+		one.Repeatable, one.MaxItems = false, 0
+		for i, item := range items {
+			if msg := checkValue(one, item); msg != "" {
+				return fmt.Sprintf("item %d %s", i+1, msg)
+			}
+		}
+		return ""
+	}
+	if f.Type == Relation && f.Multiple {
+		return checkRelationList(v)
+	}
+	switch f.Type {
+	case Text, Textarea, Relation:
+		s, ok := v.(string)
+		if !ok {
+			return "expected " + string(f.Type) + " (a string)"
+		}
+		if f.MaxLength > 0 && utf8.RuneCountInString(s) > f.MaxLength {
+			return fmt.Sprintf("is longer than %d characters", f.MaxLength)
+		}
+	case Number:
+		switch v.(type) {
+		case float64, int, int64:
+		default:
+			return "expected number"
+		}
+	case Boolean:
+		if _, ok := v.(bool); !ok {
+			return "expected boolean"
+		}
+	case Select:
+		s, ok := v.(string)
+		if !ok {
+			return "expected a string"
+		}
+		for _, o := range f.Options {
+			if s == o {
+				return ""
+			}
+		}
+		return "is not one of the options"
+	case Date:
+		s, ok := v.(string)
+		if !ok {
+			return "expected a date (YYYY-MM-DD)"
+		}
+		if _, err := time.Parse("2006-01-02", s); err != nil {
+			return "expected a date (YYYY-MM-DD)"
+		}
+	case Datetime:
+		s, ok := v.(string)
+		if !ok || len(s) == 0 || s[len(s)-1] != 'Z' {
+			return "expected a UTC datetime (RFC 3339, ending in Z)"
+		}
+		if _, err := time.Parse(time.RFC3339, s); err != nil {
+			return "expected a UTC datetime (RFC 3339, ending in Z)"
+		}
+	case Slug:
+		s, ok := v.(string)
+		if !ok || !slugPattern.MatchString(s) {
+			return "expected a slug (lowercase letters, digits and single hyphens)"
+		}
+		if f.MaxLength > 0 && len(s) > f.MaxLength {
+			return fmt.Sprintf("is longer than %d characters", f.MaxLength)
+		}
+	}
+	return ""
+}
+
+// ParseFilter turns the text of a filter into the typed value of the named field, the
+// way the field would hold it. It returns the reason when the text cannot be that value.
+func (c Collection) ParseFilter(name, raw string) (any, string) {
+	f, ok := c.Fields[name]
+	if !ok {
+		return nil, "is not a field of this type"
+	}
+	var v any = raw
+	switch f.Type {
+	case Number:
+		n, err := strconv.ParseFloat(raw, 64)
+		if err != nil {
+			return nil, "expected number"
+		}
+		v = n
+	case Boolean:
+		switch raw {
+		case "true":
+			v = true
+		case "false":
+			v = false
+		default:
+			return nil, "expected boolean"
+		}
+	}
+	if msg := checkValue(f, v); msg != "" {
+		return nil, msg
+	}
+	return v, ""
+}
+
+// checkRelationList checks a multiple relation's value: a list of distinct, non-empty IDs.
+// Whether each ID names a record is checked by the content service.
+func checkRelationList(v any) string {
+	var items []any
+	switch x := v.(type) {
+	case []any:
+		items = x
+	case []string:
+		for _, id := range x {
+			items = append(items, id)
+		}
+	default:
+		return "expected relation list (an array of record IDs)"
+	}
+	seen := make(map[string]bool, len(items))
+	for _, item := range items {
+		id, ok := item.(string)
+		if !ok || id == "" {
+			return "every entry must be a non-empty record ID"
+		}
+		if seen[id] {
+			return "must not repeat an entry"
+		}
+		seen[id] = true
+	}
+	return ""
+}
+
+// checkEntry checks one group entry: an object whose keys are declared fields, with the
+// required ones present and each value of its field's type.
+func checkEntry(f Field, v any) string {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return "expected an entry (an object)"
+	}
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if _, ok := f.Fields[k]; !ok {
+			return fmt.Sprintf("has unknown field %s", k)
+		}
+	}
+	names := make([]string, 0, len(f.Fields))
+	for name := range f.Fields {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		sf := f.Fields[name]
+		sv, present := m[name]
+		if !present || sv == nil || sv == "" {
+			if sf.Required {
+				return fmt.Sprintf("field %s is required", name)
+			}
+			continue
+		}
+		if msg := checkValue(sf, sv); msg != "" {
+			return fmt.Sprintf("field %s %s", name, msg)
+		}
+	}
+	return ""
+}
+
+// checkEntryFields checks the fields declared under a group or a block: one level, scalar
+// types only, no lists or references. The key "type" is reserved for the block choice.
+func checkEntryFields(cname, fname string, fields map[string]Field) error {
+	if _, ok := fields["type"]; ok {
+		return fmt.Errorf("collection %s field %s: type is a reserved key", cname, fname)
+	}
+	for sname, sf := range fields {
+		switch sf.Type {
+		case Text, Textarea, Number, Boolean, Date, Datetime:
+		case Select:
+			if len(sf.Options) == 0 {
+				return fmt.Errorf("collection %s field %s.%s: select needs options", cname, fname, sname)
+			}
+		default:
+			return fmt.Errorf("collection %s field %s.%s: %s is not allowed inside a group", cname, fname, sname, sf.Type)
+		}
+		if sf.Repeatable || sf.Multiple || sf.MaxItems != 0 || sf.From != "" || sf.To != "" {
+			return fmt.Errorf("collection %s field %s.%s: list and reference options are not allowed inside a group", cname, fname, sname)
+		}
+	}
+	return nil
+}
+
+// checkBlock checks one entry of a blocks field: its "type" names a block, and the rest of
+// the entry follows that block's fields.
+func checkBlock(f Field, v any) string {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return "expected an entry (an object)"
+	}
+	t, _ := m["type"].(string)
+	b, ok := f.Blocks[t]
+	if !ok {
+		return "has no known block type"
+	}
+	rest := make(map[string]any, len(m))
+	for k, val := range m {
+		if k != "type" {
+			rest[k] = val
+		}
+	}
+	return checkEntry(Field{Fields: b.Fields}, rest)
+}
+
+// checkLabel checks a collection's label: a field name, or a pattern whose {field} placeholders
+// all name labelable fields. Labelable fields are text-like, number, date, datetime and select.
+func checkLabel(cname string, c Collection) error {
+	labelable := map[FieldType]bool{Text: true, Textarea: true, Slug: true, Number: true, Date: true, Datetime: true, Select: true}
+	var refs []string
+	if !strings.Contains(c.Label, "{") {
+		refs = []string{c.Label}
+	} else {
+		rest := c.Label
+		for {
+			open := strings.IndexByte(rest, '{')
+			if open < 0 {
+				break
+			}
+			end := strings.IndexByte(rest[open:], '}')
+			if end < 0 {
+				return fmt.Errorf("collection %s: label has an unclosed placeholder", cname)
+			}
+			refs = append(refs, rest[open+1:open+end])
+			rest = rest[open+end+1:]
+		}
+		if strings.Contains(rest, "}") {
+			return fmt.Errorf("collection %s: label has a stray }", cname)
+		}
+	}
+	for _, name := range refs {
+		f, ok := c.Fields[name]
+		if !ok {
+			return fmt.Errorf("collection %s: label names unknown field %q", cname, name)
+		}
+		if !labelable[f.Type] {
+			return fmt.Errorf("collection %s: label field %q of type %s cannot be shown", cname, name, f.Type)
+		}
+	}
+	return nil
+}

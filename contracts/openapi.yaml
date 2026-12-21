@@ -1,0 +1,767 @@
+openapi: 3.1.0
+info:
+  title: umlaut content API
+  version: 0.1.0
+  description: |
+    Proof-of-concept REST surface (ADR 0002). Reads are public and show published
+    records only. Writes and reads that include drafts need the admin bearer token
+    (ADR 0006). Response shapes are checked against contracts/api/record.example.json.
+servers:
+  - url: http://127.0.0.1:3000
+paths:
+  /api/v1/{type}:
+    parameters:
+      - $ref: '#/components/parameters/Type'
+    get:
+      summary: List records of a collection
+      operationId: listRecords
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Filter'
+      responses:
+        '200':
+          description: One page of records. Drafts are included only for the admin token.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Record'
+                  next_cursor:
+                    description: Pass as cursor to read the next page. Null on the last page.
+                    type: [string, 'null']
+        '400':
+          description: A parameter is invalid. The body lists each problem.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '404':
+          $ref: '#/components/responses/UnknownType'
+    post:
+      summary: Create a draft record
+      operationId: createRecord
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '201':
+          description: The new draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+        '400':
+          description: The record does not match the model. The body lists each problem.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '404':
+          $ref: '#/components/responses/UnknownType'
+  /api/v1/{type}/{id}:
+    delete:
+      summary: Delete a record. A record another record refers to through a relation is refused with 409, naming the first blocker.
+      parameters:
+        - $ref: '#/components/parameters/Type'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not delete this record.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    parameters:
+      - $ref: '#/components/parameters/Type'
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Read one record
+      operationId: getRecord
+      responses:
+        '200':
+          description: The record. A draft is returned only for the admin token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+        '404':
+          description: Not found, or a draft read without the admin token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      summary: Replace the data of a record
+      operationId: updateRecord
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: The updated record. Its published state is unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+        '400':
+          description: The data does not match the model. The body lists each problem.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/{type}/{id}/publish:
+    parameters:
+      - $ref: '#/components/parameters/Type'
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Publish a record
+      operationId: publishRecord
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: The published record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/{type}/{id}/unpublish:
+    parameters:
+      - $ref: '#/components/parameters/Type'
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Return a record to draft
+      operationId: unpublishRecord
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: The record, now unpublished.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/{type}/{id}/discard:
+    parameters:
+      - $ref: '#/components/parameters/Type'
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Discard changes made after the last publication
+      operationId: discardRecord
+      description: Copies the data of the latest publication revision back into the record. Refused for a record that was never published.
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: The record with the published data.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/{type}/{id}/revisions:
+    parameters:
+      - $ref: '#/components/parameters/Type'
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: List the kept revisions of a record
+      operationId: listRevisions
+      description: Oldest first. At most 100 are kept; the latest publication is always kept.
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: The revisions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Revision'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/{type}/{id}/revisions/{seq}/restore:
+    parameters:
+      - $ref: '#/components/parameters/Type'
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/Seq'
+    post:
+      summary: Restore the data of an earlier revision
+      operationId: restoreRevision
+      description: Copies the data of the revision into the record and records the restore as a new revision. The published state is kept.
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: The restored record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/admin/session:
+    post:
+      summary: Sign in with a login and password. Sets an HttpOnly, SameSite=Strict session cookie and returns the CSRF token. Shares the sign-in failure limit with /api/v1/auth/token. Sessions last 12 hours.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, password]
+              properties:
+                login: {type: string}
+                password: {type: string, format: password}
+      responses:
+        '201':
+          description: Session started. Cookie umlaut_session is set; csrf_token is returned once per session.
+        '400':
+          description: Malformed body.
+        '401':
+          description: Invalid login or password.
+        '429':
+          description: Too many failed sign-in attempts. Retry-After says when to try again.
+    get:
+      summary: The account behind the session cookie, with its CSRF token.
+      responses:
+        '200':
+          description: Login, role and csrf_token.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+    delete:
+      summary: End the session and clear its cookie. Needs the CSRF token in X-CSRF-Token.
+      responses:
+        '204':
+          description: Ended.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: Missing or wrong CSRF token.
+
+  /api/v1/users/{id}/tokens:
+    get:
+      summary: List a user's tokens by ID, revoked ones included. Token values are never returned. Needs users.manage.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Tokens, each with id, created_at and revoked.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage users.
+
+  /api/v1/tokens/{id}:
+    delete:
+      summary: Revoke one token. Its bearer calls stop working at once. Needs users.manage.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '204':
+          description: Revoked.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage users.
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/{type}/singleton:
+    get:
+      summary: The one record of a singleton type (ADR 0014). 404 while it has none, or when the caller may not see it.
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: The record.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/audit:
+    get:
+      summary: The newest audit events (roles, accounts, grants, field rules, tokens, failed and rate-limited sign-ins). Needs users.manage. Never holds a password or a token.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 200, default: 50}
+      responses:
+        '200':
+          description: Events, newest first.
+        '400':
+          description: The limit is not a number.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not read the audit log.
+
+  /api/v1/users:
+    get:
+      summary: List accounts. Needs users.manage (the administrator). Password hashes are never returned.
+      responses:
+        '200':
+          description: Accounts.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage users.
+    post:
+      summary: Create an account with a login, a password of at least 12 characters, and a role.
+      responses:
+        '201':
+          description: The account.
+        '400':
+          description: Weak password, or unknown role.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage users.
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/users/{id}/role:
+    put:
+      summary: Change an account's role.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: {type: string}
+      responses:
+        '204':
+          description: Changed.
+        '400':
+          description: Unknown role.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage users.
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/users/{id}/status:
+    put:
+      summary: Enable or disable an account. A disabled account's tokens stop working. The last active administrator cannot be disabled.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: {type: string, enum: [active, disabled]}
+      responses:
+        '204':
+          description: Changed.
+        '400':
+          description: Unknown status.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage users.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/roles:
+    get:
+      summary: List custom roles. Needs users.manage (the administrator).
+      responses:
+        '200':
+          description: Custom roles.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage roles.
+    post:
+      summary: Create a custom role. It denies everything until granted.
+      responses:
+        '201':
+          description: The role.
+        '400':
+          description: The slug or name is invalid.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage roles.
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/roles/{role}:
+    delete:
+      summary: Delete a custom role. Built-in roles cannot be deleted; a role that users hold cannot be deleted.
+      parameters:
+        - name: role
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: Built-in role, or the caller may not manage roles.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/roles/{role}/types/{type}:
+    get:
+      summary: Grants and field rules of a role on one content type.
+      parameters:
+        - name: role
+          in: path
+          required: true
+          schema: {type: string}
+        - name: type
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: "{grants: {action: scope}, fields: {field: rule}}."
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage roles.
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/roles/{role}/types/{type}/grants/{action}:
+    put:
+      summary: Set one action's scope for a role on a type. The administrator's access is fixed.
+      parameters:
+        - name: role
+          in: path
+          required: true
+          schema: {type: string}
+        - name: type
+          in: path
+          required: true
+          schema: {type: string}
+        - name: action
+          in: path
+          required: true
+          schema: {type: string, enum: [create, read, update, delete, publish]}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope]
+              properties:
+                scope: {type: string, enum: [none, own, all]}
+      responses:
+        '204':
+          description: Set.
+        '400':
+          description: Unknown action or scope.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage roles, or the role is the administrator.
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/roles/{role}/types/{type}/fields/{field}:
+    put:
+      summary: Set one field's rule for a role on a type. Hidden fields are left out of reads and cannot be set or changed by the role.
+      parameters:
+        - name: role
+          in: path
+          required: true
+          schema: {type: string}
+        - name: type
+          in: path
+          required: true
+          schema: {type: string}
+        - name: field
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rule]
+              properties:
+                rule: {type: string, enum: [editable, readonly, hidden]}
+      responses:
+        '204':
+          description: Set.
+        '400':
+          description: Unknown rule.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage roles, or the role is the administrator.
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/auth/token:
+    post:
+      summary: Exchange a login and password for a personal API token. The token is shown once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, password]
+              properties:
+                login:
+                  type: string
+                password:
+                  type: string
+                  format: password
+      responses:
+        '201':
+          description: Token issued.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  login:
+                    type: string
+                  role:
+                    type: string
+        '400':
+          description: Malformed JSON body.
+        '401':
+          description: Wrong login or password, or no account exists.
+
+components:
+  securitySchemes:
+    adminToken:
+      type: http
+      scheme: bearer
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: umlaut_session
+      description: Session from POST /api/v1/admin/session. Writes made with it must also send X-CSRF-Token.
+  parameters:
+    Type:
+      name: type
+      in: path
+      required: true
+      schema:
+        type: string
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    Seq:
+      name: seq
+      in: path
+      required: true
+      description: Sequence number of the revision.
+      schema:
+        type: integer
+        minimum: 1
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Page size, from 1 to 100. Defaults to 50.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: next_cursor of the previous page. Opaque; do not construct it.
+      schema:
+        type: string
+    Sort:
+      name: sort
+      in: query
+      required: false
+      description: Field to order by. Prefix with - for descending. Orders by id when omitted.
+      schema:
+        type: string
+    Filter:
+      name: filter
+      in: query
+      required: false
+      description: Keep records whose field equals the value, for example filter[status]=live.
+      style: deepObject
+      explode: true
+      schema:
+        type: object
+        additionalProperties:
+          type: string
+  responses:
+    Unauthorised:
+      description: Missing or wrong admin token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnknownType:
+      description: The collection is not in the content model.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: The request cannot be done in the record's current state.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: No record with this ID in the collection.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Record:
+      type: object
+      required: [id, type, published, data]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        published:
+          type: boolean
+        data:
+          type: object
+          additionalProperties: true
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+    Revision:
+      type: object
+      required: [seq, published, publication, created_at, data]
+      properties:
+        seq:
+          type: integer
+        published:
+          type: boolean
+        publication:
+          type: boolean
+          description: True when this revision made the record published.
+        created_at:
+          type: string
+          format: date-time
+        data:
+          type: object
+          additionalProperties: true
+    ValidationError:
+      type: object
+      required: [error, fields]
+      properties:
+        error:
+          type: string
+        fields:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string

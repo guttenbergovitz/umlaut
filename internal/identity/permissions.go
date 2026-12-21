@@ -1,0 +1,69 @@
+package identity
+
+// Action is something a user does to a content type (ADR 0078 of the reference).
+type Action string
+
+const (
+	ActionCreate  Action = "create"
+	ActionRead    Action = "read"
+	ActionUpdate  Action = "update"
+	ActionDelete  Action = "delete"
+	ActionPublish Action = "publish"
+)
+
+func (a Action) valid() bool {
+	switch a {
+	case ActionCreate, ActionRead, ActionUpdate, ActionDelete, ActionPublish:
+		return true
+	}
+	return false
+}
+
+// Scope says which records of a type an action may touch.
+type Scope string
+
+const (
+	ScopeNone Scope = "none"
+	ScopeOwn  Scope = "own"
+	ScopeAll  Scope = "all"
+)
+
+func (s Scope) valid() bool {
+	return s == ScopeNone || s == ScopeOwn || s == ScopeAll
+}
+
+// FieldRule says what a role may do with one field of a content type (ADR 0078 of the reference).
+type FieldRule string
+
+const (
+	FieldEditable FieldRule = "editable"
+	FieldReadOnly FieldRule = "readonly"
+	FieldHidden   FieldRule = "hidden"
+)
+
+func (f FieldRule) valid() bool {
+	return f == FieldEditable || f == FieldReadOnly || f == FieldHidden
+}
+
+// Permission is a global capability, not tied to a content type.
+type Permission string
+
+// PermUsersManage lets an administrator manage accounts, roles and grants.
+const PermUsersManage Permission = "users.manage"
+
+// builtinDefaults are the grants of the built-in roles when no row overrides them
+// (ADR 0017 and ADR 0078 of the reference). The administrator is handled separately.
+var builtinDefaults = map[string]map[Action]Scope{
+	"editor": {ActionCreate: ScopeAll, ActionRead: ScopeAll, ActionUpdate: ScopeAll, ActionPublish: ScopeAll},
+	"viewer": {ActionRead: ScopeAll},
+}
+
+func isBuiltin(role string) bool {
+	return role == "admin" || role == "editor" || role == "viewer"
+}
+
+// Can reports whether an active user holds a global permission. Only the administrator
+// does, and custom roles never do.
+func Can(u User, p Permission) bool {
+	return u.Status == StatusActive && u.Role == "admin" && p == PermUsersManage
+}

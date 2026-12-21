@@ -1,0 +1,42 @@
+# Contract for the content model (ADR 0004). Tests load this file, so a change
+# here must come with the code that handles it.
+collections:
+  authors:
+    name: Authors
+    fields:
+      name:
+        type: text
+        required: true
+  articles:
+    name: Articles
+    fields:
+      author:
+        type: relation
+        to: authors
+      title:
+        type: text
+        required: true
+        max_length: 160
+      summary:
+        type: textarea
+        max_length: 400
+      rating:
+        type: number
+      featured:
+        type: boolean
+      status:
+        type: select
+        options: [draft, review, approved]
+      publish_on:
+        type: date
+      updated_at:
+        type: datetime
+      url_name:
+        type: slug
+        max_length: 80
+  settings:
+    singleton: true
+    fields:
+      title:
+        type: text
+        required: true

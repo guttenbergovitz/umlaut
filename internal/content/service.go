@@ -1,0 +1,429 @@
+package content
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/guttenbergovitz/umlaut/internal/schema"
+)
+
+// ValidationError lists every problem with a record that was refused.
+type ValidationError struct {
+	Errors []schema.FieldError
+}
+
+func (e *ValidationError) Error() string {
+	parts := make([]string, 0, len(e.Errors))
+	for _, fe := range e.Errors {
+		parts = append(parts, fe.Error())
+	}
+	return "invalid record: " + strings.Join(parts, "; ")
+}
+
+// Service applies the content model to records.
+type Service struct {
+	model *schema.Model
+	repo  Repository
+	// writeMu serialises writes, so a reference check and the write it guards see the same
+	// records (ADR 0015). It covers one process; several processes need storage locking.
+	writeMu sync.Mutex
+}
+
+// ErrReferenced is returned when a record cannot be deleted because another record names it.
+var ErrReferenced = errors.New("record is referenced by another record")
+
+// ReferencedError names the first record that blocks a delete.
+type ReferencedError struct {
+	Type  string
+	ID    string
+	Field string
+}
+
+func (e *ReferencedError) Error() string {
+	return fmt.Sprintf("referenced by %s %s in field %s", e.Type, e.ID, e.Field)
+}
+
+// Unwrap lets errors.Is match ErrReferenced.
+func (e *ReferencedError) Unwrap() error { return ErrReferenced }
+
+// NewService returns a service that checks records against model and stores them in repo.
+func NewService(model *schema.Model, repo Repository) *Service {
+	return &Service{model: model, repo: repo}
+}
+
+// Create validates data against the collection and stores it as a draft.
+func (s *Service) Create(ctx context.Context, typ string, data map[string]any) (Record, error) {
+	return s.CreateOwned(ctx, typ, data, "")
+}
+
+// CreateOwned creates a record and records owner as its creator (ADR 0078 of the reference).
+func (s *Service) CreateOwned(ctx context.Context, typ string, data map[string]any, owner string) (Record, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	coll, err := s.collection(typ)
+	if err != nil {
+		return Record{}, err
+	}
+	data, verr := s.withGeneratedSlugs(ctx, typ, "", coll, data)
+	if verr != nil {
+		return Record{}, verr
+	}
+	if verr := s.validate(ctx, typ, "", coll, data); verr != nil {
+		return Record{}, verr
+	}
+	rec := Record{Type: typ, Data: data, CreatedBy: owner}
+	if coll.Singleton {
+		return s.repo.InsertSingleton(ctx, rec)
+	}
+	return s.repo.Insert(ctx, rec)
+}
+
+// Singleton returns the one record of a singleton type, or ErrNotFound while it has none.
+func (s *Service) Singleton(ctx context.Context, typ string) (Record, error) {
+	coll, err := s.collection(typ)
+	if err != nil {
+		return Record{}, err
+	}
+	if !coll.Singleton {
+		return Record{}, ErrNotSingleton
+	}
+	recs, err := s.repo.List(ctx, typ)
+	if err != nil {
+		return Record{}, err
+	}
+	if len(recs) == 0 {
+		return Record{}, ErrNotFound
+	}
+	return recs[0], nil
+}
+
+// Update replaces the data of an existing record. The ID and the published state are
+// kept. Data that does not match the model is refused and the stored record is unchanged.
+func (s *Service) Update(ctx context.Context, typ, id string, data map[string]any) (Record, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	coll, err := s.collection(typ)
+	if err != nil {
+		return Record{}, err
+	}
+	data, verr := s.withGeneratedSlugs(ctx, typ, id, coll, data)
+	if verr != nil {
+		return Record{}, verr
+	}
+	if verr := s.validate(ctx, typ, id, coll, data); verr != nil {
+		return Record{}, verr
+	}
+	if coll.Hierarchical {
+		if err = s.checkParentChain(ctx, typ, id, data["parent"]); err != nil {
+			return Record{}, err
+		}
+	}
+	rec, err := s.repo.Get(ctx, typ, id)
+	if err != nil {
+		return Record{}, err
+	}
+	rec.Data = data
+	if err := s.repo.Update(ctx, rec); err != nil {
+		return Record{}, err
+	}
+	return rec, nil
+}
+
+// Unpublish returns a record to draft. Admins can still read it.
+func (s *Service) Unpublish(ctx context.Context, typ, id string) (Record, error) {
+	if _, err := s.collection(typ); err != nil {
+		return Record{}, err
+	}
+	rec, err := s.repo.Get(ctx, typ, id)
+	if err != nil {
+		return Record{}, err
+	}
+	rec.Published = false
+	if err := s.repo.Update(ctx, rec); err != nil {
+		return Record{}, err
+	}
+	return rec, nil
+}
+
+// checkData reports every field that is undefined or does not match the collection.
+func checkData(coll schema.Collection, data map[string]any) error {
+	var problems []schema.FieldError
+	for name := range data {
+		if _, ok := coll.Fields[name]; !ok {
+			problems = append(problems, schema.FieldError{Field: name, Message: "is not defined in the model"})
+		}
+	}
+	problems = append(problems, coll.Validate(data)...)
+	if len(problems) > 0 {
+		return &ValidationError{Errors: problems}
+	}
+	return nil
+}
+
+// Get returns one record. With publicOnly set, drafts are reported as ErrNotFound.
+func (s *Service) Get(ctx context.Context, typ, id string, publicOnly bool) (Record, error) {
+	if _, err := s.collection(typ); err != nil {
+		return Record{}, err
+	}
+	rec, err := s.repo.Get(ctx, typ, id)
+	if err != nil {
+		return Record{}, err
+	}
+	if publicOnly && !rec.Published {
+		return Record{}, ErrNotFound
+	}
+	return rec, nil
+}
+
+// Publish marks a record as published.
+func (s *Service) Publish(ctx context.Context, typ, id string) (Record, error) {
+	if _, err := s.collection(typ); err != nil {
+		return Record{}, err
+	}
+	rec, err := s.repo.Get(ctx, typ, id)
+	if err != nil {
+		return Record{}, err
+	}
+	rec.Published = true
+	if err := s.repo.Update(ctx, rec); err != nil {
+		return Record{}, err
+	}
+	return rec, nil
+}
+
+func (s *Service) collection(typ string) (schema.Collection, error) {
+	coll, ok := s.model.Collections[typ]
+	if !ok {
+		return schema.Collection{}, fmt.Errorf("%w: %s", ErrUnknownType, typ)
+	}
+	return coll, nil
+}
+
+// validate checks a record's fields against the model and that every relation names an
+// existing record.
+func (s *Service) validate(ctx context.Context, typ, self string, coll schema.Collection, data map[string]any) error {
+	if err := checkData(coll, data); err != nil {
+		return err
+	}
+	var problems []schema.FieldError
+	taken, err := s.takenSlugs(ctx, typ, self, coll)
+	if err != nil {
+		return err
+	}
+	for name, v := range data {
+		if f, ok := coll.Fields[name]; ok && f.Type == schema.Slug {
+			if val, _ := v.(string); taken[name][val] {
+				problems = append(problems, schema.FieldError{Field: name, Message: "is already used by another " + typ + " record"})
+			}
+		}
+	}
+	for name, f := range coll.Fields {
+		if f.Type != schema.Relation {
+			continue
+		}
+		for _, id := range relationIDs(data[name]) {
+			_, err := s.repo.Get(ctx, f.To, id)
+			if errors.Is(err, ErrNotFound) {
+				problems = append(problems, schema.FieldError{Field: name, Message: "must name an existing " + f.To + " record"})
+				break
+			}
+			if err != nil {
+				return err
+			}
+		}
+	}
+	if len(problems) > 0 {
+		slices.SortFunc(problems, func(a, b schema.FieldError) int { return strings.Compare(a.Field, b.Field) })
+		return &ValidationError{Errors: problems}
+	}
+	return nil
+}
+
+// Delete removes a record unless another record names it through a relation. A record that
+// refers to itself does not block its own delete. The first blocker in name order is
+// reported.
+func (s *Service) Delete(ctx context.Context, typ, id string) error {
+	if _, err := s.collection(typ); err != nil {
+		return err
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if _, err := s.repo.Get(ctx, typ, id); err != nil {
+		return err
+	}
+	for _, cname := range slices.Sorted(maps.Keys(s.model.Collections)) {
+		coll := s.model.Collections[cname]
+		for _, fname := range slices.Sorted(maps.Keys(coll.Fields)) {
+			f := coll.Fields[fname]
+			if f.Type != schema.Relation || f.To != typ {
+				continue
+			}
+			recs, err := s.repo.List(ctx, cname)
+			if err != nil {
+				return err
+			}
+			for _, rec := range recs {
+				if cname == typ && rec.ID == id {
+					continue
+				}
+				if refersTo(rec.Data[fname], id) {
+					return &ReferencedError{Type: cname, ID: rec.ID, Field: fname}
+				}
+			}
+		}
+	}
+	return s.repo.Delete(ctx, typ, id)
+}
+
+// relationIDs returns the IDs a relation value names, for a single reference or a list.
+func relationIDs(v any) []string {
+	switch x := v.(type) {
+	case string:
+		return []string{x}
+	case []string:
+		return x
+	case []any:
+		out := make([]string, 0, len(x))
+		for _, e := range x {
+			if s, ok := e.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+// refersTo reports whether a relation value names the record ID.
+func refersTo(v any, id string) bool {
+	return slices.Contains(relationIDs(v), id)
+}
+
+// checkParentChain refuses a parent that would make the term its own ancestor. The walk
+// starts at the proposed parent and follows parents up; reaching the term itself is a loop.
+func (s *Service) checkParentChain(ctx context.Context, typ, id string, parent any) error {
+	cur, _ := parent.(string)
+	seen := map[string]bool{}
+	for cur != "" {
+		if cur == id {
+			return &ValidationError{Errors: []schema.FieldError{{Field: "parent", Message: "would make the term its own ancestor"}}}
+		}
+		if seen[cur] {
+			return nil
+		}
+		seen[cur] = true
+		rec, err := s.repo.Get(ctx, typ, cur)
+		if errors.Is(err, ErrNotFound) {
+			return nil // a dangling parent is reported by validate
+		}
+		if err != nil {
+			return err
+		}
+		cur, _ = rec.Data["parent"].(string)
+	}
+	return nil
+}
+
+// takenSlugs returns, per slug field, the values other records of the type already hold.
+// The record self is skipped, so an update may keep its own slug. The check runs under the
+// write lock, so it holds for this process only (see writeMu).
+func (s *Service) takenSlugs(ctx context.Context, typ, self string, coll schema.Collection) (map[string]map[string]bool, error) {
+	taken := map[string]map[string]bool{}
+	var slugFields []string
+	for name, f := range coll.Fields {
+		if f.Type == schema.Slug {
+			slugFields = append(slugFields, name)
+			taken[name] = map[string]bool{}
+		}
+	}
+	if len(slugFields) == 0 {
+		return taken, nil
+	}
+	recs, err := s.repo.List(ctx, typ)
+	if err != nil {
+		return nil, err
+	}
+	for _, rec := range recs {
+		if rec.ID == self {
+			continue
+		}
+		for _, name := range slugFields {
+			if v, ok := rec.Data[name].(string); ok && v != "" {
+				taken[name][v] = true
+			}
+		}
+	}
+	return taken, nil
+}
+
+// withGeneratedSlugs fills each slug field that is absent or empty from its source text
+// field, returning a copy. A generated slug that is taken gets the smallest free "-n"
+// suffix from 2. A source that yields no letters or digits is refused on the slug field.
+// An explicit slug is never rewritten, even when it is taken; validate refuses it instead.
+func (s *Service) withGeneratedSlugs(ctx context.Context, typ, self string, coll schema.Collection, data map[string]any) (map[string]any, error) {
+	var gen []string
+	for name, f := range coll.Fields {
+		if f.Type != schema.Slug || f.From == "" {
+			continue
+		}
+		if v, ok := data[name].(string); ok && v != "" {
+			continue
+		}
+		gen = append(gen, name)
+	}
+	if len(gen) == 0 {
+		return data, nil
+	}
+	slices.Sort(gen)
+	out := maps.Clone(data)
+	if out == nil {
+		out = map[string]any{}
+	}
+	taken, err := s.takenSlugs(ctx, typ, self, coll)
+	if err != nil {
+		return nil, err
+	}
+	var problems []schema.FieldError
+	for _, name := range gen {
+		base := slugify(fmt.Sprint(data[coll.Fields[name].From]))
+		if base == "" {
+			problems = append(problems, schema.FieldError{Field: name, Message: "cannot be generated: the source has no letters or digits"})
+			continue
+		}
+		candidate := base
+		for n := 2; taken[name][candidate]; n++ {
+			candidate = fmt.Sprintf("%s-%d", base, n)
+		}
+		taken[name][candidate] = true
+		out[name] = candidate
+	}
+	if len(problems) > 0 {
+		return nil, &ValidationError{Errors: problems}
+	}
+	return out, nil
+}
+
+// slugify turns text into a slug: ASCII letters and digits, lowercase, single hyphens
+// between runs, no leading or trailing hyphen. Other characters, including accented
+// letters, separate words.
+func slugify(text string) string {
+	var b strings.Builder
+	pending := false
+	for _, r := range strings.ToLower(text) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			if pending && b.Len() > 0 {
+				b.WriteByte('-')
+			}
+			pending = false
+			b.WriteRune(r)
+		} else {
+			pending = true
+		}
+	}
+	return b.String()
+}

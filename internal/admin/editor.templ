@@ -1,0 +1,36 @@
+package admin
+
+import (
+	"github.com/guttenbergovitz/umlaut/internal/schema"
+	"github.com/guttenbergovitz/umlaut/internal/ui"
+)
+
+// editorBody is the record form inside its panel.
+templ editorBody(v editorView) {
+	@ui.Panel(ui.PanelProps{ID: "editor", Title: v.Heading, Body: editorForm(v)})
+}
+
+templ editorForm(v editorView) {
+	<form method="post" action={ templ.SafeURL(v.Path) } class="editor-form">
+		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		if len(v.Problems) > 0 {
+			@ui.ValidationAlert(v.Problems)
+		}
+		for _, f := range v.Fields {
+			@editorInput(f)
+		}
+		if v.Saveable {
+			@ui.Button(ui.ButtonProps{Label: "Save", Variant: ui.ButtonPrimary, Submit: true})
+		}
+	</form>
+}
+
+templ editorInput(f editorField) {
+	if f.Kind == schema.Boolean {
+		@ui.CheckboxField(ui.CheckboxFieldProps{ID: f.Name, Caption: f.Caption, Checked: f.Checked, Disabled: f.ReadOnly})
+	} else if f.Kind == schema.Select {
+		@ui.SelectField(ui.SelectFieldProps{ID: f.Name, Caption: f.Caption, Value: f.Value, Options: f.Options, Errors: f.Errors})
+	} else {
+		@ui.TextField(ui.TextFieldProps{ID: f.Name, Caption: f.Caption, Type: f.InputType, Value: f.Value, Errors: f.Errors, ReadOnly: f.ReadOnly})
+	}
+}

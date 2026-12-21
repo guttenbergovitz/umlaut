@@ -1,0 +1,25 @@
+package ui
+
+// Login renders the reference sign-in page: no navigation, a theme control, a card with the
+// brand, an optional error and the caller's form.
+templ Login(p LoginProps) {
+	@Document(DocumentProps{Title: "Sign in", Body: loginBody(p)})
+}
+
+templ loginBody(p LoginProps) {
+	<main class="login-page">
+		<div class="login-theme">@ThemeToggle()</div>
+		<section class="login-card">
+			<a class="brand login-brand" href="/admin/login">
+				<span class="brand-mark">@templ.Raw(brandMark)</span>
+				<span class="brand-text"><strong>Umlaut</strong><small>A little order.</small></span>
+			</a>
+			if p.Error != "" {
+				@Alert(AlertProps{Message: p.Error, Classes: " login-error"})
+			}
+			if p.Body != nil {
+				@p.Body
+			}
+		</section>
+	</main>
+}

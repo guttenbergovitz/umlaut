@@ -1,0 +1,159 @@
+# Feature list for full parity
+
+Scope: full parity (ADR 0009). Each line is one feature. `[x]` means it works in umlaut
+today with tests; `[ ]` means it does not exist yet. Phases are in `parity.md` history only;
+the order of work is set when items are turned into issues.
+
+The list is built from the decisions and features the reference CMS already has. Each
+item is refined with its acceptance criteria before work starts.
+
+## 1. Content model
+
+- [x] Collections defined in YAML, strictly parsed
+- [x] Text, textarea, number, boolean fields
+- [x] Select field with a fixed option list
+- [x] Date, datetime (UTC only) and slug fields
+- [x] Repeatable fields holding a list of plain values of one field type, with max_items
+- [x] Repeatable collection fields with ordered nested entries (one level, objects), with max_items
+- [x] Typed block fields (ordered blocks, each with its own fields; one level, no nested blocks)
+- [x] Relation fields with declared target types (single or multiple references, checked on write)
+- [ ] Filtered choices in relation pickers
+- [ ] Inline creation and editing of related records
+- [x] Refuse deletion of a record that is referenced (409, names the first blocker)
+- [x] Singleton records (for example site settings): at most one record, atomic create, GET /api/v1/{type}/singleton
+- [x] Taxonomies and optional hierarchical vocabularies, assigned through relations (flat and hierarchical; loops refused)
+- [x] Record labels: collection label as a field or {field} pattern, then title, name, ID
+- [ ] Reference pickers and list labels over an options route (up to 50 matches, by label or ID)
+- [ ] Field labels, help text and editor visibility
+- [ ] Field placement and derived defaults
+- [x] Slug generation from a source field (ASCII words; suffix -2, -3 on collision; explicit slugs kept)
+- [ ] Slug uniqueness, enforced by storage
+- [x] Schema change gate for breaking changes
+- [ ] Semantic schema diff and data migration
+- [ ] Schema split across several files
+- [ ] Reusable content components
+- [ ] Integration data fields and configuration constants
+- [ ] Opt-in schema editing in development
+
+## 2. Rich content
+
+- [ ] Structured rich text, with a validated subset
+- [ ] Tables in rich text
+- [ ] Images inside rich text
+- [ ] Embeds in rich text (video, posts from allowlisted services)
+- [ ] Markdown authoring alongside structured rich text
+- [ ] Video field
+- [ ] Location field with geocoding and a map embed
+- [ ] Preset for search-engine metadata fields
+
+## 3. Localisation
+
+- [ ] Locales declared in configuration
+- [ ] Localisation policy per content type
+- [ ] Translations stored as overlays on the base record
+- [ ] Localised lookup with fallback to the base locale
+- [ ] Localised list results without underfilling pages
+
+## 4. Media
+
+- [ ] Media library with uploads, original files and metadata (title, alt text, focal point)
+- [ ] Non-destructive crop box
+- [ ] Derivative images from presets, with stable URLs
+- [ ] Derivative generation safe under concurrent requests
+- [ ] Low-quality placeholder preset
+- [ ] File and image fields that reference the library
+- [ ] Inline upload and picker inside editorial fields
+- [ ] Downloadable documents
+- [ ] Private storage for uploads from public forms
+
+## 5. Editorial workflow
+
+- [x] Draft and published states; publish and unpublish
+- [x] Changes made after publication stay as draft until published
+- [x] Revision history on every write
+- [x] Restore an earlier revision (recorded as a new revision)
+- [x] Discard changes made after the last publication
+- [ ] First and last publication times on each record, as RFC 3339 timestamps
+- [x] Retention limit for revisions that keeps the latest publication
+- [ ] Optimistic concurrency: refuse a save over a newer version
+- [ ] Scheduled publication and expiry
+- [ ] Approval step before publication
+- [ ] Scheduled revisions
+- [ ] Soft delete (trash) with a retention period
+- [x] Audit log of who changed what (roles, accounts, grants, field rules, tokens, failed and rate-limited sign-ins; read at GET /api/v1/audit)
+- [ ] Signed preview URLs so a separate frontend can show drafts
+- [ ] Navigation menus managed as content
+- [ ] Forms with submissions, including uploads
+- [ ] Browse and export form submissions
+
+## 6. Access and administration
+
+- [x] Persisted user accounts with a disabled state (store, service and HTTP endpoints; no admin UI yet)
+- [x] Built-in roles: admin, editor, viewer (defaults as in the reference)
+- [ ] Custom roles, created without code changes (service and grants done; HTTP endpoints for roles and rules done)
+- [x] Permissions per role, per content type: create, read, update, delete, publish (none and all)
+- [x] Own scope: records keep their creator; lists, reads and changes are limited to them
+- [ ] Record-level scope per action: none, own records, all records
+- [x] Field-level permissions: editable, read-only, hidden
+- [ ] Collection-level permissions
+- [x] Admin sessions in cookies with CSRF protection (HTTP; no admin UI yet)
+- [x] Personal API tokens, revocable, stored as hashes (REST checks each route)
+- [x] Argon2id password hashes with parameters stored per hash
+- [x] Sign-in rate limit: 10 failures per 15 minutes per address and per login, same as the reference
+- [x] Forwarded client address believed only from configured proxies
+- [x] Last active administrator cannot be disabled or demoted
+- [ ] Password reset by e-mail
+- [ ] Two-factor sign-in with a one-time code
+- [ ] Optional single sign-on through OpenID Connect, with local break-glass login
+- [x] Command-line tools: reset an admin password (`umlaut admin reset-password --password-stdin`)
+- [x] Create the first admin (through the serve environment, UMLAUT_ADMIN_USERNAME and UMLAUT_ADMIN_PASSWORD)
+- [ ] Command-line tools: start a new project
+- [ ] Admin interface: forms generated from the model, navigation per collection, list views
+- [ ] Access policy for automated agents
+
+## 7. Delivery
+
+- [ ] GraphQL API: reads, lists and mutations
+- [ ] REST API: lists, reads, writes and publish
+- [ ] Published OpenAPI 3.1 description, with generated client types
+- [ ] Relation expansion in REST
+- [ ] Errors in the problem-detail format (RFC 9457) with field paths
+- [ ] Sane API defaults and RFC 3339 timestamps everywhere
+- [x] Filter, sort and paging on list reads (REST, next cursor)
+- [ ] List paging that reports has_next (ADR 0090) and grouped list options in GraphQL
+- [ ] Explicit publish contract; partial updates; field visibility rules
+- [ ] Public content queries with a shared typed interface
+- [ ] Query public content by inverse reference
+- [ ] Lookup by slug
+- [ ] Built-in public HTML routes with a documented transition policy
+- [ ] Machine interface for schema introspection, dry-run validation and draft authoring
+
+## 8. Integrations and operations
+
+- [ ] Webhooks on content events, signed, with delivery history for administrators
+- [ ] Full-text search over records and translations
+- [ ] Storage backends: SQLite, PostgreSQL, MariaDB
+- [ ] Optional object storage for media
+- [ ] Optional Git-backed content layer
+- [ ] Backup and restore
+- [ ] Single executable; standalone default deployment; container image
+- [ ] Configuration through environment variables, with safe defaults
+- [ ] Outbound e-mail
+- [ ] Measured performance targets
+- [ ] Health endpoint
+- [ ] Documentation site with decision records
+
+- [ ] Second factor (TOTP) for administrators: enrol, verify, recovery codes
+- [ ] Sign-in through an external OpenID Connect provider, mapped to local roles
+- [ ] Assistant settings and a draft action that creates drafts only
+- [ ] Machine-interface settings with per-token scopes
+
+## 9. Quality
+
+- [x] Shared contract tests for every storage backend in use (memory, SQLite), for records and identity
+- [ ] Shared contract tests for PostgreSQL and MariaDB (ADR 0008 not decided yet)
+- [x] Race detector in the gate
+- [ ] Shuffled test order in the gate (the task exists; not yet part of `check`)
+- [x] Vulnerability scan in the gate
+- [ ] Browser tests for the main editorial flows
+- [ ] Fuzzing for parsers and input handling

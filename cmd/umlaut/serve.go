@@ -1,0 +1,177 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"net/netip"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/guttenbergovitz/umlaut/internal/admin"
+	"github.com/guttenbergovitz/umlaut/internal/content"
+	"github.com/guttenbergovitz/umlaut/internal/httpapi"
+	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/identity/memory"
+	"github.com/guttenbergovitz/umlaut/internal/schema"
+	"github.com/guttenbergovitz/umlaut/internal/store/sqlitestore"
+)
+
+// buildServer reads the serve flags and the environment, loads the content model, opens
+// the store, and returns the listen address, the handler, and a function that releases the
+// store. It does not start listening, so the configuration can be tested.
+func buildServer(args []string, getenv func(string) string) (string, http.Handler, func(), error) {
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	schemaPath := fs.String("schema", "", "path to the content model YAML (required)")
+	addr := fs.String("addr", "127.0.0.1:3000", "address to listen on")
+	dbPath := fs.String("db", "", "SQLite file for durable storage; empty keeps records in memory")
+	accept := fs.Bool("accept-schema-change", false, "start even when the model has breaking changes (ADR 0010)")
+	if err := fs.Parse(args); err != nil {
+		return "", nil, nil, err
+	}
+	if *schemaPath == "" {
+		return "", nil, nil, errors.New("serve: --schema is required")
+	}
+	data, err := os.ReadFile(*schemaPath)
+	if err != nil {
+		return "", nil, nil, fmt.Errorf("read schema: %w", err)
+	}
+	model, err := schema.Load(data)
+	if err != nil {
+		return "", nil, nil, fmt.Errorf("schema %s: %w", *schemaPath, err)
+	}
+
+	var repo content.Repository = content.NewMemoryRepository()
+	var idRepo identity.Repository = memory.New()
+	cleanup := func() {}
+	if *dbPath != "" {
+		store, openErr := sqlitestore.Open(*dbPath)
+		if openErr != nil {
+			return "", nil, nil, fmt.Errorf("open database: %w", openErr)
+		}
+		if err = gateModel(store, model, data, *accept); err != nil {
+			_ = store.Close()
+			return "", nil, nil, err
+		}
+		repo = store
+		idRepo = store.Identity()
+		cleanup = func() { _ = store.Close() }
+	}
+	ids := identity.NewService(idRepo)
+	if err = bootstrapAdmin(context.Background(), ids, getenv); err != nil {
+		cleanup()
+		return "", nil, nil, err
+	}
+	proxies, err := trustedProxies(getenv("UMLAUT_TRUSTED_PROXIES"))
+	if err != nil {
+		cleanup()
+		return "", nil, nil, err
+	}
+	svc := content.NewService(model, repo)
+	api := httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN"), httpapi.TrustedProxies(proxies...))
+	mux := http.NewServeMux()
+	mux.Handle("/admin/", admin.New(ids, svc, proxies))
+	mux.Handle("/", api)
+	return *addr, mux, cleanup, nil
+}
+
+// trustedProxies parses UMLAUT_TRUSTED_PROXIES, a comma-separated list of addresses whose
+// forwarded client address is believed. An invalid entry stops the start.
+func trustedProxies(raw string) ([]netip.Addr, error) {
+	var out []netip.Addr
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		a, err := netip.ParseAddr(part)
+		if err != nil {
+			return nil, fmt.Errorf("UMLAUT_TRUSTED_PROXIES: %q is not an IP address", part)
+		}
+		out = append(out, a)
+	}
+	return out, nil
+}
+
+// bootstrapAdmin creates the first administrator from UMLAUT_ADMIN_USERNAME and
+// UMLAUT_ADMIN_PASSWORD. It runs only while no user exists; later starts ignore the
+// variables, so they never overwrite stored credentials (ADR 0066).
+func bootstrapAdmin(ctx context.Context, ids *identity.Service, getenv func(string) string) error {
+	login, pw := getenv("UMLAUT_ADMIN_USERNAME"), getenv("UMLAUT_ADMIN_PASSWORD")
+	if login == "" && pw == "" {
+		return nil
+	}
+	if login == "" || pw == "" {
+		return errors.New("UMLAUT_ADMIN_USERNAME and UMLAUT_ADMIN_PASSWORD must be set together")
+	}
+	if _, err := ids.Bootstrap(ctx, login, pw); err != nil && !errors.Is(err, identity.ErrAlreadyBootstrapped) {
+		return fmt.Errorf("first administrator: %w", err)
+	}
+	return nil
+}
+
+// gateModel refuses to start when the model has breaking changes since the last start,
+// unless accept is set (ADR 0010). The model is then saved as the new baseline.
+func gateModel(store *sqlitestore.Store, model *schema.Model, data []byte, accept bool) error {
+	ctx := context.Background()
+	stored, ok, err := store.AppliedModel(ctx)
+	if err != nil {
+		return err
+	}
+	if ok {
+		prev, err := schema.Load(stored)
+		if err != nil {
+			return fmt.Errorf("the stored content model cannot be read: %w", err)
+		}
+		var breaking []string
+		for _, c := range schema.Diff(prev, model) {
+			if c.Breaking {
+				breaking = append(breaking, c.Message)
+			}
+		}
+		if len(breaking) > 0 && !accept {
+			return fmt.Errorf("schema change refused: %s; check the data, then start again with --accept-schema-change",
+				strings.Join(breaking, "; "))
+		}
+	}
+	return store.SaveAppliedModel(ctx, data)
+}
+
+// runServe starts the HTTP server and blocks until it stops.
+func runServe(args []string, out io.Writer) error {
+	addr, handler, cleanup, err := buildServer(args, os.Getenv)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	if os.Getenv("UMLAUT_ADMIN_TOKEN") == "" {
+		if _, err := fmt.Fprintln(out, "UMLAUT_ADMIN_TOKEN is not set: writes are disabled"); err != nil {
+			return err
+		}
+	}
+	if _, err := fmt.Fprintf(out, "umlaut listening on %s; %s\n", addr, storeDescription(args)); err != nil {
+		return err
+	}
+	srv := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
+	return srv.ListenAndServe()
+}
+
+// storeDescription says where records are kept, for the start-up message.
+func storeDescription(args []string) string {
+	for i, a := range args {
+		if (a == "--db" || a == "-db") && i+1 < len(args) {
+			return "records are kept in SQLite at " + args[i+1]
+		}
+		if path, ok := strings.CutPrefix(a, "--db="); ok {
+			return "records are kept in SQLite at " + path
+		}
+		if path, ok := strings.CutPrefix(a, "-db="); ok {
+			return "records are kept in SQLite at " + path
+		}
+	}
+	return "records are kept in memory and are lost on restart"
+}

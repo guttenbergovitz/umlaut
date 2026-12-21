@@ -1,0 +1,77 @@
+version: '3'
+
+vars:
+  VERSION:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+  # Pinned so every run checks against the same vulnerability database format.
+  GOVULNCHECK: golang.org/x/vuln/cmd/govulncheck@v1.1.4
+  # Developer tools are installed globally at a pinned version, not added to go.mod, so they
+  # do not enlarge the module graph. The lint task checks the installed version.
+  GOLANGCI_PKG: github.com/golangci/golangci-lint/v2/cmd/golangci-lint
+  GOLANGCI_VERSION: v2.16.0
+  GOLANGCI_NUMBER: 2.16.0
+
+tasks:
+  fmt:
+    desc: Fail if gofmt would change any file
+    cmds:
+      - test -z "$(gofmt -l .)"
+
+  vet:
+    desc: Run go vet
+    cmds:
+      - go vet ./...
+
+  tools:install:
+    desc: Install golangci-lint at the pinned version into GOBIN (usually ~/go/bin)
+    cmds:
+      - go install {{.GOLANGCI_PKG}}@{{.GOLANGCI_VERSION}}
+
+  lint:
+    desc: Run golangci-lint; the installed version must match the pinned one
+    preconditions:
+      - sh: command -v golangci-lint
+        msg: "golangci-lint is not installed. Run: task tools:install (and put GOBIN on PATH)"
+      - sh: golangci-lint version | grep -q "version {{.GOLANGCI_NUMBER}} "
+        msg: "installed golangci-lint is not {{.GOLANGCI_VERSION}}. Run: task tools:install"
+    cmds:
+      - golangci-lint run ./...
+
+  test:
+    desc: Run tests with the race detector
+    cmds:
+      - go test -race -count=1 ./...
+
+  test:shuffle:
+    desc: Run tests in random order to find order dependence; the seed is printed for replay
+    cmds:
+      - go test -race -count=1 -v -shuffle=on ./...
+
+  vuln:
+    desc: Report known vulnerabilities that the code can reach
+    cmds:
+      - go run {{.GOVULNCHECK}} ./...
+
+  build:
+    desc: Build the umlaut binary into bin/
+    cmds:
+      - go build -trimpath -ldflags "-s -w -X main.version={{.VERSION}}" -o bin/umlaut ./cmd/umlaut
+
+  check:
+    desc: Run every quality gate
+    deps: [fmt, vet, lint, test, vuln]
+
+  ui:assets:
+    desc: Copy the reference admin stylesheets, scripts and icon into the kit, renaming the product name
+    preconditions:
+      - sh: test -n "$UMLAUT_UI_REFERENCE" && test -d "$UMLAUT_UI_REFERENCE"
+        msg: set UMLAUT_UI_REFERENCE to the reference admin assets directory
+      - sh: test -n "$UMLAUT_UI_FROM"
+        msg: set UMLAUT_UI_FROM to the reference product name, which is replaced by umlaut in the copies
+    cmds:
+      - for f in admin.css components.css admin.js components.js favicon.svg LUCIDE-LICENSE.txt; do cp "$UMLAUT_UI_REFERENCE/$f" internal/ui/assets/$f; done
+      - perl -pi -e 's/$ENV{UMLAUT_UI_FROM}/umlaut/ig' internal/ui/assets/admin.css internal/ui/assets/components.css internal/ui/assets/admin.js internal/ui/assets/components.js internal/ui/assets/favicon.svg
+  ui:generate:
+    desc: Generate templ components in internal/ui (the generated files are committed)
+    cmds:
+      - templ generate ./internal/ui

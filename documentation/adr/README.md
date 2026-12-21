@@ -1,0 +1,38 @@
+# Architecture Decision Records
+
+ADRs explain decisions that affect the structure of the system or impose lasting
+costs: language, dependencies, storage, API and schema contracts, operations.
+Routine implementation choices do not need one.
+
+## Process
+
+1. Search existing ADRs for the same decision.
+2. Copy `0000-template.md` to the next four-digit number and a short kebab-case
+   title. Add the record to the table below.
+3. Record the context, the options, the decision and its consequences.
+4. Mark a new proposal `Proposed` and discuss it before implementation. When it
+   is accepted, change the status to `Accepted` and implement against it.
+5. Never erase a decision. When one changes, mark the old record
+   `Superseded by NNNN` and write a new one.
+
+## Records
+
+| Number | Title | Status |
+| --- | --- | --- |
+| 0001 | Go as the implementation language | Accepted |
+| 0002 | Contract-first: schemas and API contracts before code | Accepted |
+| 0003 | Test-first development with behaviour-named tests | Accepted |
+| 0004 | Content types defined in YAML | Accepted |
+| 0005 | In-memory repository behind an interface for the proof of concept | Accepted |
+| 0006 | A single admin token for the proof of concept | Accepted |
+| 0007 | SQLite driver for the durable store | Accepted |
+| 0008 | Multiple storage backends behind one repository contract | Proposed |
+| 0009 | Product scope is full parity with the reference CMS | Accepted |
+| 0012 | Users, roles and permissions | Accepted |
+| 0013 | Browser sessions and CSRF protection | Proposed |
+| 0014 | Singleton types | Accepted |
+| 0015 | Relations, references and taxonomies | Accepted |
+| 0016 | Admin UI in umlaut with templ | Proposed |
+| 0017 | Admin panel architecture | Accepted |
+| 0018 | UI kit matches the reference markup and assets | Accepted |
+| 0019 | Admin routes for content types | Accepted |

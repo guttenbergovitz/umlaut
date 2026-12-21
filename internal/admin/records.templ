@@ -1,0 +1,55 @@
+package admin
+
+import "github.com/guttenbergovitz/umlaut/internal/ui"
+
+// recordsBody is the records page: filters and sort, the table, and the next page.
+templ recordsBody(v recordsView) {
+	@ui.Panel(ui.PanelProps{ID: "records", Title: v.Type, Meta: "records", Body: recordsControls(v)})
+}
+
+templ recordsControls(v recordsView) {
+	if v.CanCreate {
+		@ui.Button(ui.ButtonProps{Label: "New record", Variant: ui.ButtonPrimary, Symbol: "plus", Href: "/admin/" + v.Type + "/new"})
+	}
+	<form method="get" action={ v.Path } class="ui-filter-bar">
+		for _, f := range v.Filters {
+			@ui.TextField(ui.TextFieldProps{ID: "f." + f.Name, Caption: f.Name, Type: "text", Value: f.Value})
+		}
+		<label class="field-label" for="sort">Sort by</label>
+		<select class="ui-select" id="sort" name="sort">
+			<option value="" selected?={ v.Sort == "" }>ID</option>
+			for _, name := range v.Sortable {
+				<option value={ name } selected?={ v.Sort == name }>{ name }</option>
+			}
+		</select>
+		<label class="field-label" for="dir">Direction</label>
+		<select class="ui-select" id="dir" name="dir">
+			<option value="asc" selected?={ !v.Desc }>Ascending</option>
+			<option value="desc" selected?={ v.Desc }>Descending</option>
+		</select>
+		@ui.Button(ui.ButtonProps{Label: "Apply", Variant: ui.ButtonSecondary, Submit: true})
+	</form>
+	@ui.DataTable(ui.TableProps{Class: "ui-table list", Headers: []string{"Record", "Status", "ID"}, Body: recordRows(v.Rows)})
+	if len(v.Rows) == 0 {
+		<p>No records match.</p>
+	}
+	if v.Next != "" {
+		@ui.Button(ui.ButtonProps{Label: "Next page", Variant: ui.ButtonSecondary, Href: v.Next})
+	}
+}
+
+templ recordRows(rows []recordRow) {
+	for _, row := range rows {
+		<tr>
+			<td><a href={ templ.SafeURL(row.Href) }>{ row.Label }</a></td>
+			<td>
+				if row.Published {
+					@ui.Badge(ui.BadgeProps{Label: "Published", Tone: ui.Success})
+				} else {
+					@ui.Badge(ui.BadgeProps{Label: "Draft"})
+				}
+			</td>
+			<td>{ row.ID }</td>
+		</tr>
+	}
+}

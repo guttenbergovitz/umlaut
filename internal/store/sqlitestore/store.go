@@ -1,0 +1,383 @@
+// Package sqlitestore is the durable record store on SQLite (ADR 0007). It uses the
+// ncruces driver, which runs SQLite as WebAssembly, so the build does not need cgo.
+package sqlitestore
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/guttenbergovitz/umlaut/internal/content"
+	_ "github.com/ncruces/go-sqlite3/driver"
+)
+
+const schema = `CREATE TABLE IF NOT EXISTS records (
+	type       TEXT    NOT NULL,
+	id         TEXT    NOT NULL,
+	published  INTEGER NOT NULL,
+	data       TEXT    NOT NULL,
+	created_by TEXT    NOT NULL DEFAULT '',
+	PRIMARY KEY (type, id)
+)`
+
+// appliedSchema holds the content model the database was last started with (ADR 0010).
+const appliedSchema = `CREATE TABLE IF NOT EXISTS applied_model (
+	id   INTEGER PRIMARY KEY CHECK (id = 1),
+	body BLOB    NOT NULL
+)`
+
+// revisionSchema holds the history of every record (ADR 0011).
+const revisionSchema = `CREATE TABLE IF NOT EXISTS revisions (
+	type       TEXT    NOT NULL,
+	id         TEXT    NOT NULL,
+	seq        INTEGER NOT NULL,
+	published   INTEGER NOT NULL,
+	publication INTEGER NOT NULL,
+	data        TEXT    NOT NULL,
+	created_at  TEXT    NOT NULL,
+	PRIMARY KEY (type, id, seq)
+)`
+
+// Store is a content.Repository backed by one SQLite file.
+type Store struct {
+	db *sql.DB
+}
+
+// Open opens or creates the database at path and makes sure the schema exists.
+func Open(path string) (*Store, error) {
+	db, err := sql.Open("sqlite3", path)
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
+	// One connection serialises access, which SQLite needs for writes and keeps the
+	// proof of concept simple. Raise it with a measurement, not a guess.
+	db.SetMaxOpenConns(1)
+	if _, err := db.ExecContext(context.Background(), schema+";\n"+identitySchema+";\n"+tokenSchema+";\n"+roleSchema+";\n"+grantSchema+";\n"+fieldSchema+";\n"+auditSchema+";\n"+sessionSchema); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("create schema: %w", err)
+	}
+	if err := addOwnerColumn(context.Background(), db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	if _, err := db.ExecContext(context.Background(), appliedSchema); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("create applied model table: %w", err)
+	}
+	if _, err := db.ExecContext(context.Background(), revisionSchema); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("create revisions table: %w", err)
+	}
+	return &Store{db: db}, nil
+}
+
+// Close releases the database.
+func (s *Store) Close() error {
+	return s.db.Close()
+}
+
+// Insert implements content.Repository. IDs are random, so they stay unique across restarts.
+func (s *Store) Insert(ctx context.Context, rec content.Record) (content.Record, error) {
+	return s.insert(ctx, rec, false)
+}
+
+// InsertSingleton implements content.Repository. The count and the insert share a transaction.
+func (s *Store) InsertSingleton(ctx context.Context, rec content.Record) (content.Record, error) {
+	return s.insert(ctx, rec, true)
+}
+
+func (s *Store) insert(ctx context.Context, rec content.Record, singleton bool) (content.Record, error) {
+	id, err := newID()
+	if err != nil {
+		return content.Record{}, err
+	}
+	data, err := json.Marshal(rec.Data)
+	if err != nil {
+		return content.Record{}, fmt.Errorf("encode data: %w", err)
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return content.Record{}, fmt.Errorf("begin insert: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if singleton {
+		var n int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM records WHERE type = ?`, rec.Type).Scan(&n); err != nil {
+			return content.Record{}, fmt.Errorf("count singleton: %w", err)
+		}
+		if n > 0 {
+			return content.Record{}, content.ErrSingletonExists
+		}
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO records (type, id, published, data, created_by) VALUES (?, ?, ?, ?, ?)`,
+		rec.Type, id, boolToInt(rec.Published), string(data), rec.CreatedBy); err != nil {
+		return content.Record{}, fmt.Errorf("insert record: %w", err)
+	}
+	if err := appendRevision(ctx, tx, rec.Type, id, 1, rec.Published, rec.Published, string(data)); err != nil {
+		return content.Record{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return content.Record{}, fmt.Errorf("commit insert: %w", err)
+	}
+	rec.ID = id
+	return rec, nil
+}
+
+// Update implements content.Repository. It appends a revision in the same transaction.
+func (s *Store) Update(ctx context.Context, rec content.Record) error {
+	data, err := json.Marshal(rec.Data)
+	if err != nil {
+		return fmt.Errorf("encode data: %w", err)
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin update: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx,
+		`UPDATE records SET published = ?, data = ? WHERE type = ? AND id = ?`,
+		boolToInt(rec.Published), string(data), rec.Type, rec.ID)
+	if err != nil {
+		return fmt.Errorf("update record: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("update record: %w", err)
+	}
+	if n == 0 {
+		return content.ErrNotFound
+	}
+	var last int
+	var wasPublished int
+	err = tx.QueryRowContext(ctx,
+		`SELECT seq, published FROM revisions WHERE type = ? AND id = ? ORDER BY seq DESC LIMIT 1`,
+		rec.Type, rec.ID).Scan(&last, &wasPublished)
+	if err != nil {
+		return fmt.Errorf("read latest revision: %w", err)
+	}
+	publication := rec.Published && wasPublished == 0
+	if err := appendRevision(ctx, tx, rec.Type, rec.ID, last+1, rec.Published, publication, string(data)); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit update: %w", err)
+	}
+	return nil
+}
+
+// Get implements content.Repository.
+func (s *Store) Get(ctx context.Context, typ, id string) (content.Record, error) {
+	var published int
+	var data, owner string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT published, data, created_by FROM records WHERE type = ? AND id = ?`, typ, id).Scan(&published, &data, &owner)
+	if errors.Is(err, sql.ErrNoRows) {
+		return content.Record{}, content.ErrNotFound
+	}
+	if err != nil {
+		return content.Record{}, fmt.Errorf("get record: %w", err)
+	}
+	return decode(id, typ, published, data, owner)
+}
+
+// List implements content.Repository.
+func (s *Store) List(ctx context.Context, typ string) ([]content.Record, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id, published, data, created_by FROM records WHERE type = ? ORDER BY id`, typ)
+	if err != nil {
+		return nil, fmt.Errorf("list records: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []content.Record
+	for rows.Next() {
+		var id, data, owner string
+		var published int
+		if err := rows.Scan(&id, &published, &data, &owner); err != nil {
+			return nil, fmt.Errorf("scan record: %w", err)
+		}
+		rec, err := decode(id, typ, published, data, owner)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, rec)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list records: %w", err)
+	}
+	return out, nil
+}
+
+// decode turns a stored row into a record. Numbers come back as float64, the JSON default.
+func decode(id, typ string, published int, data, owner string) (content.Record, error) {
+	var m map[string]any
+	if err := json.Unmarshal([]byte(data), &m); err != nil {
+		return content.Record{}, fmt.Errorf("decode record %s: %w", id, err)
+	}
+	return content.Record{ID: id, Type: typ, Published: published != 0, Data: m, CreatedBy: owner}, nil
+}
+
+func boolToInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+func newID() (string, error) {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", fmt.Errorf("generate id: %w", err)
+	}
+	return hex.EncodeToString(b[:]), nil
+}
+
+// AppliedModel returns the model saved by SaveAppliedModel, and false when none was saved.
+func (s *Store) AppliedModel(ctx context.Context) ([]byte, bool, error) {
+	var body []byte
+	err := s.db.QueryRowContext(ctx, `SELECT body FROM applied_model WHERE id = 1`).Scan(&body)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("read applied model: %w", err)
+	}
+	return body, true, nil
+}
+
+// SaveAppliedModel records the model the database now runs with.
+func (s *Store) SaveAppliedModel(ctx context.Context, body []byte) error {
+	if _, err := s.db.ExecContext(ctx,
+		`INSERT INTO applied_model (id, body) VALUES (1, ?)
+		 ON CONFLICT(id) DO UPDATE SET body = excluded.body`, body); err != nil {
+		return fmt.Errorf("save applied model: %w", err)
+	}
+	return nil
+}
+
+// Revisions implements content.Repository.
+func (s *Store) Revisions(ctx context.Context, typ, id string) ([]content.Revision, error) {
+	var exists int
+	err := s.db.QueryRowContext(ctx, `SELECT 1 FROM records WHERE type = ? AND id = ?`, typ, id).Scan(&exists)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, content.ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("check record: %w", err)
+	}
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT seq, published, publication, data, created_at FROM revisions WHERE type = ? AND id = ? ORDER BY seq`, typ, id)
+	if err != nil {
+		return nil, fmt.Errorf("list revisions: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []content.Revision
+	for rows.Next() {
+		var rv content.Revision
+		var published, publication int
+		var data, created string
+		if err := rows.Scan(&rv.Seq, &published, &publication, &data, &created); err != nil {
+			return nil, fmt.Errorf("scan revision: %w", err)
+		}
+		var m map[string]any
+		if err := json.Unmarshal([]byte(data), &m); err != nil {
+			return nil, fmt.Errorf("decode revision %d: %w", rv.Seq, err)
+		}
+		at, err := time.Parse(time.RFC3339Nano, created)
+		if err != nil {
+			return nil, fmt.Errorf("parse revision time: %w", err)
+		}
+		rv.Published, rv.Publication, rv.Data, rv.CreatedAt = published != 0, publication != 0, m, at
+		out = append(out, rv)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list revisions: %w", err)
+	}
+	return out, nil
+}
+
+// appendRevision writes one revision and then applies the retention bound (ADR 0011).
+func appendRevision(ctx context.Context, tx *sql.Tx, typ, id string, seq int, published, publication bool, data string) error {
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO revisions (type, id, seq, published, publication, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		typ, id, seq, boolToInt(published), boolToInt(publication), data, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
+		return fmt.Errorf("insert revision: %w", err)
+	}
+	return pruneRevisions(ctx, tx, typ, id)
+}
+
+func pruneRevisions(ctx context.Context, tx *sql.Tx, typ, id string) error {
+	rows, err := tx.QueryContext(ctx, `SELECT seq, publication FROM revisions WHERE type = ? AND id = ? ORDER BY seq`, typ, id)
+	if err != nil {
+		return fmt.Errorf("list revisions for pruning: %w", err)
+	}
+	var seqs []int
+	var published []bool
+	for rows.Next() {
+		var seq, publication int
+		if err := rows.Scan(&seq, &publication); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("scan revision for pruning: %w", err)
+		}
+		seqs = append(seqs, seq)
+		published = append(published, publication != 0)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return fmt.Errorf("list revisions for pruning: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return fmt.Errorf("close revision rows: %w", err)
+	}
+	for _, i := range content.PrunePlan(published) {
+		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM revisions WHERE type = ? AND id = ? AND seq = ?`, typ, id, seqs[i]); err != nil {
+			return fmt.Errorf("prune revision: %w", err)
+		}
+	}
+	return nil
+}
+
+// addOwnerColumn adds records.created_by to databases created before it existed.
+func addOwnerColumn(ctx context.Context, db *sql.DB) error {
+	var n int
+	if err := db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM pragma_table_info('records') WHERE name = 'created_by'`).Scan(&n); err != nil {
+		return fmt.Errorf("inspect records: %w", err)
+	}
+	if n > 0 {
+		return nil
+	}
+	if _, err := db.ExecContext(ctx, `ALTER TABLE records ADD COLUMN created_by TEXT NOT NULL DEFAULT ''`); err != nil {
+		return fmt.Errorf("add created_by: %w", err)
+	}
+	return nil
+}
+
+// Delete implements content.Repository. The record and its revisions go in one transaction.
+func (s *Store) Delete(ctx context.Context, typ, id string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin delete: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `DELETE FROM records WHERE type = ? AND id = ?`, typ, id)
+	if err != nil {
+		return fmt.Errorf("delete record: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return content.ErrNotFound
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM revisions WHERE type = ? AND id = ?`, typ, id); err != nil {
+		return fmt.Errorf("delete revisions: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit delete: %w", err)
+	}
+	return nil
+}
