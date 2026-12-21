@@ -45,6 +45,8 @@ type Field struct {
 	To string `yaml:"to"`
 	// Multiple lets a relation hold a list of distinct record IDs instead of one.
 	Multiple bool `yaml:"multiple"`
+	// From names the text field a slug is generated from when the slug is not given.
+	From string `yaml:"from"`
 }
 
 // Collection is a named set of fields.
@@ -97,10 +99,18 @@ func Load(data []byte) (*Model, error) {
 		}
 		for fname, f := range c.Fields {
 			switch f.Type {
-			case Text, Textarea, Number, Boolean, Date, Datetime, Slug:
+			case Text, Textarea, Number, Boolean, Date, Datetime:
 			case Select:
 				if len(f.Options) == 0 {
 					return nil, fmt.Errorf("collection %s field %s: select needs options", cname, fname)
+				}
+			case Slug:
+				if f.From == "" {
+					break
+				}
+				src, ok := c.Fields[f.From]
+				if !ok || src.Type != Text {
+					return nil, fmt.Errorf("collection %s field %s: from must name a text field of the collection", cname, fname)
 				}
 			case Relation:
 				if f.Type == Relation && f.To == "" {
