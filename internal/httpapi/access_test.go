@@ -200,3 +200,58 @@ func TestAccess_CustomRoleHasOnlyWhatIsGranted(t *testing.T) {
 		t.Fatal("a grant on articles leaked to another type")
 	}
 }
+
+func TestAccess_OwnScopeLimitsAnAuthorToTheirOwnRecords(t *testing.T) {
+	ctx := context.Background()
+	h, ids, admin := newAccessServer(t)
+	if _, err := ids.CreateRole(ctx, admin, "author", "Author", ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range []struct {
+		act   identity.Action
+		scope identity.Scope
+	}{
+		{identity.ActionCreate, identity.ScopeAll},
+		{identity.ActionRead, identity.ScopeOwn},
+		{identity.ActionUpdate, identity.ScopeOwn},
+	} {
+		if err := ids.SetGrant(ctx, admin, "author", "articles", g.act, g.scope); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, _ := tokenFor(t, ids, admin, "auth-a", "author")
+	b, _ := tokenFor(t, ids, admin, "auth-b", "author")
+
+	mine := decode(t, do(t, h, "POST", "/api/v1/articles", `{"title":"mine"}`, a))
+	theirs := decode(t, do(t, h, "POST", "/api/v1/articles", `{"title":"theirs"}`, b))
+	mineID, theirsID := mine["id"].(string), theirs["id"].(string)
+
+	if rec := do(t, h, "GET", "/api/v1/articles/"+mineID, "", a); rec.Code != http.StatusOK {
+		t.Fatalf("author reads own draft = %d, want 200", rec.Code)
+	}
+	if rec := do(t, h, "GET", "/api/v1/articles/"+theirsID, "", a); rec.Code != http.StatusForbidden {
+		t.Fatalf("author reads another's record = %d, want 403", rec.Code)
+	}
+	if rec := do(t, h, "PUT", "/api/v1/articles/"+theirsID, `{"title":"x"}`, a); rec.Code != http.StatusForbidden {
+		t.Fatalf("author changes another's record = %d, want 403", rec.Code)
+	}
+	if rec := do(t, h, "PUT", "/api/v1/articles/"+mineID, `{"title":"changed"}`, a); rec.Code != http.StatusOK {
+		t.Fatalf("author changes own record = %d, want 200", rec.Code)
+	}
+	page, _ := decodeList(t, do(t, h, "GET", "/api/v1/articles", "", a))
+	if len(page) != 1 || page[0]["id"] != mineID {
+		t.Fatalf("author list = %v, want only their own record", page)
+	}
+}
+
+// decodeList returns the items of a list response.
+func decodeList(t *testing.T, rec *httptest.ResponseRecorder) ([]map[string]any, any) {
+	t.Helper()
+	body := decode(t, rec)
+	raw, _ := body["items"].([]any)
+	out := make([]map[string]any, 0, len(raw))
+	for _, x := range raw {
+		out = append(out, x.(map[string]any))
+	}
+	return out, body["next_cursor"]
+}

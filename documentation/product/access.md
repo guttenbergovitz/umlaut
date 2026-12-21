@@ -49,7 +49,10 @@ marked **open**.
 - **Reading drafts** is the read scope. A signed-in caller with read scope `all` sees the drafts
   of that type; an anonymous caller sees published records only.
   *Test:* a viewer reads a draft (200); an anonymous caller does not (404).
-- **Own scope** needs record ownership. Until records carry an owner, granting `own` is refused.
+- **Own scope.** Each record keeps the user who created it. With scope `own`, a caller:
+  creates records (which are stamped with them); lists only their own records; reads and changes
+  only their own records. Reading or changing someone else's record is refused (403).
+  *Test:* an author lists only their record; another author's record gives 403 on read and update.
 - **Enforcement.** The rule lives in the application service, so REST, GraphQL and the admin
   UI give the same answer.
   *Test:* the same request through each surface gives the same result.

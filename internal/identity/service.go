@@ -29,7 +29,6 @@ var (
 	ErrAdminFixed          = errors.New("the administrator's access is fixed")
 	ErrUnknownAction       = errors.New("unknown action")
 	ErrUnknownScope        = errors.New("unknown scope")
-	ErrScopeUnsupported    = errors.New("the own scope needs record ownership, which is not built yet")
 	ErrUnknownType         = errors.New("content type is required")
 )
 
@@ -198,8 +197,7 @@ func (s *Service) DeleteRole(ctx context.Context, actor User, slug string) error
 	return s.repo.DeleteRole(ctx, slug)
 }
 
-// SetGrant sets what a role may do with one content type. The administrator's access is
-// fixed, and the own scope waits for record ownership.
+// SetGrant sets what a role may do with one content type. The administrator's access is fixed.
 func (s *Service) SetGrant(ctx context.Context, actor User, role, typ string, act Action, scope Scope) error {
 	if err := s.authorise(ctx, actor); err != nil {
 		return err
@@ -218,9 +216,6 @@ func (s *Service) SetGrant(ctx context.Context, actor User, role, typ string, ac
 	}
 	if !scope.valid() {
 		return ErrUnknownScope
-	}
-	if scope == ScopeOwn {
-		return ErrScopeUnsupported
 	}
 	return s.repo.SetGrant(ctx, role, typ, act, scope)
 }

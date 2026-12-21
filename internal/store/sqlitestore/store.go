@@ -17,10 +17,11 @@ import (
 )
 
 const schema = `CREATE TABLE IF NOT EXISTS records (
-	type      TEXT    NOT NULL,
-	id        TEXT    NOT NULL,
-	published INTEGER NOT NULL,
-	data      TEXT    NOT NULL,
+	type       TEXT    NOT NULL,
+	id         TEXT    NOT NULL,
+	published  INTEGER NOT NULL,
+	data       TEXT    NOT NULL,
+	created_by TEXT    NOT NULL DEFAULT '',
 	PRIMARY KEY (type, id)
 )`
 
@@ -60,6 +61,10 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("create schema: %w", err)
 	}
+	if err := addOwnerColumn(context.Background(), db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	if _, err := db.ExecContext(context.Background(), appliedSchema); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("create applied model table: %w", err)
@@ -92,8 +97,8 @@ func (s *Store) Insert(ctx context.Context, rec content.Record) (content.Record,
 	}
 	defer func() { _ = tx.Rollback() }()
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO records (type, id, published, data) VALUES (?, ?, ?, ?)`,
-		rec.Type, id, boolToInt(rec.Published), string(data)); err != nil {
+		`INSERT INTO records (type, id, published, data, created_by) VALUES (?, ?, ?, ?, ?)`,
+		rec.Type, id, boolToInt(rec.Published), string(data), rec.CreatedBy); err != nil {
 		return content.Record{}, fmt.Errorf("insert record: %w", err)
 	}
 	if err := appendRevision(ctx, tx, rec.Type, id, 1, rec.Published, rec.Published, string(data)); err != nil {
@@ -151,34 +156,34 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 // Get implements content.Repository.
 func (s *Store) Get(ctx context.Context, typ, id string) (content.Record, error) {
 	var published int
-	var data string
+	var data, owner string
 	err := s.db.QueryRowContext(ctx,
-		`SELECT published, data FROM records WHERE type = ? AND id = ?`, typ, id).Scan(&published, &data)
+		`SELECT published, data, created_by FROM records WHERE type = ? AND id = ?`, typ, id).Scan(&published, &data, &owner)
 	if errors.Is(err, sql.ErrNoRows) {
 		return content.Record{}, content.ErrNotFound
 	}
 	if err != nil {
 		return content.Record{}, fmt.Errorf("get record: %w", err)
 	}
-	return decode(id, typ, published, data)
+	return decode(id, typ, published, data, owner)
 }
 
 // List implements content.Repository.
 func (s *Store) List(ctx context.Context, typ string) ([]content.Record, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, published, data FROM records WHERE type = ? ORDER BY id`, typ)
+		`SELECT id, published, data, created_by FROM records WHERE type = ? ORDER BY id`, typ)
 	if err != nil {
 		return nil, fmt.Errorf("list records: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	var out []content.Record
 	for rows.Next() {
-		var id, data string
+		var id, data, owner string
 		var published int
-		if err := rows.Scan(&id, &published, &data); err != nil {
+		if err := rows.Scan(&id, &published, &data, &owner); err != nil {
 			return nil, fmt.Errorf("scan record: %w", err)
 		}
-		rec, err := decode(id, typ, published, data)
+		rec, err := decode(id, typ, published, data, owner)
 		if err != nil {
 			return nil, err
 		}
@@ -191,12 +196,12 @@ func (s *Store) List(ctx context.Context, typ string) ([]content.Record, error) 
 }
 
 // decode turns a stored row into a record. Numbers come back as float64, the JSON default.
-func decode(id, typ string, published int, data string) (content.Record, error) {
+func decode(id, typ string, published int, data, owner string) (content.Record, error) {
 	var m map[string]any
 	if err := json.Unmarshal([]byte(data), &m); err != nil {
 		return content.Record{}, fmt.Errorf("decode record %s: %w", id, err)
 	}
-	return content.Record{ID: id, Type: typ, Published: published != 0, Data: m}, nil
+	return content.Record{ID: id, Type: typ, Published: published != 0, Data: m, CreatedBy: owner}, nil
 }
 
 func boolToInt(b bool) int {
@@ -325,6 +330,22 @@ func pruneRevisions(ctx context.Context, tx *sql.Tx, typ, id string) error {
 			`DELETE FROM revisions WHERE type = ? AND id = ? AND seq = ?`, typ, id, seqs[i]); err != nil {
 			return fmt.Errorf("prune revision: %w", err)
 		}
+	}
+	return nil
+}
+
+// addOwnerColumn adds records.created_by to databases created before it existed.
+func addOwnerColumn(ctx context.Context, db *sql.DB) error {
+	var n int
+	if err := db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM pragma_table_info('records') WHERE name = 'created_by'`).Scan(&n); err != nil {
+		return fmt.Errorf("inspect records: %w", err)
+	}
+	if n > 0 {
+		return nil
+	}
+	if _, err := db.ExecContext(ctx, `ALTER TABLE records ADD COLUMN created_by TEXT NOT NULL DEFAULT ''`); err != nil {
+		return fmt.Errorf("add created_by: %w", err)
 	}
 	return nil
 }

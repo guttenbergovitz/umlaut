@@ -90,7 +90,7 @@ item is refined with its acceptance criteria before work starts.
 - [x] Built-in roles: admin, editor, viewer (defaults as in the reference)
 - [ ] Custom roles, created without code changes (service and grants done; no HTTP endpoints yet)
 - [x] Permissions per role, per content type: create, read, update, delete, publish (none and all)
-- [ ] Own scope (needs record ownership)
+- [x] Own scope: records keep their creator; lists, reads and changes are limited to them
 - [ ] Record-level scope per action: none, own records, all records
 - [ ] Field-level permissions: editable, read-only, hidden
 - [ ] Collection-level permissions

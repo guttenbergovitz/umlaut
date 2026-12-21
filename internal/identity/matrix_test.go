@@ -139,8 +139,20 @@ func TestRoleInputsAreValidated(t *testing.T) {
 	if err := svc.SetGrant(ctx, admin, "editor", "articles", identity.Action("publish-all"), identity.ScopeAll); !errors.Is(err, identity.ErrUnknownAction) {
 		t.Fatalf("unknown action = %v, want ErrUnknownAction", err)
 	}
-	if err := svc.SetGrant(ctx, admin, "editor", "articles", identity.ActionRead, identity.ScopeOwn); !errors.Is(err, identity.ErrScopeUnsupported) {
-		t.Fatalf("own scope before ownership exists = %v, want ErrScopeUnsupported", err)
+}
+
+func TestOwnScopeIsAcceptedAndReported(t *testing.T) {
+	ctx := context.Background()
+	svc, admin := matrixSetup(t)
+	if _, err := svc.CreateRole(ctx, admin, "author", "Author", ""); err != nil {
+		t.Fatal(err)
+	}
+	author, _ := svc.CreateUser(ctx, admin, "au", strong, "author")
+	if err := svc.SetGrant(ctx, admin, "author", "articles", identity.ActionRead, identity.ScopeOwn); err != nil {
+		t.Fatalf("own scope refused: %v", err)
+	}
+	if got, _ := svc.Scope(ctx, author, "articles", identity.ActionRead); got != identity.ScopeOwn {
+		t.Fatalf("scope = %v, want own", got)
 	}
 }
 

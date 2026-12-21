@@ -37,6 +37,8 @@ type Record struct {
 	Type      string
 	Data      map[string]any
 	Published bool
+	// CreatedBy is the ID of the user who created the record; empty when no user did.
+	CreatedBy string
 }
 
 // Repository stores records. Implementations must be safe for concurrent use and

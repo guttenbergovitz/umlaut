@@ -101,51 +101,106 @@ func (h *handler) resolve(r *http.Request) (caller, bool) {
 	return caller{}, false
 }
 
-// allow writes 401 for no or bad credentials, 403 when the caller's scope for this action
-// on this type is not all, and reports whether the request may go on. An own scope is
-// refused until records carry an owner.
-func (h *handler) allow(w http.ResponseWriter, r *http.Request, typ string, act identity.Action) bool {
-	c, ok := h.resolve(r)
-	if !ok || !c.authenticated {
+// callerScope reports what the caller may do with an action on a type. An anonymous
+// caller gets scope none. It writes 401 for a bad credential and 500 when permissions
+// cannot be read. The static admin token has every right and no owner.
+func (h *handler) callerScope(w http.ResponseWriter, r *http.Request, typ string, act identity.Action) (c caller, scope identity.Scope, ok bool) {
+	c, valid := h.resolve(r)
+	if !valid {
 		writeError(w, http.StatusUnauthorized, "unauthorised")
-		return false
+		return c, identity.ScopeNone, false
 	}
 	if c.static {
-		return true
+		return c, identity.ScopeAll, true
+	}
+	if !c.authenticated {
+		return c, identity.ScopeNone, true
 	}
 	scope, err := h.ids.Scope(r.Context(), c.user, typ, act)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not check permissions")
-		return false
+		return c, identity.ScopeNone, false
 	}
-	if scope != identity.ScopeAll {
-		writeError(w, http.StatusForbidden, "forbidden")
-		return false
-	}
-	return true
+	return c, scope, true
 }
 
-// readerView reports whether the caller sees only published records of a type. Reading
-// drafts needs a read scope of all; anonymous callers see published records only (as in
-// the reference). It writes 401 for a bad credential and 500 when permissions cannot be read.
-func (h *handler) readerView(w http.ResponseWriter, r *http.Request, typ string) (publishedOnly bool, ok bool) {
-	c, valid := h.resolve(r)
-	if !valid {
+// allowCreate lets the caller create a record of a type. It returns the owner to record:
+// the caller, or none for the static admin token. A none scope is refused.
+func (h *handler) allowCreate(w http.ResponseWriter, r *http.Request, typ string) (owner string, ok bool) {
+	c, scope, ok := h.callerScope(w, r, typ, identity.ActionCreate)
+	if !ok {
+		return "", false
+	}
+	if !c.authenticated && !c.static {
 		writeError(w, http.StatusUnauthorized, "unauthorised")
-		return false, false
+		return "", false
+	}
+	if scope == identity.ScopeNone {
+		writeError(w, http.StatusForbidden, "forbidden")
+		return "", false
+	}
+	return c.user.ID, true
+}
+
+// allowRecord lets the caller act on one existing record. An all scope allows any record;
+// an own scope allows only records the caller created (ADR 0078 of the reference).
+func (h *handler) allowRecord(w http.ResponseWriter, r *http.Request, typ, id string, act identity.Action) bool {
+	c, scope, ok := h.callerScope(w, r, typ, act)
+	if !ok {
+		return false
+	}
+	if !c.authenticated && !c.static {
+		writeError(w, http.StatusUnauthorized, "unauthorised")
+		return false
+	}
+	switch scope {
+	case identity.ScopeAll:
+		return true
+	case identity.ScopeOwn:
+		rec, err := h.svc.Get(r.Context(), typ, id, false)
+		if err != nil {
+			writeServiceError(w, err)
+			return false
+		}
+		if rec.CreatedBy != c.user.ID {
+			writeError(w, http.StatusForbidden, "forbidden")
+			return false
+		}
+		return true
+	}
+	writeError(w, http.StatusForbidden, "forbidden")
+	return false
+}
+
+// view says what a reader may see of a type: only published records, and, for an own
+// read scope, only records the reader created.
+type view struct {
+	publishedOnly bool
+	ownedBy       string
+}
+
+// readView works out the view for a read of a type. Anonymous callers see published
+// records. A signed-in caller needs a read scope: all sees everything, own sees their own
+// records including drafts, none is refused.
+func (h *handler) readView(w http.ResponseWriter, r *http.Request, typ string) (view, bool) {
+	c, scope, ok := h.callerScope(w, r, typ, identity.ActionRead)
+	if !ok {
+		return view{}, false
 	}
 	if c.static {
-		return false, true
+		return view{}, true
 	}
 	if !c.authenticated {
-		return true, true
+		return view{publishedOnly: true}, true
 	}
-	scope, err := h.ids.Scope(r.Context(), c.user, typ, identity.ActionRead)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not check permissions")
-		return false, false
+	switch scope {
+	case identity.ScopeAll:
+		return view{}, true
+	case identity.ScopeOwn:
+		return view{ownedBy: c.user.ID}, true
 	}
-	return scope != identity.ScopeAll, true
+	writeError(w, http.StatusForbidden, "forbidden")
+	return view{}, false
 }
 
 type recordJSON struct {
@@ -203,11 +258,12 @@ func (h *handler) list(w http.ResponseWriter, r *http.Request) {
 		writeProblems(w, problems)
 		return
 	}
-	publishedOnly, ok := h.readerView(w, r, r.PathValue("type"))
+	v, ok := h.readView(w, r, r.PathValue("type"))
 	if !ok {
 		return
 	}
-	page, err := h.svc.ListPage(r.Context(), r.PathValue("type"), publishedOnly, q)
+	q.OwnedBy = v.ownedBy
+	page, err := h.svc.ListPage(r.Context(), r.PathValue("type"), v.publishedOnly, q)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -224,20 +280,25 @@ func (h *handler) list(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) get(w http.ResponseWriter, r *http.Request) {
-	publishedOnly, ok := h.readerView(w, r, r.PathValue("type"))
+	v, ok := h.readView(w, r, r.PathValue("type"))
 	if !ok {
 		return
 	}
-	rec, err := h.svc.Get(r.Context(), r.PathValue("type"), r.PathValue("id"), publishedOnly)
+	rec, err := h.svc.Get(r.Context(), r.PathValue("type"), r.PathValue("id"), v.publishedOnly)
 	if err != nil {
 		writeServiceError(w, err)
+		return
+	}
+	if v.ownedBy != "" && rec.CreatedBy != v.ownedBy {
+		writeError(w, http.StatusForbidden, "forbidden")
 		return
 	}
 	writeJSON(w, http.StatusOK, toJSON(rec))
 }
 
 func (h *handler) create(w http.ResponseWriter, r *http.Request) {
-	if !h.allow(w, r, r.PathValue("type"), identity.ActionCreate) {
+	owner, ok := h.allowCreate(w, r, r.PathValue("type"))
+	if !ok {
 		return
 	}
 	var data map[string]any
@@ -245,7 +306,7 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "malformed JSON body")
 		return
 	}
-	rec, err := h.svc.Create(r.Context(), r.PathValue("type"), data)
+	rec, err := h.svc.CreateOwned(r.Context(), r.PathValue("type"), data, owner)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -254,7 +315,7 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) publish(w http.ResponseWriter, r *http.Request) {
-	if !h.allow(w, r, r.PathValue("type"), identity.ActionPublish) {
+	if !h.allowRecord(w, r, r.PathValue("type"), r.PathValue("id"), identity.ActionPublish) {
 		return
 	}
 	rec, err := h.svc.Publish(r.Context(), r.PathValue("type"), r.PathValue("id"))
@@ -266,7 +327,7 @@ func (h *handler) publish(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) update(w http.ResponseWriter, r *http.Request) {
-	if !h.allow(w, r, r.PathValue("type"), identity.ActionUpdate) {
+	if !h.allowRecord(w, r, r.PathValue("type"), r.PathValue("id"), identity.ActionUpdate) {
 		return
 	}
 	var data map[string]any
@@ -283,7 +344,7 @@ func (h *handler) update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) unpublish(w http.ResponseWriter, r *http.Request) {
-	if !h.allow(w, r, r.PathValue("type"), identity.ActionPublish) {
+	if !h.allowRecord(w, r, r.PathValue("type"), r.PathValue("id"), identity.ActionPublish) {
 		return
 	}
 	rec, err := h.svc.Unpublish(r.Context(), r.PathValue("type"), r.PathValue("id"))
@@ -295,7 +356,7 @@ func (h *handler) unpublish(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) discard(w http.ResponseWriter, r *http.Request) {
-	if !h.allow(w, r, r.PathValue("type"), identity.ActionUpdate) {
+	if !h.allowRecord(w, r, r.PathValue("type"), r.PathValue("id"), identity.ActionUpdate) {
 		return
 	}
 	rec, err := h.svc.Discard(r.Context(), r.PathValue("type"), r.PathValue("id"))
@@ -316,7 +377,7 @@ type revisionJSON struct {
 }
 
 func (h *handler) revisions(w http.ResponseWriter, r *http.Request) {
-	if !h.allow(w, r, r.PathValue("type"), identity.ActionRead) {
+	if !h.allowRecord(w, r, r.PathValue("type"), r.PathValue("id"), identity.ActionRead) {
 		return
 	}
 	revs, err := h.svc.Revisions(r.Context(), r.PathValue("type"), r.PathValue("id"))
@@ -335,7 +396,7 @@ func (h *handler) revisions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) restore(w http.ResponseWriter, r *http.Request) {
-	if !h.allow(w, r, r.PathValue("type"), identity.ActionUpdate) {
+	if !h.allowRecord(w, r, r.PathValue("type"), r.PathValue("id"), identity.ActionUpdate) {
 		return
 	}
 	seq, err := strconv.Atoi(r.PathValue("seq"))
