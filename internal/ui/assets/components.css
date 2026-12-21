@@ -1,0 +1,55 @@
+/* Admin UI kit component styles. Colours, fonts and radii come from tokens.css. */
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: var(--type-body)/1.5 var(--font-ui); }
+a { color: var(--accent-hover); }
+:focus-visible { outline: 2px solid var(--accent-action); outline-offset: 2px; }
+
+.ui-shell { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+.ui-sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: var(--space-5) var(--space-4); }
+.ui-sidebar ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.ui-sidebar a { display: block; padding: var(--space-2) var(--space-3); border-radius: var(--radius-list-item); color: var(--muted); text-decoration: none; }
+.ui-sidebar a:hover { color: var(--text-strong); background: var(--surface-muted); }
+.ui-sidebar a[aria-current="page"] { color: var(--accent-hover); background: var(--accent-soft); font-weight: 650; }
+.ui-main { min-width: 0; }
+.ui-topbar { padding: var(--space-5) var(--space-6) var(--space-3); }
+.ui-topbar__title { margin: 0; font: var(--type-h1)/1.15 var(--font-display); color: var(--text-strong); }
+.ui-content { padding: 0 var(--space-6) var(--space-6); display: grid; gap: var(--space-5); }
+
+.ui-button { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-radius: var(--radius-control); border: 1px solid var(--border-strong); font: 600 var(--type-ui)/1 var(--font-ui); text-decoration: none; cursor: pointer; background: var(--surface-raised); color: var(--text-strong); }
+.ui-button:hover { background: var(--surface-muted); }
+.ui-button:disabled { opacity: .5; cursor: not-allowed; }
+.ui-button--primary { background: var(--accent-action); border-color: var(--accent-action); color: var(--on-accent); }
+.ui-button--primary:hover { background: var(--accent-action-hover); }
+.ui-button--danger { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
+.ui-button--ghost { background: transparent; border-color: transparent; }
+
+.ui-alert { padding: var(--space-3) var(--space-4); border-radius: var(--radius-panel); border: 1px solid var(--border); background: var(--surface-raised); }
+.ui-alert__title { display: block; color: var(--text-strong); }
+.ui-alert--danger { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+.ui-alert--success { background: var(--success-soft); border-color: var(--success); }
+.ui-alert--info { background: var(--surface-muted); border-color: var(--info); }
+
+.ui-badge { display: inline-block; padding: 0 var(--space-2); border-radius: 999px; font: 600 var(--type-xs)/1.8 var(--font-ui); background: var(--surface-muted); color: var(--text); }
+.ui-badge--accent { background: var(--accent-soft); color: var(--accent-hover); }
+.ui-badge--success { background: var(--success-soft); color: var(--success); }
+.ui-badge--danger { background: var(--danger-soft); color: var(--danger); }
+.ui-badge--info { background: var(--surface-muted); color: var(--info); }
+
+.ui-field { display: grid; gap: var(--space-1); }
+.ui-field__label { font-weight: 600; color: var(--text-strong); }
+.ui-input { padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); border: 1px solid var(--border-strong); background: var(--surface-raised); color: var(--text-strong); font: var(--type-body) var(--font-ui); }
+.ui-input[aria-invalid="true"] { border-color: var(--danger); }
+.ui-field__help { margin: 0; font-size: var(--type-sm); color: var(--muted); }
+.ui-field__error { margin: 0; font-size: var(--type-sm); color: var(--danger); }
+
+.ui-table { width: 100%; border-collapse: collapse; background: var(--surface-raised); border-radius: var(--radius-panel); box-shadow: var(--shadow); overflow: hidden; }
+.ui-table th, .ui-table td { padding: var(--space-3) var(--space-4); text-align: left; border-bottom: 1px solid var(--border); }
+.ui-table th { font: 600 var(--type-sm)/1.3 var(--font-ui); color: var(--muted); background: var(--surface); }
+.ui-table__empty { color: var(--muted); text-align: center; padding: var(--space-6); }
+
+@media (max-width: 720px) {
+  .ui-shell { grid-template-columns: 1fr; }
+  .ui-sidebar { border-right: 0; border-bottom: 1px solid var(--border); overflow-x: auto; }
+  .ui-sidebar ul { grid-auto-flow: column; justify-content: start; }
+  .ui-topbar, .ui-content { padding-left: var(--space-4); padding-right: var(--space-4); }
+}
