@@ -1,0 +1,123 @@
+package ui
+
+// Button renders a button, or a link styled as a button when Href is set.
+templ Button(p ButtonProps) {
+	if p.Href != "" {
+		<a href={ p.Href } class={ buttonClass(p.Kind) }>{ p.Label }</a>
+	} else {
+		<button type={ buttonType(p.Type) } class={ buttonClass(p.Kind) } disabled?={ p.Disabled }>{ p.Label }</button>
+	}
+}
+
+// Alert renders a status or validation message. Errors use role alert so screen readers announce them.
+templ Alert(p AlertProps) {
+	<div role="alert" class={ "ui-alert", "ui-alert--" + string(p.Tone) }>
+		if p.Title != "" {
+			<strong class="ui-alert__title">{ p.Title }</strong>
+		}
+		<p class="ui-alert__message">{ p.Message }</p>
+	</div>
+}
+
+// Badge renders a short status label.
+templ Badge(p BadgeProps) {
+	<span class={ "ui-badge", "ui-badge--" + string(p.Tone) }>{ p.Label }</span>
+}
+
+// Field renders a labelled text input. Help and error are linked to the input for assistive technology.
+templ Field(p FieldProps) {
+	<div class="ui-field">
+		<label for={ p.Name } class="ui-field__label">{ p.Label }</label>
+		if p.Error != "" {
+			<input type={ fieldType(p.Type) } id={ p.Name } name={ p.Name } value={ p.Value } required?={ p.Required } aria-invalid="true" aria-describedby={ p.Name + "-error" } class="ui-input"/>
+			<p id={ p.Name + "-error" } class="ui-field__error">{ p.Error }</p>
+		} else {
+			<input type={ fieldType(p.Type) } id={ p.Name } name={ p.Name } value={ p.Value } required?={ p.Required } class="ui-input"/>
+		}
+		if p.Help != "" {
+			<p class="ui-field__help">{ p.Help }</p>
+		}
+	</div>
+}
+
+// Table renders a data table. An empty table shows a single message row.
+templ Table(p TableProps) {
+	<table class="ui-table">
+		<thead>
+			<tr>
+				for _, c := range p.Columns {
+					<th scope="col">{ c }</th>
+				}
+			</tr>
+		</thead>
+		<tbody>
+			if len(p.Rows) == 0 {
+				<tr><td colspan={ columnCount(p.Columns) } class="ui-table__empty">No records</td></tr>
+			}
+			for _, r := range p.Rows {
+				<tr>
+					for _, c := range r.Cells {
+						<td>
+							if c.Href != "" {
+								<a href={ c.Href }>{ c.Text }</a>
+							} else {
+								{ c.Text }
+							}
+						</td>
+					}
+				</tr>
+			}
+		</tbody>
+	</table>
+}
+
+// Shell renders the page frame. The theme is set on the root element only when it is explicit;
+// otherwise the head script follows the stored choice or the system preference.
+templ Shell(p ShellProps) {
+	<!DOCTYPE html>
+	<html lang="en" if p.Theme != "" { data-theme={ p.Theme } }>
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ p.Title }</title>
+			<link rel="stylesheet" href="/admin/assets/tokens.css"/>
+			<link rel="stylesheet" href="/admin/assets/components.css"/>
+			<script>
+				(function () {
+					var t = localStorage.getItem("umlaut-theme");
+					if (!t) { t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
+					document.documentElement.setAttribute("data-theme", t);
+				})();
+			</script>
+		</head>
+		<body>
+			<div class="ui-shell">
+				<aside class="ui-sidebar">
+					<nav aria-label="Main">
+						<ul>
+							for _, n := range p.Nav {
+								<li>
+									if n.Active {
+										<a href={ n.Href } aria-current="page">{ n.Label }</a>
+									} else {
+										<a href={ n.Href }>{ n.Label }</a>
+									}
+								</li>
+							}
+						</ul>
+					</nav>
+				</aside>
+				<main class="ui-main">
+					<header class="ui-topbar">
+						<h1 class="ui-topbar__title">{ p.Title }</h1>
+					</header>
+					<div class="ui-content">
+						if p.Body != nil {
+							@p.Body
+						}
+					</div>
+				</main>
+			</div>
+		</body>
+	</html>
+}

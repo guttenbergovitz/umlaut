@@ -60,3 +60,13 @@ tasks:
   check:
     desc: Run every quality gate
     deps: [fmt, vet, lint, test, vuln]
+
+  ui:tokens:
+    desc: Copy the shared design tokens into the admin UI kit (path overridable with UMLAUT_UI_TOKENS)
+    cmds:
+      - cp "${UMLAUT_UI_TOKENS:-../guttenbergovitz-ui/tokens/tokens.css}" internal/ui/assets/tokens.css
+
+  ui:generate:
+    desc: Generate templ components in internal/ui (the generated files are committed)
+    cmds:
+      - templ generate ./internal/ui
