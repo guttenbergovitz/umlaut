@@ -1,44 +1,37 @@
-// Package ui is the admin UI kit: templ components, layout and static assets. It imports no
+// Package ui is the admin UI kit. It renders the same markup and loads the same stylesheets and
+// scripts as the reference admin, so the two look and behave alike (ADR 0018). It imports no
 // domain or admin package (ADR 0017); callers pass plain values.
 package ui
 
 import "github.com/a-h/templ"
 
-// Tone colours a badge or an alert.
+// ButtonVariant is the emphasis of a button, as the reference's button-* classes.
+type ButtonVariant string
+
+const (
+	ButtonPrimary   ButtonVariant = "primary"
+	ButtonSecondary ButtonVariant = "secondary"
+	ButtonDanger    ButtonVariant = "danger"
+)
+
+// Tone is the colour of a badge. Neutral has no modifier class.
 type Tone string
 
 const (
-	Neutral Tone = "neutral"
+	Neutral Tone = ""
 	Accent  Tone = "accent"
 	Success Tone = "success"
 	Danger  Tone = "danger"
-	Info    Tone = "info"
-)
-
-// ButtonKind chooses a button's emphasis.
-type ButtonKind string
-
-const (
-	ButtonPrimary   ButtonKind = "primary"
-	ButtonSecondary ButtonKind = "secondary"
-	ButtonDanger    ButtonKind = "danger"
-	ButtonGhost     ButtonKind = "ghost"
 )
 
 // ButtonProps describes a button, or a link styled as one when Href is set.
 type ButtonProps struct {
 	Label    string
-	Kind     ButtonKind
-	Type     string
-	Href     string
+	Variant  ButtonVariant
+	Symbol   string
+	Submit   bool
 	Disabled bool
-}
-
-// AlertProps describes a validation or status message.
-type AlertProps struct {
-	Tone    Tone
-	Title   string
-	Message string
+	Href     string
 }
 
 // BadgeProps describes a short status label.
@@ -47,45 +40,73 @@ type BadgeProps struct {
 	Tone  Tone
 }
 
-// FieldProps describes a labelled text input with help and an error.
-type FieldProps struct {
-	Name     string
-	Label    string
+// AlertProps describes an alert. Classes are trusted modifiers appended to "alert".
+type AlertProps struct {
+	Message string
+	Classes string
+}
+
+// TextFieldProps describes a labelled text input with help and errors, as the reference fields.
+type TextFieldProps struct {
+	ID       string
+	Caption  string
 	Type     string
 	Value    string
+	Classes  string
 	Help     string
-	Error    string
+	Errors   []string
 	Required bool
 }
 
-// Cell is one table cell; a link when Href is set.
-type Cell struct {
-	Text string
-	Href string
+// PanelProps describes a titled panel. Body is trusted markup from the caller.
+type PanelProps struct {
+	ID    string
+	Title string
+	Meta  string
+	Body  templ.Component
 }
 
-// Row is one table row.
-type Row struct {
-	Cells []Cell
-}
-
-// TableProps describes a data table.
+// TableProps describes a data table. Body is the trusted row markup from the caller.
 type TableProps struct {
-	Columns []string
-	Rows    []Row
+	Class   string
+	Headers []string
+	Body    templ.Component
 }
 
-// NavItem is one sidebar destination.
-type NavItem struct {
+// NavLink is one destination in the sidebar.
+type NavLink struct {
 	Label  string
 	Href   string
+	Icon   string
 	Active bool
 }
 
-// ShellProps describes the page frame: head, sidebar, top bar and content.
-type ShellProps struct {
+// NavGroup is a collapsible group of destinations in the sidebar.
+type NavGroup struct {
+	Heading string
+	Icon    string
+	Active  bool
+	Items   []NavLink
+}
+
+// DocumentProps describes the bare page: head, stylesheets, scripts and body.
+type DocumentProps struct {
 	Title string
-	Theme string
-	Nav   []NavItem
+	Body  templ.Component
+}
+
+// ShellProps describes a signed-in page: sidebar navigation, top bar and content. CSRF is the
+// session token for the sign-out form; an empty token leaves the footer without it.
+type ShellProps struct {
+	Title   string
+	Nav     []NavGroup
+	Account NavLink
+	CSRF    string
+	Body    templ.Component
+}
+
+// LoginProps describes the sign-in page. Error is shown above the form; Body is the caller's form.
+type LoginProps struct {
+	Error string
 	Body  templ.Component
 }

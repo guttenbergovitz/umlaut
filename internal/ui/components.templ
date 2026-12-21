@@ -1,123 +1,141 @@
 package ui
 
-// Button renders a button, or a link styled as a button when Href is set.
+// Icon renders a reference icon by name.
+templ Icon(name string) {
+	@templ.Raw(iconHTML(name))
+}
+
+// ThemeToggle is the colour-theme control: one button per theme.
+templ ThemeToggle() {
+	<span class="theme-controls" role="group" aria-label="Colour theme">
+		<button class="theme-toggle" type="button" data-theme-choice="royal" aria-pressed="true" aria-label="Royal theme" title="Royal theme">@Icon("crown")</button>
+		<button class="theme-toggle" type="button" data-theme-choice="dark" aria-pressed="false" aria-label="Dark theme" title="Dark theme">@Icon("moon")</button>
+		<button class="theme-toggle" type="button" data-theme-choice="light" aria-pressed="false" aria-label="Light theme" title="Light theme">@Icon("sun")</button>
+	</span>
+}
+
+// Button renders a button, or a link styled as one when Href is set.
 templ Button(p ButtonProps) {
 	if p.Href != "" {
-		<a href={ p.Href } class={ buttonClass(p.Kind) }>{ p.Label }</a>
+		<a class={ buttonClass(p.Variant) } href={ templ.SafeURL(p.Href) }><span>{ p.Label }</span></a>
+	} else if p.Disabled {
+		<button class={ buttonClass(p.Variant) } type={ buttonType(p.Submit) } disabled>@Icon(p.Symbol)<span>{ p.Label }</span></button>
 	} else {
-		<button type={ buttonType(p.Type) } class={ buttonClass(p.Kind) } disabled?={ p.Disabled }>{ p.Label }</button>
+		<button class={ buttonClass(p.Variant) } type={ buttonType(p.Submit) }>@Icon(p.Symbol)<span>{ p.Label }</span></button>
 	}
 }
 
-// Alert renders a status or validation message. Errors use role alert so screen readers announce them.
+// Badge renders a status label.
+templ Badge(p BadgeProps) {
+	<span class={ badgeClass(p.Tone) }>{ p.Label }</span>
+}
+
+// Alert renders a message with the alert icon, announced by assistive technology.
 templ Alert(p AlertProps) {
-	<div role="alert" class={ "ui-alert", "ui-alert--" + string(p.Tone) }>
-		if p.Title != "" {
-			<strong class="ui-alert__title">{ p.Title }</strong>
-		}
-		<p class="ui-alert__message">{ p.Message }</p>
+	<div class={ "alert" + p.Classes } role="alert">
+		@Icon("alert")
+		<p>{ p.Message }</p>
 	</div>
 }
 
-// Badge renders a short status label.
-templ Badge(p BadgeProps) {
-	<span class={ "ui-badge", "ui-badge--" + string(p.Tone) }>{ p.Label }</span>
+// ValidationAlert lists the errors of a form that was not saved.
+templ ValidationAlert(errors []string) {
+	<div class="alert" role="alert">
+		@Icon("alert")
+		<div>
+			<h2>Please correct these errors</h2>
+			<ul>
+				for _, e := range errors {
+					<li>{ e }</li>
+				}
+			</ul>
+		</div>
+	</div>
 }
 
-// Field renders a labelled text input. Help and error are linked to the input for assistive technology.
-templ Field(p FieldProps) {
-	<div class="ui-field">
-		<label for={ p.Name } class="ui-field__label">{ p.Label }</label>
-		if p.Error != "" {
-			<input type={ fieldType(p.Type) } id={ p.Name } name={ p.Name } value={ p.Value } required?={ p.Required } aria-invalid="true" aria-describedby={ p.Name + "-error" } class="ui-input"/>
-			<p id={ p.Name + "-error" } class="ui-field__error">{ p.Error }</p>
+// TextField renders a labelled text input. Errors and help are linked to the input.
+templ TextField(p TextFieldProps) {
+	<div class={ "field" + p.Classes }>
+		<label class="field-label" for={ p.ID }>{ p.Caption }</label>
+		if len(p.Errors) > 0 {
+			<input type={ p.Type } id={ p.ID } name={ p.ID } value={ p.Value } class="ui-input" aria-invalid="true" aria-describedby={ describedBy(p.ID, p.Help, p.Errors) }/>
+			<ul class="field__errors" id={ p.ID + "-error" }>
+				for _, e := range p.Errors {
+					<li>{ e }</li>
+				}
+			</ul>
 		} else {
-			<input type={ fieldType(p.Type) } id={ p.Name } name={ p.Name } value={ p.Value } required?={ p.Required } class="ui-input"/>
+			<input type={ p.Type } id={ p.ID } name={ p.ID } value={ p.Value } class="ui-input" aria-describedby={ describedBy(p.ID, p.Help, nil) }/>
 		}
 		if p.Help != "" {
-			<p class="ui-field__help">{ p.Help }</p>
+			<p class="field-note field-help" id={ p.ID + "-help" }>{ p.Help }</p>
 		}
 	</div>
 }
 
-// Table renders a data table. An empty table shows a single message row.
-templ Table(p TableProps) {
-	<table class="ui-table">
+// Panel renders a titled section.
+templ Panel(p PanelProps) {
+	<section class="panel" aria-labelledby={ p.ID }>
+		<div class="panel-header">
+			<h2 id={ p.ID }>{ p.Title }</h2>
+			if p.Meta != "" {
+				<span>{ p.Meta }</span>
+			}
+		</div>
+		if p.Body != nil {
+			@p.Body
+		}
+	</section>
+}
+
+// DataTable renders a table, inside a scroll wrapper when it carries the ui-table class.
+templ DataTable(p TableProps) {
+	if hasClass(p.Class, "ui-table") {
+		<div class="ui-table-scroll">
+			@table(p)
+		</div>
+	} else {
+		@table(p)
+	}
+}
+
+templ table(p TableProps) {
+	<table class={ p.Class }>
 		<thead>
 			<tr>
-				for _, c := range p.Columns {
-					<th scope="col">{ c }</th>
+				for _, h := range p.Headers {
+					<th scope="col">{ h }</th>
 				}
 			</tr>
 		</thead>
 		<tbody>
-			if len(p.Rows) == 0 {
-				<tr><td colspan={ columnCount(p.Columns) } class="ui-table__empty">No records</td></tr>
-			}
-			for _, r := range p.Rows {
-				<tr>
-					for _, c := range r.Cells {
-						<td>
-							if c.Href != "" {
-								<a href={ c.Href }>{ c.Text }</a>
-							} else {
-								{ c.Text }
-							}
-						</td>
-					}
-				</tr>
+			if p.Body != nil {
+				@p.Body
 			}
 		</tbody>
 	</table>
 }
 
-// Shell renders the page frame. The theme is set on the root element only when it is explicit;
-// otherwise the head script follows the stored choice or the system preference.
-templ Shell(p ShellProps) {
-	<!DOCTYPE html>
-	<html lang="en" if p.Theme != "" { data-theme={ p.Theme } }>
+// Document renders the bare page: head, stylesheets, the theme script and scripts.
+templ Document(p DocumentProps) {
+	@templ.Raw("<!doctype html>")
+	<html lang="en" data-theme-key="umlaut-theme">
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
-			<title>{ p.Title }</title>
-			<link rel="stylesheet" href="/admin/assets/tokens.css"/>
+			<meta name="color-scheme" content="dark light"/>
+			<title>{ p.Title } · Umlaut</title>
+			<link rel="icon" href="/admin/assets/favicon.svg" type="image/svg+xml"/>
+			<link rel="stylesheet" href="/admin/assets/admin.css"/>
 			<link rel="stylesheet" href="/admin/assets/components.css"/>
-			<script>
-				(function () {
-					var t = localStorage.getItem("umlaut-theme");
-					if (!t) { t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
-					document.documentElement.setAttribute("data-theme", t);
-				})();
-			</script>
+			@templ.Raw(themeScript)
+			<script src="/admin/assets/admin.js" defer></script>
+			<script src="/admin/assets/components.js" defer></script>
 		</head>
 		<body>
-			<div class="ui-shell">
-				<aside class="ui-sidebar">
-					<nav aria-label="Main">
-						<ul>
-							for _, n := range p.Nav {
-								<li>
-									if n.Active {
-										<a href={ n.Href } aria-current="page">{ n.Label }</a>
-									} else {
-										<a href={ n.Href }>{ n.Label }</a>
-									}
-								</li>
-							}
-						</ul>
-					</nav>
-				</aside>
-				<main class="ui-main">
-					<header class="ui-topbar">
-						<h1 class="ui-topbar__title">{ p.Title }</h1>
-					</header>
-					<div class="ui-content">
-						if p.Body != nil {
-							@p.Body
-						}
-					</div>
-				</main>
-			</div>
+			if p.Body != nil {
+				@p.Body
+			}
 		</body>
 	</html>
 }
