@@ -56,6 +56,8 @@ type Content interface {
 	Update(ctx context.Context, typ, id string, data map[string]any) (content.Record, error)
 	Publish(ctx context.Context, typ, id string) (content.Record, error)
 	Unpublish(ctx context.Context, typ, id string) (content.Record, error)
+	Delete(ctx context.Context, typ, id string) error
+	Discard(ctx context.Context, typ, id string) (content.Record, error)
 }
 
 // session is the signed-in state a page needs, carried in the request context.

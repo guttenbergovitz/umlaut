@@ -25,6 +25,21 @@ templ editorPanel(v editorView) {
 					@ui.Button(ui.ButtonProps{Label: v.PublishLabel, Variant: ui.ButtonSecondary, Submit: true})
 				</form>
 			}
+			if v.CanDiscard {
+				<form method="post" action={ templ.SafeURL(v.DiscardAction) } class="discard-form">
+					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+					@ui.Button(ui.ButtonProps{Label: "Discard changes", Variant: ui.ButtonSecondary, Submit: true})
+				</form>
+			}
+			if v.CanDuplicate {
+				@ui.Button(ui.ButtonProps{Label: "Duplicate", Variant: ui.ButtonSecondary, Symbol: "plus", Href: v.DuplicateHref})
+			}
+			if v.CanDelete {
+				<form method="post" action={ templ.SafeURL(v.DeleteAction) } class="delete-form">
+					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+					@ui.Button(ui.ButtonProps{Label: "Delete", Variant: ui.ButtonDanger, Symbol: "trash", Submit: true})
+				</form>
+			}
 		</div>
 	}
 	@editorForm(v)
