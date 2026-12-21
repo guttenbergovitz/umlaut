@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -45,12 +46,28 @@ type editorView struct {
 	CSRF     string
 	Fields   []editorField
 	Problems []string
+	// ShowStatus and the fields after it are set for a saved record: its status and the control that
+	// changes it, when the viewer may publish.
+	ShowStatus    bool
+	Published     bool
+	CanPublish    bool
+	PublishAction string
+	PublishLabel  string
+	CanDiscard    bool
+	DiscardAction string
+	CanDelete     bool
+	DeleteAction  string
+	CanDuplicate  bool
+	DuplicateHref string
 	// Saveable is false when the viewer may read a record but not change it; the fields are then
 	// read-only and the save button is left out.
 	Saveable bool
 }
 
 // newRecordForm shows an empty form for a new record of a type.
+//
+// With ?from=<id> the form starts as a copy of that record, the way a duplicate does. Slug fields
+// are left empty, so the copy gets its own slug.
 func (h *handler) newRecordForm(w http.ResponseWriter, r *http.Request) {
 	s := sessionFrom(r.Context())
 	typ := r.PathValue("type")
@@ -59,8 +76,34 @@ func (h *handler) newRecordForm(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, typ, err)
 		return
 	}
-	v := newEditorView(t.coll, t.rules, "New "+typ, "/admin/"+typ+"/new", s.csrf, nil, nil)
+	var raw map[string]string
+	if from := r.URL.Query().Get("from"); from != "" {
+		source, err := h.loadTarget(r.Context(), s, typ, identity.ActionRead)
+		if err != nil {
+			h.fail(w, r, typ, err)
+			return
+		}
+		rec, err := h.recordOf(r.Context(), source, from)
+		if err != nil {
+			h.fail(w, r, typ, err)
+			return
+		}
+		raw = duplicateValues(t.coll, rec)
+	}
+	v := newEditorView(t.coll, t.rules, "New "+typ, "/admin/"+typ+"/new", s.csrf, raw, nil)
 	h.page(w, r, http.StatusOK, typ, typ, editorBody(v))
+}
+
+// duplicateValues is the text of a record's fields for a copy: every field but slugs, which must
+// be unique.
+func duplicateValues(coll schema.Collection, rec content.Record) map[string]string {
+	out := recordValues(coll, rec)
+	for name, f := range coll.Fields {
+		if f.Type == schema.Slug {
+			delete(out, name)
+		}
+	}
+	return out
 }
 
 // createRecord saves a new record owned by the viewer, or shows the form again with the errors.
@@ -106,12 +149,29 @@ func (h *handler) recordForm(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, typ, err)
 		return
 	}
-	canEdit, err := h.canUpdate(r.Context(), t, rec)
+	canEdit, err := h.canAct(r.Context(), t, rec, identity.ActionUpdate)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	canPublish, err := h.canAct(r.Context(), t, rec, identity.ActionPublish)
 	if err != nil {
 		h.fail(w, r, typ, err)
 		return
 	}
 	v := newEditorView(t.coll, t.rules, label(t.coll, rec, t.rules), "/admin/"+typ+"/"+id, s.csrf, recordValues(t.coll, rec), nil)
+	v.setStatus("/admin/"+typ+"/"+id, rec.Published, canPublish)
+	canDelete, err := h.canAct(r.Context(), t, rec, identity.ActionDelete)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	canDuplicate, err := h.canCreate(r.Context(), t)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	v.setActions(typ, id, canEdit, canDelete, canDuplicate)
 	if !canEdit {
 		v.Saveable = false
 		for i := range v.Fields {
@@ -295,4 +355,37 @@ func inputType(kind schema.FieldType) string {
 	default:
 		return "text"
 	}
+}
+
+// setStatus fills in the status and publish control of a saved record. The control posts to the
+// publish route when the record is a draft and to the unpublish route when it is live.
+func (v *editorView) setStatus(recordPath string, published, canPublish bool) {
+	v.ShowStatus = true
+	v.Published = published
+	v.CanPublish = canPublish
+	v.PublishAction, v.PublishLabel = recordPath+"/publish", "Publish"
+	if published {
+		v.PublishAction, v.PublishLabel = recordPath+"/unpublish", "Unpublish"
+	}
+}
+
+// setActions fills in the record's other controls: discard changes (needs update), delete, and
+// duplicate (needs create).
+func (v *editorView) setActions(typ, id string, canDiscard, canDelete, canDuplicate bool) {
+	recordPath := "/admin/" + typ + "/" + id
+	v.CanDiscard = canDiscard
+	v.DiscardAction = recordPath + "/discard"
+	v.CanDelete = canDelete
+	v.DeleteAction = recordPath + "/delete"
+	v.CanDuplicate = canDuplicate
+	v.DuplicateHref = "/admin/" + typ + "/new?from=" + url.QueryEscape(id)
+}
+
+// canCreate says whether the viewer may create records of the target type.
+func (h *handler) canCreate(ctx context.Context, t target) (bool, error) {
+	scope, err := h.accounts.Scope(ctx, t.s.user, t.typ, identity.ActionCreate)
+	if err != nil {
+		return false, fmt.Errorf("create scope of %s: %w", t.typ, err)
+	}
+	return scope != identity.ScopeNone, nil
 }

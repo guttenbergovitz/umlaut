@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.0
+
+Admin panel: publish, discard, delete and duplicate from the record page. Pre-1.0: the API and the content model may still change between minor versions.
+
+### Features
+
+- delete, discard and duplicate from the record page (`c23e3c5`)
+- publish and unpublish from the record editor (`76967c6`)
+
 ## v0.1.0
 
 First release. Pre-1.0: the API and the content model may still change between minor versions.

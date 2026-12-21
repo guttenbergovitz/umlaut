@@ -7,7 +7,42 @@ import (
 
 // editorBody is the record form inside its panel.
 templ editorBody(v editorView) {
-	@ui.Panel(ui.PanelProps{ID: "editor", Title: v.Heading, Body: editorForm(v)})
+	@ui.Panel(ui.PanelProps{ID: "editor", Title: v.Heading, Body: editorPanel(v)})
+}
+
+// editorPanel is the status and publish control of a saved record, then the form.
+templ editorPanel(v editorView) {
+	if v.ShowStatus {
+		<div class="editor-status">
+			if v.Published {
+				@ui.Badge(ui.BadgeProps{Label: "Published", Tone: ui.Success})
+			} else {
+				@ui.Badge(ui.BadgeProps{Label: "Draft"})
+			}
+			if v.CanPublish {
+				<form method="post" action={ templ.SafeURL(v.PublishAction) } class="publish-form">
+					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+					@ui.Button(ui.ButtonProps{Label: v.PublishLabel, Variant: ui.ButtonSecondary, Submit: true})
+				</form>
+			}
+			if v.CanDiscard {
+				<form method="post" action={ templ.SafeURL(v.DiscardAction) } class="discard-form">
+					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+					@ui.Button(ui.ButtonProps{Label: "Discard changes", Variant: ui.ButtonSecondary, Submit: true})
+				</form>
+			}
+			if v.CanDuplicate {
+				@ui.Button(ui.ButtonProps{Label: "Duplicate", Variant: ui.ButtonSecondary, Symbol: "plus", Href: v.DuplicateHref})
+			}
+			if v.CanDelete {
+				<form method="post" action={ templ.SafeURL(v.DeleteAction) } class="delete-form">
+					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+					@ui.Button(ui.ButtonProps{Label: "Delete", Variant: ui.ButtonDanger, Symbol: "trash", Submit: true})
+				</form>
+			}
+		</div>
+	}
+	@editorForm(v)
 }
 
 templ editorForm(v editorView) {
