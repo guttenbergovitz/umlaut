@@ -26,6 +26,8 @@ type ListQuery struct {
 	Sort string
 	// Desc reverses the order.
 	Desc bool
+	// OwnedBy keeps only records created by this user. Empty keeps every record.
+	OwnedBy string
 	// Limit is the page size. Zero means DefaultLimit.
 	Limit int
 	// Cursor is the NextCursor of the previous page, or empty for the first page.
@@ -116,6 +118,9 @@ func (s *Service) ListPage(ctx context.Context, typ string, publicOnly bool, q L
 	matched := make([]Record, 0, len(all))
 	for _, rec := range all {
 		if publicOnly && !rec.Published {
+			continue
+		}
+		if q.OwnedBy != "" && rec.CreatedBy != q.OwnedBy {
 			continue
 		}
 		if matchesFilter(rec, typed) {

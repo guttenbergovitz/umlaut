@@ -34,6 +34,11 @@ func NewService(model *schema.Model, repo Repository) *Service {
 
 // Create validates data against the collection and stores it as a draft.
 func (s *Service) Create(ctx context.Context, typ string, data map[string]any) (Record, error) {
+	return s.CreateOwned(ctx, typ, data, "")
+}
+
+// CreateOwned creates a record and records owner as its creator (ADR 0078 of the reference).
+func (s *Service) CreateOwned(ctx context.Context, typ string, data map[string]any, owner string) (Record, error) {
 	coll, err := s.collection(typ)
 	if err != nil {
 		return Record{}, err
@@ -41,7 +46,7 @@ func (s *Service) Create(ctx context.Context, typ string, data map[string]any) (
 	if verr := checkData(coll, data); verr != nil {
 		return Record{}, verr
 	}
-	return s.repo.Insert(ctx, Record{Type: typ, Data: data})
+	return s.repo.Insert(ctx, Record{Type: typ, Data: data, CreatedBy: owner})
 }
 
 // Update replaces the data of an existing record. The ID and the published state are
