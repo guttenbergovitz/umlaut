@@ -20,4 +20,5 @@ func TestIdentityContract(t *testing.T) {
 	}
 	identitycontract.Run(t, newRepo)
 	identitycontract.RunRoles(t, newRepo)
+	identitycontract.RunFields(t, newRepo)
 }

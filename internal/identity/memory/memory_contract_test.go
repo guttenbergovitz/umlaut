@@ -12,4 +12,5 @@ func TestMemoryRepositoryContract(t *testing.T) {
 	newRepo := func(t *testing.T) identity.Repository { return memory.New() }
 	contracttest.Run(t, newRepo)
 	contracttest.RunRoles(t, newRepo)
+	contracttest.RunFields(t, newRepo)
 }

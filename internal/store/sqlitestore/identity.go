@@ -288,6 +288,9 @@ func (s *identityStore) DeleteRole(ctx context.Context, slug string) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM role_grants WHERE role = ?`, slug); err != nil {
 		return fmt.Errorf("delete grants: %w", err)
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM role_field_rules WHERE role = ?`, slug); err != nil {
+		return fmt.Errorf("delete field rules: %w", err)
+	}
 	return tx.Commit()
 }
 
@@ -314,6 +317,42 @@ func (s *identityStore) Grants(ctx context.Context, role, typ string) (map[ident
 			return nil, err
 		}
 		out[identity.Action(a)] = identity.Scope(sc)
+	}
+	return out, rows.Err()
+}
+
+// fieldSchema holds per-field rules for a role and content type (ADR 0078 of the reference).
+const fieldSchema = `CREATE TABLE IF NOT EXISTS role_field_rules (
+	role  TEXT NOT NULL,
+	type  TEXT NOT NULL,
+	field TEXT NOT NULL,
+	rule  TEXT NOT NULL,
+	PRIMARY KEY (role, type, field)
+)`
+
+func (s *identityStore) SetFieldRule(ctx context.Context, role, typ, field string, rule identity.FieldRule) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO role_field_rules (role, type, field, rule) VALUES (?, ?, ?, ?)
+		ON CONFLICT(role, type, field) DO UPDATE SET rule = excluded.rule`,
+		role, typ, field, string(rule))
+	if err != nil {
+		return fmt.Errorf("set field rule: %w", err)
+	}
+	return nil
+}
+
+func (s *identityStore) FieldRules(ctx context.Context, role, typ string) (map[string]identity.FieldRule, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT field, rule FROM role_field_rules WHERE role = ? AND type = ?`, role, typ)
+	if err != nil {
+		return nil, fmt.Errorf("field rules: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]identity.FieldRule{}
+	for rows.Next() {
+		var f, rule string
+		if err := rows.Scan(&f, &rule); err != nil {
+			return nil, err
+		}
+		out[f] = identity.FieldRule(rule)
 	}
 	return out, rows.Err()
 }

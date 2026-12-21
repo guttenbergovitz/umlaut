@@ -86,4 +86,8 @@ type Repository interface {
 	SetGrant(ctx context.Context, role, typ string, act Action, scope Scope) error
 	// Grants returns the grants of a role on one content type.
 	Grants(ctx context.Context, role, typ string) (map[Action]Scope, error)
+	// SetFieldRule sets the rule of one field for a role on one content type.
+	SetFieldRule(ctx context.Context, role, typ, field string, rule FieldRule) error
+	// FieldRules returns the rules of a role on one content type. Fields without a rule are editable.
+	FieldRules(ctx context.Context, role, typ string) (map[string]FieldRule, error)
 }
