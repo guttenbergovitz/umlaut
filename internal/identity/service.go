@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"regexp"
 	"sync"
 	"unicode/utf8"
 
@@ -22,7 +23,17 @@ var (
 	ErrLastAdmin           = errors.New("the last active administrator cannot be disabled or demoted")
 	ErrUnknownRole         = errors.New("unknown role")
 	ErrWeakPassword        = errors.New("password is too short")
+	ErrInvalidRole         = errors.New("role slug must be lower-case letters, digits or underscores")
+	ErrBuiltinRole         = errors.New("built-in roles cannot be deleted")
+	ErrRoleInUse           = errors.New("the role still has users")
+	ErrAdminFixed          = errors.New("the administrator's access is fixed")
+	ErrUnknownAction       = errors.New("unknown action")
+	ErrUnknownScope        = errors.New("unknown scope")
+	ErrScopeUnsupported    = errors.New("the own scope needs record ownership, which is not built yet")
+	ErrUnknownType         = errors.New("content type is required")
 )
+
+var roleSlug = regexp.MustCompile(`^[a-z][a-z0-9_]{1,39}$`)
 
 // MinPasswordLength is the shortest accepted password, counted in characters.
 const MinPasswordLength = 12
@@ -55,15 +66,15 @@ func (s *Service) Bootstrap(ctx context.Context, login, pw string) (User, error)
 
 // CreateUser adds a user. The actor must hold users.manage, checked against the stored row.
 func (s *Service) CreateUser(ctx context.Context, actor User, login, pw, role string) (User, error) {
-	if err := s.authorise(ctx, actor, PermUsersManage); err != nil {
+	if err := s.authorise(ctx, actor); err != nil {
 		return User{}, err
 	}
 	return s.create(ctx, login, pw, role)
 }
 
 func (s *Service) create(ctx context.Context, login, pw, role string) (User, error) {
-	if !knownRole(role) {
-		return User{}, ErrUnknownRole
+	if err := s.checkRole(ctx, role); err != nil {
+		return User{}, err
 	}
 	if utf8.RuneCountInString(pw) < MinPasswordLength {
 		return User{}, ErrWeakPassword
@@ -105,7 +116,7 @@ func (s *Service) dummyHash() string {
 
 // SetStatus enables or disables a user. The actor must hold users.manage.
 func (s *Service) SetStatus(ctx context.Context, actor User, userID string, status Status) error {
-	if err := s.authorise(ctx, actor, PermUsersManage); err != nil {
+	if err := s.authorise(ctx, actor); err != nil {
 		return err
 	}
 	target, err := s.repo.GetUser(ctx, userID)
@@ -121,11 +132,11 @@ func (s *Service) SetStatus(ctx context.Context, actor User, userID string, stat
 
 // SetRole changes a user's role. The actor must hold users.manage.
 func (s *Service) SetRole(ctx context.Context, actor User, userID, role string) error {
-	if err := s.authorise(ctx, actor, PermUsersManage); err != nil {
+	if err := s.authorise(ctx, actor); err != nil {
 		return err
 	}
-	if !knownRole(role) {
-		return ErrUnknownRole
+	if err := s.checkRole(ctx, role); err != nil {
+		return err
 	}
 	target, err := s.repo.GetUser(ctx, userID)
 	if err != nil {
@@ -136,6 +147,116 @@ func (s *Service) SetRole(ctx context.Context, actor User, userID, role string) 
 	}
 	target.Role = role
 	return s.repo.UpdateUser(ctx, target)
+}
+
+// checkRole accepts a built-in role or a stored custom role.
+func (s *Service) checkRole(ctx context.Context, role string) error {
+	if isBuiltin(role) {
+		return nil
+	}
+	if _, err := s.repo.GetRole(ctx, role); err != nil {
+		return ErrUnknownRole
+	}
+	return nil
+}
+
+// CreateRole adds a custom role with no grants, so it denies everything until granted.
+func (s *Service) CreateRole(ctx context.Context, actor User, slug, name, description string) (Role, error) {
+	if err := s.authorise(ctx, actor); err != nil {
+		return Role{}, err
+	}
+	if !roleSlug.MatchString(slug) {
+		return Role{}, ErrInvalidRole
+	}
+	if isBuiltin(slug) {
+		return Role{}, ErrRoleExists
+	}
+	r := Role{Slug: slug, Name: name, Description: description}
+	if err := s.repo.CreateRole(ctx, r); err != nil {
+		return Role{}, err
+	}
+	return s.repo.GetRole(ctx, slug)
+}
+
+// DeleteRole removes a custom role. Built-in roles and roles that still have users stay.
+func (s *Service) DeleteRole(ctx context.Context, actor User, slug string) error {
+	if err := s.authorise(ctx, actor); err != nil {
+		return err
+	}
+	if isBuiltin(slug) {
+		return ErrBuiltinRole
+	}
+	users, err := s.repo.ListUsers(ctx)
+	if err != nil {
+		return err
+	}
+	for _, u := range users {
+		if u.Role == slug {
+			return ErrRoleInUse
+		}
+	}
+	return s.repo.DeleteRole(ctx, slug)
+}
+
+// SetGrant sets what a role may do with one content type. The administrator's access is
+// fixed, and the own scope waits for record ownership.
+func (s *Service) SetGrant(ctx context.Context, actor User, role, typ string, act Action, scope Scope) error {
+	if err := s.authorise(ctx, actor); err != nil {
+		return err
+	}
+	if role == "admin" {
+		return ErrAdminFixed
+	}
+	if err := s.checkRole(ctx, role); err != nil {
+		return err
+	}
+	if typ == "" {
+		return ErrUnknownType
+	}
+	if !act.valid() {
+		return ErrUnknownAction
+	}
+	if !scope.valid() {
+		return ErrUnknownScope
+	}
+	if scope == ScopeOwn {
+		return ErrScopeUnsupported
+	}
+	return s.repo.SetGrant(ctx, role, typ, act, scope)
+}
+
+// Scope says which records of a type a user may act on. It reads the user from storage,
+// so a disabled user has none, and an anonymous caller (zero user) has none.
+// The administrator has all. A built-in role uses its defaults unless a grant overrides
+// them. A custom role has only what it is granted.
+func (s *Service) Scope(ctx context.Context, u User, typ string, act Action) (Scope, error) {
+	if u.ID == "" {
+		return ScopeNone, nil
+	}
+	fresh, err := s.repo.GetUser(ctx, u.ID)
+	if errors.Is(err, ErrNotFound) {
+		return ScopeNone, nil
+	}
+	if err != nil {
+		return ScopeNone, err
+	}
+	if fresh.Status != StatusActive {
+		return ScopeNone, nil
+	}
+	if fresh.Role == "admin" {
+		return ScopeAll, nil
+	}
+	grants, err := s.repo.Grants(ctx, fresh.Role, typ)
+	if err != nil {
+		return ScopeNone, err
+	}
+	if sc, ok := grants[act]; ok {
+		return sc, nil
+	}
+	if sc, ok := builtinDefaults[fresh.Role][act]; ok {
+		return sc, nil
+	}
+	return ScopeNone, nil
 }
 
 func (s *Service) isLastActiveAdmin(ctx context.Context, u User) bool {
@@ -196,12 +317,12 @@ func (s *Service) RevokeOwnToken(ctx context.Context, plain string) error {
 }
 
 // authorise re-reads the actor from storage, so a user disabled a moment ago loses the right.
-func (s *Service) authorise(ctx context.Context, actor User, p Permission) error {
+func (s *Service) authorise(ctx context.Context, actor User) error {
 	fresh, err := s.repo.GetUser(ctx, actor.ID)
 	if err != nil {
 		return ErrForbidden
 	}
-	if !Can(fresh, p) {
+	if !Can(fresh, PermUsersManage) {
 		return ErrForbidden
 	}
 	return nil

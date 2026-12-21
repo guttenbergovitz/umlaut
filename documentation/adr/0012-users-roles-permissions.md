@@ -44,6 +44,14 @@ authors who see only their own records, field rules, and sign-in beyond a shared
   the start.
 - Enforcement lives in the application service, so REST, GraphQL and the admin UI agree.
 
+### Amendment (2026-12-21): reading drafts and built-in defaults
+
+Reading drafts is the `read` action with scope `all`, not a separate `content.read_drafts`
+permission. This follows the reference, where signed-in readers see drafts and anonymous callers
+see published records only. Built-in defaults follow the reference too: `editor` may create,
+read, update and publish; `viewer` may read. Custom roles start with no grants. Only the
+administrator manages users, roles and grants, and the administrator cannot be restricted.
+
 ### Agent access
 
 - Machine interface over JSON-RPC 2.0 with a personal token only. Modes `disabled`, `read_only`

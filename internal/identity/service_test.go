@@ -122,29 +122,6 @@ func TestLastActiveAdminCannotBeDisabledOrDemoted(t *testing.T) {
 	}
 }
 
-func TestPermissionsFollowTheRole(t *testing.T) {
-	cases := map[string][]identity.Permission{
-		"viewer": {identity.PermContentRead},
-		"editor": {identity.PermContentRead, identity.PermContentReadDrafts, identity.PermContentWrite, identity.PermContentPublish},
-		"admin": {identity.PermContentRead, identity.PermContentReadDrafts, identity.PermContentWrite,
-			identity.PermContentPublish, identity.PermUsersManage},
-	}
-	for role, allowed := range cases {
-		u := identity.User{Role: role, Status: identity.StatusActive}
-		for _, p := range allowed {
-			if !identity.Can(u, p) {
-				t.Errorf("%s should have %s", role, p)
-			}
-		}
-	}
-	if identity.Can(identity.User{Role: "editor", Status: identity.StatusActive}, identity.PermUsersManage) {
-		t.Error("editor must not manage users")
-	}
-	if identity.Can(identity.User{Role: "viewer", Status: identity.StatusDisabled}, identity.PermContentRead) {
-		t.Error("a disabled user has no permissions")
-	}
-}
-
 func TestOnlyAdminsCreateUsers(t *testing.T) {
 	ctx := context.Background()
 	svc, _ := newService(t)

@@ -1,37 +1,56 @@
 package identity
 
-// Permission is one capability a role grants (ADR 0012). Per-type scopes come later.
-type Permission string
+// Action is something a user does to a content type (ADR 0078 of the reference).
+type Action string
 
 const (
-	PermContentRead       Permission = "content.read"
-	PermContentReadDrafts Permission = "content.read_drafts"
-	PermContentWrite      Permission = "content.write"
-	PermContentPublish    Permission = "content.publish"
-	PermUsersManage       Permission = "users.manage"
+	ActionCreate  Action = "create"
+	ActionRead    Action = "read"
+	ActionUpdate  Action = "update"
+	ActionDelete  Action = "delete"
+	ActionPublish Action = "publish"
 )
 
-// builtinRoles lists what each built-in role may do. Custom roles are a later increment.
-var builtinRoles = map[string]map[Permission]bool{
-	"admin": {
-		PermContentRead: true, PermContentReadDrafts: true, PermContentWrite: true,
-		PermContentPublish: true, PermUsersManage: true,
-	},
-	"editor": {
-		PermContentRead: true, PermContentReadDrafts: true, PermContentWrite: true, PermContentPublish: true,
-	},
-	"viewer": {PermContentRead: true},
-}
-
-// Can reports whether an active user holds the permission through their role.
-func Can(u User, p Permission) bool {
-	if u.Status != StatusActive {
-		return false
+func (a Action) valid() bool {
+	switch a {
+	case ActionCreate, ActionRead, ActionUpdate, ActionDelete, ActionPublish:
+		return true
 	}
-	return builtinRoles[u.Role][p]
+	return false
 }
 
-func knownRole(role string) bool {
-	_, ok := builtinRoles[role]
-	return ok
+// Scope says which records of a type an action may touch.
+type Scope string
+
+const (
+	ScopeNone Scope = "none"
+	ScopeOwn  Scope = "own"
+	ScopeAll  Scope = "all"
+)
+
+func (s Scope) valid() bool {
+	return s == ScopeNone || s == ScopeOwn || s == ScopeAll
+}
+
+// Permission is a global capability, not tied to a content type.
+type Permission string
+
+// PermUsersManage lets an administrator manage accounts, roles and grants.
+const PermUsersManage Permission = "users.manage"
+
+// builtinDefaults are the grants of the built-in roles when no row overrides them
+// (ADR 0017 and ADR 0078 of the reference). The administrator is handled separately.
+var builtinDefaults = map[string]map[Action]Scope{
+	"editor": {ActionCreate: ScopeAll, ActionRead: ScopeAll, ActionUpdate: ScopeAll, ActionPublish: ScopeAll},
+	"viewer": {ActionRead: ScopeAll},
+}
+
+func isBuiltin(role string) bool {
+	return role == "admin" || role == "editor" || role == "viewer"
+}
+
+// Can reports whether an active user holds a global permission. Only the administrator
+// does, and custom roles never do.
+func Can(u User, p Permission) bool {
+	return u.Status == StatusActive && u.Role == "admin" && p == PermUsersManage
 }

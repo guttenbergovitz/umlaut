@@ -80,6 +80,7 @@ type handler struct {
 type caller struct {
 	user          identity.User
 	authenticated bool
+	static        bool // the static admin token, which has every right
 }
 
 // resolve identifies the caller. It returns false when a credential was presented and
@@ -90,7 +91,7 @@ func (h *handler) resolve(r *http.Request) (caller, bool) {
 		return caller{}, true
 	}
 	if h.adminToken != "" && subtle.ConstantTimeCompare([]byte(raw), []byte(h.adminToken)) == 1 {
-		return caller{user: identity.User{Role: "admin", Status: identity.StatusActive}, authenticated: true}, true
+		return caller{authenticated: true, static: true}, true
 	}
 	if h.ids != nil {
 		if u, err := h.ids.Authenticate(r.Context(), raw); err == nil {
@@ -100,30 +101,51 @@ func (h *handler) resolve(r *http.Request) (caller, bool) {
 	return caller{}, false
 }
 
-// allow writes 401 for no or bad credentials, 403 for a caller without the permission,
-// and reports whether the request may go on.
-func (h *handler) allow(w http.ResponseWriter, r *http.Request, p identity.Permission) bool {
+// allow writes 401 for no or bad credentials, 403 when the caller's scope for this action
+// on this type is not all, and reports whether the request may go on. An own scope is
+// refused until records carry an owner.
+func (h *handler) allow(w http.ResponseWriter, r *http.Request, typ string, act identity.Action) bool {
 	c, ok := h.resolve(r)
-	switch {
-	case !ok || !c.authenticated:
+	if !ok || !c.authenticated {
 		writeError(w, http.StatusUnauthorized, "unauthorised")
 		return false
-	case !identity.Can(c.user, p):
+	}
+	if c.static {
+		return true
+	}
+	scope, err := h.ids.Scope(r.Context(), c.user, typ, act)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not check permissions")
+		return false
+	}
+	if scope != identity.ScopeAll {
 		writeError(w, http.StatusForbidden, "forbidden")
 		return false
 	}
 	return true
 }
 
-// readerView reports whether the caller sees only published records. It writes 401 for
-// a bad credential.
-func (h *handler) readerView(w http.ResponseWriter, r *http.Request) (publishedOnly bool, ok bool) {
+// readerView reports whether the caller sees only published records of a type. Reading
+// drafts needs a read scope of all; anonymous callers see published records only (as in
+// the reference). It writes 401 for a bad credential and 500 when permissions cannot be read.
+func (h *handler) readerView(w http.ResponseWriter, r *http.Request, typ string) (publishedOnly bool, ok bool) {
 	c, valid := h.resolve(r)
 	if !valid {
 		writeError(w, http.StatusUnauthorized, "unauthorised")
 		return false, false
 	}
-	return !identity.Can(c.user, identity.PermContentReadDrafts), true
+	if c.static {
+		return false, true
+	}
+	if !c.authenticated {
+		return true, true
+	}
+	scope, err := h.ids.Scope(r.Context(), c.user, typ, identity.ActionRead)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not check permissions")
+		return false, false
+	}
+	return scope != identity.ScopeAll, true
 }
 
 type recordJSON struct {
@@ -181,7 +203,7 @@ func (h *handler) list(w http.ResponseWriter, r *http.Request) {
 		writeProblems(w, problems)
 		return
 	}
-	publishedOnly, ok := h.readerView(w, r)
+	publishedOnly, ok := h.readerView(w, r, r.PathValue("type"))
 	if !ok {
 		return
 	}
@@ -202,7 +224,7 @@ func (h *handler) list(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) get(w http.ResponseWriter, r *http.Request) {
-	publishedOnly, ok := h.readerView(w, r)
+	publishedOnly, ok := h.readerView(w, r, r.PathValue("type"))
 	if !ok {
 		return
 	}
@@ -215,7 +237,7 @@ func (h *handler) get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) create(w http.ResponseWriter, r *http.Request) {
-	if !h.allow(w, r, identity.PermContentWrite) {
+	if !h.allow(w, r, r.PathValue("type"), identity.ActionCreate) {
 		return
 	}
 	var data map[string]any
@@ -232,7 +254,7 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) publish(w http.ResponseWriter, r *http.Request) {
-	if !h.allow(w, r, identity.PermContentPublish) {
+	if !h.allow(w, r, r.PathValue("type"), identity.ActionPublish) {
 		return
 	}
 	rec, err := h.svc.Publish(r.Context(), r.PathValue("type"), r.PathValue("id"))
@@ -244,7 +266,7 @@ func (h *handler) publish(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) update(w http.ResponseWriter, r *http.Request) {
-	if !h.allow(w, r, identity.PermContentWrite) {
+	if !h.allow(w, r, r.PathValue("type"), identity.ActionUpdate) {
 		return
 	}
 	var data map[string]any
@@ -261,7 +283,7 @@ func (h *handler) update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) unpublish(w http.ResponseWriter, r *http.Request) {
-	if !h.allow(w, r, identity.PermContentPublish) {
+	if !h.allow(w, r, r.PathValue("type"), identity.ActionPublish) {
 		return
 	}
 	rec, err := h.svc.Unpublish(r.Context(), r.PathValue("type"), r.PathValue("id"))
@@ -273,7 +295,7 @@ func (h *handler) unpublish(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) discard(w http.ResponseWriter, r *http.Request) {
-	if !h.allow(w, r, identity.PermContentWrite) {
+	if !h.allow(w, r, r.PathValue("type"), identity.ActionUpdate) {
 		return
 	}
 	rec, err := h.svc.Discard(r.Context(), r.PathValue("type"), r.PathValue("id"))
@@ -294,7 +316,7 @@ type revisionJSON struct {
 }
 
 func (h *handler) revisions(w http.ResponseWriter, r *http.Request) {
-	if !h.allow(w, r, identity.PermContentReadDrafts) {
+	if !h.allow(w, r, r.PathValue("type"), identity.ActionRead) {
 		return
 	}
 	revs, err := h.svc.Revisions(r.Context(), r.PathValue("type"), r.PathValue("id"))
@@ -313,7 +335,7 @@ func (h *handler) revisions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) restore(w http.ResponseWriter, r *http.Request) {
-	if !h.allow(w, r, identity.PermContentWrite) {
+	if !h.allow(w, r, r.PathValue("type"), identity.ActionUpdate) {
 		return
 	}
 	seq, err := strconv.Atoi(r.PathValue("seq"))

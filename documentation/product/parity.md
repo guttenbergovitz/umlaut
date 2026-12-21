@@ -87,9 +87,10 @@ item is refined with its acceptance criteria before work starts.
 ## 6. Access and administration
 
 - [x] Persisted user accounts with a disabled state (store and service; no admin UI yet)
-- [x] Built-in roles: admin, editor, viewer (global permissions)
-- [ ] Custom roles, created without code changes
-- [ ] Permissions per role, per content type: create, read, update, delete, publish (today: global only)
+- [x] Built-in roles: admin, editor, viewer (defaults as in the reference)
+- [ ] Custom roles, created without code changes (service and grants done; no HTTP endpoints yet)
+- [x] Permissions per role, per content type: create, read, update, delete, publish (none and all)
+- [ ] Own scope (needs record ownership)
 - [ ] Record-level scope per action: none, own records, all records
 - [ ] Field-level permissions: editable, read-only, hidden
 - [ ] Collection-level permissions
