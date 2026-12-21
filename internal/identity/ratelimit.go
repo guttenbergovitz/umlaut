@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Limiter counts failed sign-ins in a sliding window per key (ADR 0087, as in the reference).
+// Limiter counts failed sign-ins in a sliding window per key (ADR 0012).
 // A key is blocked once it holds max failures inside the window. Callers pass both the
 // client address and the login, so either one can lock the other out.
 type Limiter struct {

@@ -73,7 +73,7 @@ func NewHandlerWithIdentity(svc *content.Service, ids *identity.Service, adminTo
 }
 
 // Sign-in limits, as in the reference product: 10 failures per 15 minutes per address
-// and per login (ADR 0087).
+// and per login (ADR 0012).
 const ()
 
 // Option configures the handler.
@@ -167,7 +167,7 @@ func (h *handler) allowCreate(w http.ResponseWriter, r *http.Request, typ string
 }
 
 // allowRecord lets the caller act on one existing record. An all scope allows any record;
-// an own scope allows only records the caller created (ADR 0078 of the reference).
+// an own scope allows only records the caller created (ADR 0012).
 func (h *handler) allowRecord(w http.ResponseWriter, r *http.Request, typ, id string, act identity.Action) bool {
 	c, scope, ok := h.callerScope(w, r, typ, act)
 	if !ok {
@@ -503,7 +503,7 @@ func toJSON(rec content.Record) recordJSON {
 	return recordJSON{ID: rec.ID, Type: rec.Type, Published: rec.Published, Data: rec.Data}
 }
 
-// viewJSON is toJSON without the fields the caller's role may not see (ADR 0078 of the reference).
+// viewJSON is toJSON without the fields the caller's role may not see (ADR 0012).
 func viewJSON(rec content.Record, rules map[string]identity.FieldRule) recordJSON {
 	out := toJSON(rec)
 	out.Data = make(map[string]any, len(rec.Data))

@@ -42,7 +42,7 @@ type AuditEvent struct {
 }
 
 // User is an account. PasswordHash is an Argon2id encoding, never the password.
-// Session is a signed-in browser session (ADR 0017 of the reference). Only the digest of the
+// Session is a signed-in browser session (ADR 0013). Only the digest of the
 // session token is stored. The CSRF token is kept so the panel can read it again.
 type Session struct {
 	Hash      string

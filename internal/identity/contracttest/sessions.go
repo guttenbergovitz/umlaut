@@ -9,7 +9,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 )
 
-// RunSessions checks the session part of the identity contract (ADR 0017 of the reference).
+// RunSessions checks the session part of the identity contract (ADR 0013).
 func RunSessions(t *testing.T, newRepo func(t *testing.T) identity.Repository) {
 	t.Helper()
 	ctx := context.Background()

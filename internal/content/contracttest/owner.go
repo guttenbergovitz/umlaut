@@ -8,7 +8,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/content"
 )
 
-// RunOwner checks that a record keeps the user who created it (ADR 0078 of the reference).
+// RunOwner checks that a record keeps the user who created it (ADR 0012).
 func RunOwner(t *testing.T, newRepo func(t *testing.T) content.Repository) {
 	t.Helper()
 	ctx := context.Background()

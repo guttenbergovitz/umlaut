@@ -1,6 +1,6 @@
 package identity
 
-// Action is something a user does to a content type (ADR 0078 of the reference).
+// Action is something a user does to a content type (ADR 0012).
 type Action string
 
 const (
@@ -32,7 +32,7 @@ func (s Scope) valid() bool {
 	return s == ScopeNone || s == ScopeOwn || s == ScopeAll
 }
 
-// FieldRule says what a role may do with one field of a content type (ADR 0078 of the reference).
+// FieldRule says what a role may do with one field of a content type (ADR 0012).
 type FieldRule string
 
 const (
@@ -52,7 +52,7 @@ type Permission string
 const PermUsersManage Permission = "users.manage"
 
 // builtinDefaults are the grants of the built-in roles when no row overrides them
-// (ADR 0017 and ADR 0078 of the reference). The administrator is handled separately.
+// (ADR 0012). The administrator is handled separately.
 var builtinDefaults = map[string]map[Action]Scope{
 	"editor": {ActionCreate: ScopeAll, ActionRead: ScopeAll, ActionUpdate: ScopeAll, ActionPublish: ScopeAll},
 	"viewer": {ActionRead: ScopeAll},
