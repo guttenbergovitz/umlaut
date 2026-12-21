@@ -11,17 +11,26 @@ import (
 	"time"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
+	"github.com/guttenbergovitz/umlaut/internal/identity"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
 
 // maxBodyBytes caps the size of a request body.
 const maxBodyBytes = 1 << 20
 
-// NewHandler returns the API. Reads are public and show only published records. Writes,
-// and reads that include drafts, need the admin token as a bearer credential. With an
-// empty token, no caller is an admin.
+// NewHandler returns the API without user accounts: only the static admin token
+// identifies a caller. See NewHandlerWithIdentity.
 func NewHandler(svc *content.Service, adminToken string) http.Handler {
-	h := &handler{svc: svc, adminToken: adminToken}
+	return NewHandlerWithIdentity(svc, nil, adminToken)
+}
+
+// NewHandlerWithIdentity returns the API. Reads are public and show only published
+// records. A bearer credential is either a personal token of a user (ADR 0012) or the
+// static admin token, which is kept as a bridge until users exist. Every write and
+// every draft read checks the caller's permission. A presented credential that is
+// neither is refused with 401, even on public reads.
+func NewHandlerWithIdentity(svc *content.Service, ids *identity.Service, adminToken string) http.Handler {
+	h := &handler{svc: svc, ids: ids, adminToken: adminToken}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/{type}", h.list)
 	mux.HandleFunc("POST /api/v1/{type}", h.create)
@@ -37,7 +46,58 @@ func NewHandler(svc *content.Service, adminToken string) http.Handler {
 
 type handler struct {
 	svc        *content.Service
+	ids        *identity.Service
 	adminToken string
+}
+
+// caller is who sent the request. The zero value is an anonymous public caller.
+type caller struct {
+	user          identity.User
+	authenticated bool
+}
+
+// resolve identifies the caller. It returns false when a credential was presented and
+// it is not valid.
+func (h *handler) resolve(r *http.Request) (caller, bool) {
+	raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok {
+		return caller{}, true
+	}
+	if h.adminToken != "" && subtle.ConstantTimeCompare([]byte(raw), []byte(h.adminToken)) == 1 {
+		return caller{user: identity.User{Role: "admin", Status: identity.StatusActive}, authenticated: true}, true
+	}
+	if h.ids != nil {
+		if u, err := h.ids.Authenticate(r.Context(), raw); err == nil {
+			return caller{user: u, authenticated: true}, true
+		}
+	}
+	return caller{}, false
+}
+
+// allow writes 401 for no or bad credentials, 403 for a caller without the permission,
+// and reports whether the request may go on.
+func (h *handler) allow(w http.ResponseWriter, r *http.Request, p identity.Permission) bool {
+	c, ok := h.resolve(r)
+	switch {
+	case !ok || !c.authenticated:
+		writeError(w, http.StatusUnauthorized, "unauthorised")
+		return false
+	case !identity.Can(c.user, p):
+		writeError(w, http.StatusForbidden, "forbidden")
+		return false
+	}
+	return true
+}
+
+// readerView reports whether the caller sees only published records. It writes 401 for
+// a bad credential.
+func (h *handler) readerView(w http.ResponseWriter, r *http.Request) (publishedOnly bool, ok bool) {
+	c, valid := h.resolve(r)
+	if !valid {
+		writeError(w, http.StatusUnauthorized, "unauthorised")
+		return false, false
+	}
+	return !identity.Can(c.user, identity.PermContentReadDrafts), true
 }
 
 type recordJSON struct {
@@ -52,21 +112,17 @@ type fieldProblem struct {
 	Message string `json:"message"`
 }
 
-func (h *handler) isAdmin(r *http.Request) bool {
-	if h.adminToken == "" {
-		return false
-	}
-	got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	return ok && subtle.ConstantTimeCompare([]byte(got), []byte(h.adminToken)) == 1
-}
-
 func (h *handler) list(w http.ResponseWriter, r *http.Request) {
 	q, problems := parseListQuery(r)
 	if len(problems) > 0 {
 		writeProblems(w, problems)
 		return
 	}
-	page, err := h.svc.ListPage(r.Context(), r.PathValue("type"), !h.isAdmin(r), q)
+	publishedOnly, ok := h.readerView(w, r)
+	if !ok {
+		return
+	}
+	page, err := h.svc.ListPage(r.Context(), r.PathValue("type"), publishedOnly, q)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -83,7 +139,11 @@ func (h *handler) list(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) get(w http.ResponseWriter, r *http.Request) {
-	rec, err := h.svc.Get(r.Context(), r.PathValue("type"), r.PathValue("id"), !h.isAdmin(r))
+	publishedOnly, ok := h.readerView(w, r)
+	if !ok {
+		return
+	}
+	rec, err := h.svc.Get(r.Context(), r.PathValue("type"), r.PathValue("id"), publishedOnly)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -92,8 +152,7 @@ func (h *handler) get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) create(w http.ResponseWriter, r *http.Request) {
-	if !h.isAdmin(r) {
-		writeError(w, http.StatusUnauthorized, "unauthorised")
+	if !h.allow(w, r, identity.PermContentWrite) {
 		return
 	}
 	var data map[string]any
@@ -110,8 +169,7 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) publish(w http.ResponseWriter, r *http.Request) {
-	if !h.isAdmin(r) {
-		writeError(w, http.StatusUnauthorized, "unauthorised")
+	if !h.allow(w, r, identity.PermContentPublish) {
 		return
 	}
 	rec, err := h.svc.Publish(r.Context(), r.PathValue("type"), r.PathValue("id"))
@@ -123,8 +181,7 @@ func (h *handler) publish(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) update(w http.ResponseWriter, r *http.Request) {
-	if !h.isAdmin(r) {
-		writeError(w, http.StatusUnauthorized, "unauthorised")
+	if !h.allow(w, r, identity.PermContentWrite) {
 		return
 	}
 	var data map[string]any
@@ -141,8 +198,7 @@ func (h *handler) update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) unpublish(w http.ResponseWriter, r *http.Request) {
-	if !h.isAdmin(r) {
-		writeError(w, http.StatusUnauthorized, "unauthorised")
+	if !h.allow(w, r, identity.PermContentPublish) {
 		return
 	}
 	rec, err := h.svc.Unpublish(r.Context(), r.PathValue("type"), r.PathValue("id"))
@@ -154,8 +210,7 @@ func (h *handler) unpublish(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) discard(w http.ResponseWriter, r *http.Request) {
-	if !h.isAdmin(r) {
-		writeError(w, http.StatusUnauthorized, "unauthorised")
+	if !h.allow(w, r, identity.PermContentWrite) {
 		return
 	}
 	rec, err := h.svc.Discard(r.Context(), r.PathValue("type"), r.PathValue("id"))
@@ -176,8 +231,7 @@ type revisionJSON struct {
 }
 
 func (h *handler) revisions(w http.ResponseWriter, r *http.Request) {
-	if !h.isAdmin(r) {
-		writeError(w, http.StatusUnauthorized, "unauthorised")
+	if !h.allow(w, r, identity.PermContentReadDrafts) {
 		return
 	}
 	revs, err := h.svc.Revisions(r.Context(), r.PathValue("type"), r.PathValue("id"))
@@ -196,8 +250,7 @@ func (h *handler) revisions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) restore(w http.ResponseWriter, r *http.Request) {
-	if !h.isAdmin(r) {
-		writeError(w, http.StatusUnauthorized, "unauthorised")
+	if !h.allow(w, r, identity.PermContentWrite) {
 		return
 	}
 	seq, err := strconv.Atoi(r.PathValue("seq"))
