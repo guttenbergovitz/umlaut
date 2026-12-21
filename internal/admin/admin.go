@@ -63,9 +63,18 @@ type Roles interface {
 	RoleType(ctx context.Context, actor identity.User, role, typ string) (map[identity.Action]identity.Scope, map[string]identity.FieldRule, error)
 }
 
+// Own is what an account page needs: the caller's password and tokens. The identity service only
+// ever acts on the caller's own account.
+type Own interface {
+	OwnTokens(ctx context.Context, actor identity.User) ([]identity.Token, error)
+	ChangeOwnPassword(ctx context.Context, actor identity.User, current, next string) error
+	RevokeOwnTokenByID(ctx context.Context, actor identity.User, id string) error
+}
+
 type Accounts interface {
 	Sessions
 	Permissions
+	Own
 	Users
 	Roles
 	Record(ctx context.Context, ev identity.AuditEvent) error
@@ -125,6 +134,9 @@ func New(accounts Accounts, data Content, trusted []netip.Addr) http.Handler {
 	mux.HandleFunc("POST /admin/users/{id}/role", h.requireSession(h.setUserRole))
 	mux.HandleFunc("POST /admin/users/{id}/status", h.requireSession(h.setUserStatus))
 	mux.HandleFunc("POST /admin/users/{id}/password", h.requireSession(h.setUserPassword))
+	mux.HandleFunc("GET /admin/account", h.requireSession(h.accountPage))
+	mux.HandleFunc("POST /admin/account/password", h.requireSession(h.changePassword))
+	mux.HandleFunc("POST /admin/account/tokens/{id}/revoke", h.requireSession(h.revokeOwnToken))
 	mux.HandleFunc("GET /admin/roles", h.requireSession(h.rolesPage))
 	mux.HandleFunc("POST /admin/roles", h.requireSession(h.createRole))
 	mux.HandleFunc("POST /admin/roles/{slug}/delete", h.requireSession(h.deleteRole))
