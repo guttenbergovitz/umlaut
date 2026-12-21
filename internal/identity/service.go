@@ -246,6 +246,15 @@ func (s *Service) SetFieldRule(ctx context.Context, actor User, role, typ, field
 	return s.repo.SetFieldRule(ctx, role, typ, field, rule)
 }
 
+// ListUsers returns every account. Password hashes stay in the store; callers see the
+// fields in User without the hash.
+func (s *Service) ListUsers(ctx context.Context, actor User) ([]User, error) {
+	if err := s.authorise(ctx, actor); err != nil {
+		return nil, err
+	}
+	return s.repo.ListUsers(ctx)
+}
+
 // ListRoles returns the custom roles. The built-in roles are fixed and listed separately.
 func (s *Service) ListRoles(ctx context.Context, actor User) ([]Role, error) {
 	if err := s.authorise(ctx, actor); err != nil {

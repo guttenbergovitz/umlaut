@@ -240,6 +240,90 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/users:
+    get:
+      summary: List accounts. Needs users.manage (the administrator). Password hashes are never returned.
+      responses:
+        '200':
+          description: Accounts.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage users.
+    post:
+      summary: Create an account with a login, a password of at least 12 characters, and a role.
+      responses:
+        '201':
+          description: The account.
+        '400':
+          description: Weak password, or unknown role.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage users.
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/users/{id}/role:
+    put:
+      summary: Change an account's role.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: {type: string}
+      responses:
+        '204':
+          description: Changed.
+        '400':
+          description: Unknown role.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage users.
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/users/{id}/status:
+    put:
+      summary: Enable or disable an account. A disabled account's tokens stop working. The last active administrator cannot be disabled.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: {type: string, enum: [active, disabled]}
+      responses:
+        '204':
+          description: Changed.
+        '400':
+          description: Unknown status.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not manage users.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
   /api/v1/roles:
     get:
       summary: List custom roles. Needs users.manage (the administrator).
