@@ -14,10 +14,6 @@ templ loginForm(v loginView) {
 	</form>
 }
 
-templ homePage(s session) {
-	@ui.Shell(ui.ShellProps{Title: "Admin", Nav: []ui.NavGroup{}, Account: ui.NavLink{Label: "My account", Href: "/admin/account", Icon: "user"}, CSRF: s.csrf, Body: homeBody(s)})
-}
-
 templ homeBody(s session) {
 	<p>Signed in as <strong>{ s.user.Login }</strong></p>
 }

@@ -13,7 +13,9 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"github.com/guttenbergovitz/umlaut/internal/ui"
 	"github.com/guttenbergovitz/umlaut/internal/webauth"
 )
@@ -27,6 +29,17 @@ type Accounts interface {
 	VerifyCSRF(ctx context.Context, token, csrf string) error
 	EndSession(ctx context.Context, token string) error
 	Record(ctx context.Context, ev identity.AuditEvent) error
+	// Scope says which records of a type the user may read.
+	Scope(ctx context.Context, u identity.User, typ string, act identity.Action) (identity.Scope, error)
+	// FieldRules says which fields of a type the user may see, edit or not see at all.
+	FieldRules(ctx context.Context, u identity.User, typ string) (map[string]identity.FieldRule, error)
+}
+
+// Content is what the admin panel reads from the content service.
+type Content interface {
+	TypeNames() []string
+	Type(typ string) (schema.Collection, error)
+	ListPage(ctx context.Context, typ string, publicOnly bool, q content.ListQuery) (content.Page, error)
 }
 
 // session is the signed-in state a page needs, carried in the request context.
@@ -45,20 +58,22 @@ func sessionFrom(ctx context.Context) session {
 
 type handler struct {
 	accounts Accounts
+	data     Content
 	trusted  []netip.Addr
 	limiter  *identity.Limiter
 }
 
 // New returns the admin panel's HTTP handler, mounted under /admin/. trusted lists the proxy
 // addresses whose forwarded client address is believed.
-func New(accounts Accounts, trusted []netip.Addr) http.Handler {
-	h := &handler{accounts: accounts, trusted: trusted, limiter: webauth.NewSignInLimiter()}
+func New(accounts Accounts, data Content, trusted []netip.Addr) http.Handler {
+	h := &handler{accounts: accounts, data: data, trusted: trusted, limiter: webauth.NewSignInLimiter()}
 	mux := http.NewServeMux()
 	mux.Handle("GET /admin/assets/", http.StripPrefix("/admin/assets/", http.FileServerFS(ui.Assets())))
 	mux.HandleFunc("GET /admin/login", h.loginForm)
 	mux.HandleFunc("POST /admin/login", h.signIn)
 	mux.HandleFunc("POST /admin/logout", h.requireSession(h.logout))
 	mux.HandleFunc("GET /admin/{$}", h.requireSession(h.home))
+	mux.HandleFunc("GET /admin/{type}", h.requireSession(h.records))
 	return mux
 }
 
@@ -121,7 +136,7 @@ func (h *handler) signIn(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) home(w http.ResponseWriter, r *http.Request) {
-	render(w, r, http.StatusOK, homePage(sessionFrom(r.Context()))) //nolint:contextcheck // templ components take the request context at Render; the linter cannot see it
+	h.page(w, r, http.StatusOK, "Admin", "", homeBody(sessionFrom(r.Context()))) //nolint:contextcheck // templ components take the request context at Render; the linter cannot see it
 }
 
 // logout ends the session. The CSRF token from the page must match, so another site cannot sign

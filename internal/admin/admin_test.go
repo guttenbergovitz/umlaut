@@ -10,8 +10,10 @@ import (
 	"testing"
 
 	"github.com/guttenbergovitz/umlaut/internal/admin"
+	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 	"github.com/guttenbergovitz/umlaut/internal/identity/memory"
+	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"github.com/guttenbergovitz/umlaut/internal/webauth"
 )
 
@@ -20,16 +22,31 @@ const password = "a long enough admin password"
 type env struct {
 	h    http.Handler
 	repo *memory.Repo
+	ids  *identity.Service
+	svc  *content.Service
+	root identity.User
 }
 
 func newEnv(t *testing.T) env {
 	t.Helper()
 	repo := memory.New()
 	ids := identity.NewService(repo)
-	if _, err := ids.Bootstrap(context.Background(), "root", password); err != nil {
+	root, err := ids.Bootstrap(context.Background(), "root", password)
+	if err != nil {
 		t.Fatal(err)
 	}
-	return env{h: admin.New(ids, nil), repo: repo}
+	model, err := schema.Load([]byte(`collections:
+  articles:
+    label: title
+    fields:
+      title: {type: text}
+      secret: {type: text}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := content.NewService(model, content.NewMemoryRepository())
+	return env{h: admin.New(ids, svc, nil), repo: repo, ids: ids, svc: svc, root: root}
 }
 
 func (e env) do(t *testing.T, method, path string, form url.Values, cookie *http.Cookie) *httptest.ResponseRecorder {
@@ -52,9 +69,9 @@ func (e env) do(t *testing.T, method, path string, form url.Values, cookie *http
 	return rec
 }
 
-func signIn(t *testing.T, e env, login, pw string) *http.Cookie {
+func signIn(t *testing.T, e env, login string) *http.Cookie {
 	t.Helper()
-	rec := e.do(t, "POST", "/admin/login", url.Values{"login": {login}, "password": {pw}}, nil)
+	rec := e.do(t, "POST", "/admin/login", url.Values{"login": {login}, "password": {password}}, nil)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("sign-in = %d, want 303", rec.Code)
 	}
@@ -137,7 +154,7 @@ func TestHome_RedirectsToLoginWithoutSession(t *testing.T) {
 
 func TestHome_ShowsUserAndCSRFToken(t *testing.T) {
 	e := newEnv(t)
-	cookie := signIn(t, e, "root", password)
+	cookie := signIn(t, e, "root")
 	rec := e.do(t, "GET", "/admin/", nil, cookie)
 	m := csrfField.FindStringSubmatch(rec.Body.String())
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "root") || m == nil {
@@ -147,7 +164,7 @@ func TestHome_ShowsUserAndCSRFToken(t *testing.T) {
 
 func TestLogout_NeedsTheCSRFToken(t *testing.T) {
 	e := newEnv(t)
-	cookie := signIn(t, e, "root", password)
+	cookie := signIn(t, e, "root")
 	if rec := e.do(t, "POST", "/admin/logout", url.Values{}, cookie); rec.Code != http.StatusForbidden {
 		t.Fatalf("logout without CSRF = %d, want 403", rec.Code)
 	}
@@ -158,7 +175,7 @@ func TestLogout_NeedsTheCSRFToken(t *testing.T) {
 
 func TestLogout_EndsTheSession(t *testing.T) {
 	e := newEnv(t)
-	cookie := signIn(t, e, "root", password)
+	cookie := signIn(t, e, "root")
 	page := e.do(t, "GET", "/admin/", nil, cookie).Body.String()
 	m := csrfField.FindStringSubmatch(page)
 	if m == nil {
@@ -174,14 +191,14 @@ func TestLogout_EndsTheSession(t *testing.T) {
 }
 
 func TestAssets_ServeStylesScriptsAndIcon(t *testing.T) {
-	env := newEnv(t)
+	e := newEnv(t)
 	for _, path := range []string{"admin.css", "components.css", "admin.js", "components.js", "favicon.svg"} {
-		rec := env.do(t, "GET", "/admin/assets/"+path, nil, nil)
+		rec := e.do(t, "GET", "/admin/assets/"+path, nil, nil)
 		if rec.Code != http.StatusOK {
 			t.Errorf("%s = %d, want 200", path, rec.Code)
 		}
 	}
-	rec := env.do(t, "GET", "/admin/assets/admin.css", nil, nil)
+	rec := e.do(t, "GET", "/admin/assets/admin.css", nil, nil)
 	if !strings.Contains(rec.Body.String(), "--bg:") {
 		t.Fatal("admin.css lacks the colour tokens")
 	}

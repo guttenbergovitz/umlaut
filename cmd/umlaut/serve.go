@@ -74,7 +74,7 @@ func buildServer(args []string, getenv func(string) string) (string, http.Handle
 	svc := content.NewService(model, repo)
 	api := httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN"), httpapi.TrustedProxies(proxies...))
 	mux := http.NewServeMux()
-	mux.Handle("/admin/", admin.New(ids, proxies))
+	mux.Handle("/admin/", admin.New(ids, svc, proxies))
 	mux.Handle("/", api)
 	return *addr, mux, cleanup, nil
 }
