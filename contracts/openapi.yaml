@@ -240,6 +240,24 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/audit:
+    get:
+      summary: The newest audit events (roles, accounts, grants, field rules, tokens, failed and rate-limited sign-ins). Needs users.manage. Never holds a password or a token.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 200, default: 50}
+      responses:
+        '200':
+          description: Events, newest first.
+        '400':
+          description: The limit is not a number.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not read the audit log.
+
   /api/v1/users:
     get:
       summary: List accounts. Needs users.manage (the administrator). Password hashes are never returned.

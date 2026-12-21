@@ -32,6 +32,15 @@ const (
 	StatusDisabled Status = "disabled"
 )
 
+// AuditEvent is one recorded change. Detail and Target never hold a password or a token.
+type AuditEvent struct {
+	At     time.Time
+	Actor  string
+	Action string
+	Target string
+	Detail string
+}
+
 // User is an account. PasswordHash is an Argon2id encoding, never the password.
 type User struct {
 	ID           string
@@ -95,6 +104,10 @@ type Repository interface {
 	SetGrant(ctx context.Context, role, typ string, act Action, scope Scope) error
 	// Grants returns the grants of a role on one content type.
 	Grants(ctx context.Context, role, typ string) (map[Action]Scope, error)
+	// AppendAudit records an audit event. A zero At is set to now.
+	AppendAudit(ctx context.Context, ev AuditEvent) error
+	// ListAudit returns the newest events first, at most limit of them.
+	ListAudit(ctx context.Context, limit int) ([]AuditEvent, error)
 	// SetFieldRule sets the rule of one field for a role on one content type.
 	SetFieldRule(ctx context.Context, role, typ, field string, rule FieldRule) error
 	// FieldRules returns the rules of a role on one content type. Fields without a rule are editable.

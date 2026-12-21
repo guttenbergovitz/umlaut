@@ -356,3 +356,50 @@ func (s *identityStore) FieldRules(ctx context.Context, role, typ string) (map[s
 	}
 	return out, rows.Err()
 }
+
+// auditSchema holds the audit trail (ADR 0072 of the reference).
+const auditSchema = `CREATE TABLE IF NOT EXISTS audit_events (
+	id     INTEGER PRIMARY KEY AUTOINCREMENT,
+	at     TEXT NOT NULL,
+	actor  TEXT NOT NULL,
+	action TEXT NOT NULL,
+	target TEXT NOT NULL,
+	detail TEXT NOT NULL
+)`
+
+func (s *identityStore) AppendAudit(ctx context.Context, ev identity.AuditEvent) error {
+	if ev.At.IsZero() {
+		ev.At = time.Now().UTC()
+	}
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO audit_events (at, actor, action, target, detail) VALUES (?, ?, ?, ?, ?)`,
+		ev.At.Format(time.RFC3339Nano), ev.Actor, ev.Action, ev.Target, ev.Detail)
+	if err != nil {
+		return fmt.Errorf("append audit: %w", err)
+	}
+	return nil
+}
+
+func (s *identityStore) ListAudit(ctx context.Context, limit int) ([]identity.AuditEvent, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT at, actor, action, target, detail FROM audit_events ORDER BY id DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list audit: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []identity.AuditEvent
+	for rows.Next() {
+		var at string
+		var ev identity.AuditEvent
+		if err := rows.Scan(&at, &ev.Actor, &ev.Action, &ev.Target, &ev.Detail); err != nil {
+			return nil, err
+		}
+		t, err := time.Parse(time.RFC3339Nano, at)
+		if err != nil {
+			return nil, fmt.Errorf("audit time: %w", err)
+		}
+		ev.At = t
+		out = append(out, ev)
+	}
+	return out, rows.Err()
+}
