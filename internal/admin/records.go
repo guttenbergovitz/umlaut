@@ -28,6 +28,7 @@ var scalarTypes = map[schema.FieldType]bool{
 type recordRow struct {
 	ID        string
 	Label     string
+	Href      string
 	Published bool
 }
 
@@ -44,9 +45,11 @@ type recordsView struct {
 	Sort     string
 	Desc     bool
 	Sortable []string
-	Filters  []filterField
-	Rows     []recordRow
-	Next     string
+	// CanCreate shows the new-record button; the viewer's create scope decides it.
+	CanCreate bool
+	Filters   []filterField
+	Rows      []recordRow
+	Next      string
 }
 
 // records lists the records of one content type, with filters, sort and paging. The viewer's
@@ -94,16 +97,22 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not list records", http.StatusInternalServerError)
 		return
 	}
+	createScope, err := h.accounts.Scope(ctx, s.user, typ, identity.ActionCreate)
+	if err != nil {
+		http.Error(w, "could not check permissions", http.StatusInternalServerError)
+		return
+	}
 	v := recordsView{
-		Type:     typ,
-		Path:     r.URL.Path,
-		Sort:     q.Sort,
-		Desc:     q.Desc,
-		Sortable: visibleScalars(coll, rules),
-		Filters:  filterFields(r, coll, rules),
+		Type:      typ,
+		CanCreate: createScope != identity.ScopeNone,
+		Path:      r.URL.Path,
+		Sort:      q.Sort,
+		Desc:      q.Desc,
+		Sortable:  visibleScalars(coll, rules),
+		Filters:   filterFields(r, coll, rules),
 	}
 	for _, rec := range page.Items {
-		v.Rows = append(v.Rows, recordRow{ID: rec.ID, Label: label(coll, rec, rules), Published: rec.Published})
+		v.Rows = append(v.Rows, recordRow{ID: rec.ID, Label: label(coll, rec, rules), Href: "/admin/" + typ + "/" + rec.ID, Published: rec.Published})
 	}
 	if page.NextCursor != "" {
 		next := r.URL.Query()

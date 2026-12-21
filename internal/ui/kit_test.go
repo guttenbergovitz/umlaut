@@ -142,3 +142,18 @@ func TestShell_BodyIsNotRenderedTwice(t *testing.T) {
 		t.Errorf("body rendered %d times", n)
 	}
 }
+
+func TestTextField_ReadOnlyAttribute(t *testing.T) {
+	got := render(t, TextField(TextFieldProps{ID: "code", Caption: "Code", Type: "text", ReadOnly: true}))
+	assertContains(t, got, `readonly`)
+}
+
+func TestSelectField_OptionsAndSelectedValue(t *testing.T) {
+	got := render(t, SelectField(SelectFieldProps{ID: "color", Caption: "Colour", Value: "red", Options: []string{"red", "blue"}}))
+	assertContains(t, got, `<select id="color" name="color" class="ui-select"`, `<option value="red" selected>red</option>`, `<option value="blue">blue</option>`)
+}
+
+func TestCheckboxField_PresenceMarkerAndChecked(t *testing.T) {
+	got := render(t, CheckboxField(CheckboxFieldProps{ID: "live", Caption: "Live", Checked: true}))
+	assertContains(t, got, `<input type="hidden" name="live_present" value="true">`, `<input type="checkbox" id="live" name="live" value="true" checked>`)
+}

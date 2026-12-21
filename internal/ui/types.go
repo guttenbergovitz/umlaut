@@ -56,6 +56,27 @@ type TextFieldProps struct {
 	Help     string
 	Errors   []string
 	Required bool
+	ReadOnly bool
+}
+
+// SelectFieldProps describes a labelled select. An empty option is always first, so a field can
+// be left unset. Options are the choices in display order.
+type SelectFieldProps struct {
+	ID      string
+	Caption string
+	Value   string
+	Options []string
+	Errors  []string
+	Help    string
+}
+
+// CheckboxFieldProps describes a labelled checkbox. Like the reference, it sends a presence
+// marker so an unchecked box is saved as false rather than left out.
+type CheckboxFieldProps struct {
+	ID       string
+	Caption  string
+	Checked  bool
+	Disabled bool
 }
 
 // PanelProps describes a titled panel. Body is trusted markup from the caller.

@@ -8,6 +8,9 @@ templ recordsBody(v recordsView) {
 }
 
 templ recordsControls(v recordsView) {
+	if v.CanCreate {
+		@ui.Button(ui.ButtonProps{Label: "New record", Variant: ui.ButtonPrimary, Symbol: "plus", Href: "/admin/" + v.Type + "/new"})
+	}
 	<form method="get" action={ v.Path } class="ui-filter-bar">
 		for _, f := range v.Filters {
 			@ui.TextField(ui.TextFieldProps{ID: "f." + f.Name, Caption: f.Name, Type: "text", Value: f.Value})
@@ -38,7 +41,7 @@ templ recordsControls(v recordsView) {
 templ recordRows(rows []recordRow) {
 	for _, row := range rows {
 		<tr>
-			<td>{ row.Label }</td>
+			<td><a href={ templ.SafeURL(row.Href) }>{ row.Label }</a></td>
 			<td>
 				if row.Published {
 					@ui.Badge(ui.BadgeProps{Label: "Published", Tone: ui.Success})
