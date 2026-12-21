@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.3.0
+
+Admin panel: singleton types, revision history and restore. README rewritten for the current commands and storage. Pre-1.0: the API and the content model may still change between minor versions.
+
+### Features
+
+- revision history and restore from the record page (`45e6843`)
+- singleton types edit their one record (`2ec8dea`)
+
+### Documentation
+
+- point comments to decisions that exist in this repo (`db1939d`)
+- describe the current commands, storage and admin panel (`2a15e34`)
+
 ## v0.2.0
 
 Admin panel: publish, discard, delete and duplicate from the record page. Pre-1.0: the API and the content model may still change between minor versions.

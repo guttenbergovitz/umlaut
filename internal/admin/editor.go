@@ -14,6 +14,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
+	"github.com/guttenbergovitz/umlaut/internal/ui"
 )
 
 // editorKinds are the field types this editor renders. Textarea, relation, group and blocks
@@ -59,6 +60,7 @@ type editorView struct {
 	DeleteAction  string
 	CanDuplicate  bool
 	DuplicateHref string
+	RevisionsHref string
 	// Saveable is false when the viewer may read a record but not change it; the fields are then
 	// read-only and the save button is left out.
 	Saveable bool
@@ -74,6 +76,10 @@ func (h *handler) newRecordForm(w http.ResponseWriter, r *http.Request) {
 	t, err := h.loadTarget(r.Context(), s, typ, identity.ActionCreate)
 	if err != nil {
 		h.fail(w, r, typ, err)
+		return
+	}
+	if t.coll.Singleton {
+		h.toSingleton(w, r, typ)
 		return
 	}
 	var raw map[string]string
@@ -127,6 +133,10 @@ func (h *handler) createRecord(w http.ResponseWriter, r *http.Request) {
 		h.page(w, r, http.StatusUnprocessableEntity, typ, typ, editorBody(v))
 		return
 	}
+	if errors.Is(err, content.ErrSingletonExists) {
+		h.page(w, r, http.StatusConflict, typ, typ, ui.Alert(ui.AlertProps{Message: "This type already has its one record. Edit it instead."}))
+		return
+	}
 	if err != nil {
 		h.fail(w, r, typ, fmt.Errorf("create %s: %w", typ, err))
 		return
@@ -170,6 +180,10 @@ func (h *handler) recordForm(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.fail(w, r, typ, err)
 		return
+	}
+	if t.coll.Singleton {
+		// A singleton has exactly one record: it cannot be removed or copied.
+		canDelete, canDuplicate = false, false
 	}
 	v.setActions(typ, id, canEdit, canDelete, canDuplicate)
 	if !canEdit {
@@ -379,6 +393,7 @@ func (v *editorView) setActions(typ, id string, canDiscard, canDelete, canDuplic
 	v.DeleteAction = recordPath + "/delete"
 	v.CanDuplicate = canDuplicate
 	v.DuplicateHref = "/admin/" + typ + "/new?from=" + url.QueryEscape(id)
+	v.RevisionsHref = recordPath + "/revisions"
 }
 
 // canCreate says whether the viewer may create records of the target type.
@@ -388,4 +403,18 @@ func (h *handler) canCreate(ctx context.Context, t target) (bool, error) {
 		return false, fmt.Errorf("create scope of %s: %w", t.typ, err)
 	}
 	return scope != identity.ScopeNone, nil
+}
+
+// toSingleton sends a request for a singleton type to its one record, or to the create form when
+// the record does not exist yet.
+func (h *handler) toSingleton(w http.ResponseWriter, r *http.Request, typ string) {
+	rec, err := h.data.Singleton(r.Context(), typ)
+	switch {
+	case errors.Is(err, content.ErrNotFound):
+		http.Redirect(w, r, "/admin/"+typ+"/new", http.StatusSeeOther)
+	case err != nil:
+		h.fail(w, r, typ, fmt.Errorf("singleton %s: %w", typ, err))
+	default:
+		http.Redirect(w, r, "/admin/"+typ+"/"+rec.ID, http.StatusSeeOther)
+	}
 }

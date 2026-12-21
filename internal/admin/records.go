@@ -64,6 +64,10 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, typ, err)
 		return
 	}
+	if t.coll.Singleton {
+		h.toSingleton(w, r, typ)
+		return
+	}
 	createScope, err := h.accounts.Scope(ctx, s.user, typ, identity.ActionCreate)
 	if err != nil {
 		h.fail(w, r, typ, fmt.Errorf("create scope of %s: %w", typ, err))

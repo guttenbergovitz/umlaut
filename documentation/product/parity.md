@@ -120,7 +120,7 @@ item is refined with its acceptance criteria before work starts.
 - [ ] Errors in the problem-detail format (RFC 9457) with field paths
 - [ ] Sane API defaults and RFC 3339 timestamps everywhere
 - [x] Filter, sort and paging on list reads (REST, next cursor)
-- [ ] List paging that reports has_next (ADR 0090) and grouped list options in GraphQL
+- [ ] List paging that reports has_next and grouped list options in GraphQL
 - [ ] Explicit publish contract; partial updates; field visibility rules
 - [ ] Public content queries with a shared typed interface
 - [ ] Query public content by inverse reference

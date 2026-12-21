@@ -99,7 +99,7 @@ func trustedProxies(raw string) ([]netip.Addr, error) {
 
 // bootstrapAdmin creates the first administrator from UMLAUT_ADMIN_USERNAME and
 // UMLAUT_ADMIN_PASSWORD. It runs only while no user exists; later starts ignore the
-// variables, so they never overwrite stored credentials (ADR 0066).
+// variables, so they never overwrite stored credentials (ADR 0012).
 func bootstrapAdmin(ctx context.Context, ids *identity.Service, getenv func(string) string) error {
 	login, pw := getenv("UMLAUT_ADMIN_USERNAME"), getenv("UMLAUT_ADMIN_PASSWORD")
 	if login == "" && pw == "" {

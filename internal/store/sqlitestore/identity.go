@@ -197,7 +197,7 @@ func (s *identityStore) RevokeToken(ctx context.Context, id string) error {
 	return nil
 }
 
-// roleSchema holds custom roles (ADR 0078 of the reference). Built-in roles are not stored.
+// roleSchema holds custom roles (ADR 0012). Built-in roles are not stored.
 const roleSchema = `CREATE TABLE IF NOT EXISTS roles (
 	slug        TEXT PRIMARY KEY,
 	name        TEXT NOT NULL,
@@ -205,7 +205,7 @@ const roleSchema = `CREATE TABLE IF NOT EXISTS roles (
 	created_at  TEXT NOT NULL
 )`
 
-// grantSchema holds one row per role, content type and action (ADR 0078 of the reference).
+// grantSchema holds one row per role, content type and action (ADR 0012).
 const grantSchema = `CREATE TABLE IF NOT EXISTS role_grants (
 	role   TEXT NOT NULL,
 	type   TEXT NOT NULL,
@@ -321,7 +321,7 @@ func (s *identityStore) Grants(ctx context.Context, role, typ string) (map[ident
 	return out, rows.Err()
 }
 
-// fieldSchema holds per-field rules for a role and content type (ADR 0078 of the reference).
+// fieldSchema holds per-field rules for a role and content type (ADR 0012).
 const fieldSchema = `CREATE TABLE IF NOT EXISTS role_field_rules (
 	role  TEXT NOT NULL,
 	type  TEXT NOT NULL,
@@ -357,7 +357,7 @@ func (s *identityStore) FieldRules(ctx context.Context, role, typ string) (map[s
 	return out, rows.Err()
 }
 
-// auditSchema holds the audit trail (ADR 0072 of the reference).
+// auditSchema holds the audit trail (ADR 0012).
 const auditSchema = `CREATE TABLE IF NOT EXISTS audit_events (
 	id     INTEGER PRIMARY KEY AUTOINCREMENT,
 	at     TEXT NOT NULL,

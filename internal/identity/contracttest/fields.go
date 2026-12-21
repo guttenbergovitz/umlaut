@@ -7,7 +7,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 )
 
-// RunFields checks the field-rule part of the identity contract (ADR 0078 of the reference).
+// RunFields checks the field-rule part of the identity contract (ADR 0012).
 func RunFields(t *testing.T, newRepo func(t *testing.T) identity.Repository) {
 	t.Helper()
 	ctx := context.Background()
