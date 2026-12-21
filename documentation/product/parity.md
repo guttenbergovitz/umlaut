@@ -15,7 +15,7 @@ item is refined with its acceptance criteria before work starts.
 - [x] Date, datetime (UTC only) and slug fields
 - [x] Repeatable fields holding a list of plain values of one field type, with max_items
 - [x] Repeatable collection fields with ordered nested entries (one level, objects), with max_items
-- [ ] Typed block fields (ordered blocks, each with its own fields)
+- [x] Typed block fields (ordered blocks, each with its own fields; one level, no nested blocks)
 - [x] Relation fields with declared target types (single or multiple references, checked on write)
 - [ ] Filtered choices in relation pickers
 - [ ] Inline creation and editing of related records
