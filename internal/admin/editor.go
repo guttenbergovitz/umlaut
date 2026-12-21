@@ -45,6 +45,13 @@ type editorView struct {
 	CSRF     string
 	Fields   []editorField
 	Problems []string
+	// ShowStatus and the fields after it are set for a saved record: its status and the control that
+	// changes it, when the viewer may publish.
+	ShowStatus    bool
+	Published     bool
+	CanPublish    bool
+	PublishAction string
+	PublishLabel  string
 	// Saveable is false when the viewer may read a record but not change it; the fields are then
 	// read-only and the save button is left out.
 	Saveable bool
@@ -106,12 +113,18 @@ func (h *handler) recordForm(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, typ, err)
 		return
 	}
-	canEdit, err := h.canUpdate(r.Context(), t, rec)
+	canEdit, err := h.canAct(r.Context(), t, rec, identity.ActionUpdate)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	canPublish, err := h.canAct(r.Context(), t, rec, identity.ActionPublish)
 	if err != nil {
 		h.fail(w, r, typ, err)
 		return
 	}
 	v := newEditorView(t.coll, t.rules, label(t.coll, rec, t.rules), "/admin/"+typ+"/"+id, s.csrf, recordValues(t.coll, rec), nil)
+	v.setStatus("/admin/"+typ+"/"+id, rec.Published, canPublish)
 	if !canEdit {
 		v.Saveable = false
 		for i := range v.Fields {
@@ -294,5 +307,17 @@ func inputType(kind schema.FieldType) string {
 		return "datetime-local"
 	default:
 		return "text"
+	}
+}
+
+// setStatus fills in the status and publish control of a saved record. The control posts to the
+// publish route when the record is a draft and to the unpublish route when it is live.
+func (v *editorView) setStatus(recordPath string, published, canPublish bool) {
+	v.ShowStatus = true
+	v.Published = published
+	v.CanPublish = canPublish
+	v.PublishAction, v.PublishLabel = recordPath+"/publish", "Publish"
+	if published {
+		v.PublishAction, v.PublishLabel = recordPath+"/unpublish", "Unpublish"
 	}
 }
