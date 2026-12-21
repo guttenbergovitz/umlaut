@@ -143,6 +143,11 @@ item is refined with its acceptance criteria before work starts.
 - [ ] Health endpoint
 - [ ] Documentation site with decision records
 
+- [ ] Second factor (TOTP) for administrators: enrol, verify, recovery codes
+- [ ] Sign-in through an external OpenID Connect provider, mapped to local roles
+- [ ] Assistant settings and a draft action that creates drafts only
+- [ ] Machine-interface settings with per-token scopes
+
 ## 9. Quality
 
 - [x] Shared contract tests for every storage backend in use (memory, SQLite), for records and identity
