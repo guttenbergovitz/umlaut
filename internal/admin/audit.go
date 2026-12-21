@@ -65,8 +65,9 @@ func adminNav(u identity.User, active string) ui.NavGroup {
 	if identity.Can(u, identity.PermUsersManage) {
 		items = append(items,
 			ui.NavLink{Label: "Users", Href: "/admin/users", Icon: "file", Active: active == "users"},
+			ui.NavLink{Label: "Roles", Href: "/admin/roles", Icon: "file", Active: active == "roles"},
 			ui.NavLink{Label: "Audit log", Href: "/admin/audit", Icon: "file", Active: active == "audit"},
 		)
 	}
-	return ui.NavGroup{Heading: "Administration", Icon: "file", Active: active == "audit" || active == "users", Items: items}
+	return ui.NavGroup{Heading: "Administration", Icon: "file", Active: active == "audit" || active == "users" || active == "roles", Items: items}
 }

@@ -53,10 +53,21 @@ type Users interface {
 	RevokeToken(ctx context.Context, actor identity.User, id string) error
 }
 
+// Roles is what the roles page needs from the identity service. The identity service checks each
+// call against users.manage.
+type Roles interface {
+	CreateRole(ctx context.Context, actor identity.User, slug, name, description string) (identity.Role, error)
+	DeleteRole(ctx context.Context, actor identity.User, slug string) error
+	SetGrant(ctx context.Context, actor identity.User, role, typ string, act identity.Action, scope identity.Scope) error
+	SetFieldRule(ctx context.Context, actor identity.User, role, typ, field string, rule identity.FieldRule) error
+	RoleType(ctx context.Context, actor identity.User, role, typ string) (map[identity.Action]identity.Scope, map[string]identity.FieldRule, error)
+}
+
 type Accounts interface {
 	Sessions
 	Permissions
 	Users
+	Roles
 	Record(ctx context.Context, ev identity.AuditEvent) error
 	Audit(ctx context.Context, actor identity.User, limit int) ([]identity.AuditEvent, error)
 }
@@ -114,6 +125,11 @@ func New(accounts Accounts, data Content, trusted []netip.Addr) http.Handler {
 	mux.HandleFunc("POST /admin/users/{id}/role", h.requireSession(h.setUserRole))
 	mux.HandleFunc("POST /admin/users/{id}/status", h.requireSession(h.setUserStatus))
 	mux.HandleFunc("POST /admin/users/{id}/password", h.requireSession(h.setUserPassword))
+	mux.HandleFunc("GET /admin/roles", h.requireSession(h.rolesPage))
+	mux.HandleFunc("POST /admin/roles", h.requireSession(h.createRole))
+	mux.HandleFunc("POST /admin/roles/{slug}/delete", h.requireSession(h.deleteRole))
+	mux.HandleFunc("GET /admin/roles/{slug}/types/{type}", h.requireSession(h.roleTypePage))
+	mux.HandleFunc("POST /admin/roles/{slug}/types/{type}", h.requireSession(h.saveRoleType))
 	mux.HandleFunc("GET /admin/users/{id}/tokens", h.requireSession(h.tokensPage))
 	mux.HandleFunc("POST /admin/users/{id}/tokens/{token}/revoke", h.requireSession(h.revokeToken))
 	mux.Handle("/admin/", http.HandlerFunc(h.typeRoutes))

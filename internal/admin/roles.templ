@@ -1,0 +1,96 @@
+package admin
+
+import (
+	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/ui"
+)
+
+templ rolesBody(v rolesView) {
+	@ui.Panel(ui.PanelProps{ID: "roles", Title: "Roles", Body: rolesControls(v)})
+}
+
+templ rolesControls(v rolesView) {
+	if v.Alert != "" {
+		@ui.Alert(ui.AlertProps{Message: v.Alert})
+	}
+	<form method="post" action={ templ.SafeURL(v.Path) } class="role-create">
+		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		@ui.TextField(ui.TextFieldProps{ID: "slug", Caption: "Slug", Type: "text", Required: true})
+		@ui.TextField(ui.TextFieldProps{ID: "name", Caption: "Name", Type: "text", Required: true})
+		@ui.TextField(ui.TextFieldProps{ID: "description", Caption: "Description", Type: "text"})
+		@ui.Button(ui.ButtonProps{Label: "Create role", Variant: ui.ButtonPrimary, Symbol: "plus", Submit: true})
+	</form>
+	@ui.DataTable(ui.TableProps{Class: "ui-table list", Headers: []string{"Slug", "Name", "Permissions", "Actions"}, Body: roleRows(v)})
+}
+
+templ roleRows(v rolesView) {
+	for _, role := range v.Roles {
+		<tr>
+			<td>{ role.Slug }</td>
+			<td>{ role.Name }</td>
+			<td>
+				for _, typ := range v.Types {
+					<a href={ templ.SafeURL("/admin/roles/" + role.Slug + "/types/" + typ) }>{ typ }</a>
+				}
+			</td>
+			<td>
+				if role.BuiltIn {
+					@ui.Badge(ui.BadgeProps{Label: "Built in"})
+				} else {
+					<form method="post" action={ templ.SafeURL("/admin/roles/" + role.Slug + "/delete") } class="inline-form">
+						<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+						@ui.Button(ui.ButtonProps{Label: "Delete", Variant: ui.ButtonDanger, Submit: true})
+					</form>
+				}
+			</td>
+		</tr>
+	}
+}
+
+templ roleTypeBody(v roleTypeView) {
+	@ui.Panel(ui.PanelProps{ID: "role-type", Title: v.Heading, Body: roleTypeForm(v)})
+}
+
+templ roleTypeForm(v roleTypeView) {
+	<form method="post" action={ templ.SafeURL(v.Path) } class="role-matrix">
+		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		@ui.DataTable(ui.TableProps{Class: "ui-table", Headers: []string{"Action", "Scope"}, Body: roleActionRows(v.Actions)})
+		@ui.DataTable(ui.TableProps{Class: "ui-table", Headers: []string{"Field", "Rule"}, Body: roleFieldRows(v.Fields)})
+		@ui.Button(ui.ButtonProps{Label: "Save permissions", Variant: ui.ButtonPrimary, Submit: true})
+	</form>
+	@ui.Button(ui.ButtonProps{Label: "Back to roles", Variant: ui.ButtonSecondary, Href: "/admin/roles"})
+}
+
+templ roleActionRows(rows []roleActionRow) {
+	for _, row := range rows {
+		<tr>
+			<td>{ row.Name }</td>
+			<td>
+				<select class="ui-select" name={ "action_" + row.Name } aria-label={ row.Name + " scope" }>
+					for _, scope := range scopeOptions {
+						<option value={ string(scope) } selected?={ scope == row.Value }>{ string(scope) }</option>
+					}
+				</select>
+			</td>
+		</tr>
+	}
+}
+
+templ roleFieldRows(rows []roleFieldRow) {
+	for _, row := range rows {
+		<tr>
+			<td>{ row.Name }</td>
+			<td>
+				<select class="ui-select" name={ "field_" + row.Name } aria-label={ row.Name + " rule" }>
+					for _, rule := range ruleOptions {
+						<option value={ string(rule) } selected?={ rule == row.Value }>{ string(rule) }</option>
+					}
+				</select>
+			</td>
+		</tr>
+	}
+}
+
+var scopeOptions = []identity.Scope{identity.ScopeNone, identity.ScopeOwn, identity.ScopeAll}
+
+var ruleOptions = []identity.FieldRule{identity.FieldEditable, identity.FieldReadOnly, identity.FieldHidden}
