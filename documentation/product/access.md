@@ -87,9 +87,22 @@ marked **open**.
 
 ## 6. Automated agents
 
-- **Open.** The reference product defines an access policy for automated agents. It must be
-  read before this section is finished. Until then, agents act only with a personal token of a
-  user who has a role.
+- **Endpoint.** A machine interface speaks JSON-RPC 2.0 over HTTP. It accepts only a personal
+  API token of a user, and it applies that user's role and rules exactly as the REST API does.
+  *Test:* a call without a token gets 401; a token of a viewer cannot create a draft (403).
+- **Modes.** The mode is stored in configuration or the database and set by an administrator.
+  - `disabled`: the endpoint answers 404.
+  - `read_only` (default): schema introspection, record lookup and search, preview, and a
+    dry-run validation that writes nothing. Write tools are not listed and are refused if called.
+  - `draft_write`: adds creating and updating drafts, with optional concurrency check. Agents
+    never publish; publication stays a human action.
+  - An environment setting fixes the mode and disables changes from the admin UI.
+  *Test:* in `read_only`, `tools/list` contains no write tool and a write call is refused.
+- **Dry-run validation** returns the same errors as a real write, with the path of each problem,
+  and changes nothing in storage.
+  *Test:* a dry run of an invalid record returns the same messages as the real write, and the
+  record count is unchanged.
+- **Audit.** Writes made through the endpoint are recorded with the token's user.
 
 ## 7. Audit of access changes
 
