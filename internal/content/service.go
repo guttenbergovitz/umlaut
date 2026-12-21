@@ -69,7 +69,7 @@ func (s *Service) CreateOwned(ctx context.Context, typ string, data map[string]a
 	if err != nil {
 		return Record{}, err
 	}
-	if verr := s.validate(ctx, coll, data); verr != nil {
+	if verr := s.validate(ctx, typ, "", coll, data); verr != nil {
 		return Record{}, verr
 	}
 	rec := Record{Type: typ, Data: data, CreatedBy: owner}
@@ -107,7 +107,7 @@ func (s *Service) Update(ctx context.Context, typ, id string, data map[string]an
 	if err != nil {
 		return Record{}, err
 	}
-	if verr := s.validate(ctx, coll, data); verr != nil {
+	if verr := s.validate(ctx, typ, id, coll, data); verr != nil {
 		return Record{}, verr
 	}
 	if coll.Hierarchical {
@@ -198,11 +198,22 @@ func (s *Service) collection(typ string) (schema.Collection, error) {
 
 // validate checks a record's fields against the model and that every relation names an
 // existing record.
-func (s *Service) validate(ctx context.Context, coll schema.Collection, data map[string]any) error {
+func (s *Service) validate(ctx context.Context, typ, self string, coll schema.Collection, data map[string]any) error {
 	if err := checkData(coll, data); err != nil {
 		return err
 	}
 	var problems []schema.FieldError
+	taken, err := s.takenSlugs(ctx, typ, self, coll)
+	if err != nil {
+		return err
+	}
+	for name, v := range data {
+		if f, ok := coll.Fields[name]; ok && f.Type == schema.Slug {
+			if val, _ := v.(string); taken[name][val] {
+				problems = append(problems, schema.FieldError{Field: name, Message: "is already used by another " + typ + " record"})
+			}
+		}
+	}
 	for name, f := range coll.Fields {
 		if f.Type != schema.Relation {
 			continue
@@ -308,4 +319,36 @@ func (s *Service) checkParentChain(ctx context.Context, typ, id string, parent a
 		cur, _ = rec.Data["parent"].(string)
 	}
 	return nil
+}
+
+// takenSlugs returns, per slug field, the values other records of the type already hold.
+// The record self is skipped, so an update may keep its own slug. The check runs under the
+// write lock, so it holds for this process only (see writeMu).
+func (s *Service) takenSlugs(ctx context.Context, typ, self string, coll schema.Collection) (map[string]map[string]bool, error) {
+	taken := map[string]map[string]bool{}
+	var slugFields []string
+	for name, f := range coll.Fields {
+		if f.Type == schema.Slug {
+			slugFields = append(slugFields, name)
+			taken[name] = map[string]bool{}
+		}
+	}
+	if len(slugFields) == 0 {
+		return taken, nil
+	}
+	recs, err := s.repo.List(ctx, typ)
+	if err != nil {
+		return nil, err
+	}
+	for _, rec := range recs {
+		if rec.ID == self {
+			continue
+		}
+		for _, name := range slugFields {
+			if v, ok := rec.Data[name].(string); ok && v != "" {
+				taken[name][v] = true
+			}
+		}
+	}
+	return taken, nil
 }

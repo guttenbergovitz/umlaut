@@ -24,7 +24,7 @@ item is refined with its acceptance criteria before work starts.
 - [ ] Record labels for pickers and lists
 - [ ] Field labels, help text and editor visibility
 - [ ] Field placement and derived defaults
-- [ ] Slug generation from a source field
+- [x] Slug generation from a source field (format checked; unique per type, checked under the write lock)
 - [ ] Slug uniqueness, enforced by storage
 - [x] Schema change gate for breaking changes
 - [ ] Semantic schema diff and data migration
