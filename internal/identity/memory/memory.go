@@ -22,6 +22,7 @@ type Repo struct {
 	byHash map[string]string // digest -> token ID
 	roles  map[string]identity.Role
 	grants map[string]map[string]map[identity.Action]identity.Scope // role -> type -> action
+	fields map[string]map[string]map[string]identity.FieldRule      // role -> type -> field
 }
 
 // New returns an empty repository.
@@ -33,6 +34,7 @@ func New() *Repo {
 		byHash: map[string]string{},
 		roles:  map[string]identity.Role{},
 		grants: map[string]map[string]map[identity.Action]identity.Scope{},
+		fields: map[string]map[string]map[string]identity.FieldRule{},
 	}
 }
 
@@ -76,6 +78,7 @@ func (r *Repo) DeleteRole(_ context.Context, slug string) error {
 	}
 	delete(r.roles, slug)
 	delete(r.grants, slug)
+	delete(r.fields, slug)
 	return nil
 }
 
@@ -206,4 +209,27 @@ func (r *Repo) RevokeToken(_ context.Context, id string) error {
 	t.RevokedAt = &now
 	r.tokens[id] = t
 	return nil
+}
+
+func (r *Repo) SetFieldRule(_ context.Context, role, typ, field string, rule identity.FieldRule) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.fields[role] == nil {
+		r.fields[role] = map[string]map[string]identity.FieldRule{}
+	}
+	if r.fields[role][typ] == nil {
+		r.fields[role][typ] = map[string]identity.FieldRule{}
+	}
+	r.fields[role][typ][field] = rule
+	return nil
+}
+
+func (r *Repo) FieldRules(_ context.Context, role, typ string) (map[string]identity.FieldRule, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := map[string]identity.FieldRule{}
+	for f, rule := range r.fields[role][typ] {
+		out[f] = rule
+	}
+	return out, nil
 }

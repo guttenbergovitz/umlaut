@@ -92,7 +92,7 @@ item is refined with its acceptance criteria before work starts.
 - [x] Permissions per role, per content type: create, read, update, delete, publish (none and all)
 - [x] Own scope: records keep their creator; lists, reads and changes are limited to them
 - [ ] Record-level scope per action: none, own records, all records
-- [ ] Field-level permissions: editable, read-only, hidden
+- [x] Field-level permissions: editable, read-only, hidden
 - [ ] Collection-level permissions
 - [ ] Admin sessions in cookies with CSRF protection
 - [x] Personal API tokens, revocable, stored as hashes (REST checks each route)

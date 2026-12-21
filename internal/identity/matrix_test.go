@@ -167,3 +167,35 @@ func TestDisabledUserHasNoScope(t *testing.T) {
 		t.Fatalf("disabled editor scope = %v, want none", got)
 	}
 }
+
+func TestFieldRulesAreSetByAdministratorOnly(t *testing.T) {
+	ctx := context.Background()
+	svc, admin := matrixSetup(t)
+	if _, err := svc.CreateRole(ctx, admin, "reviewer", "Reviewer", ""); err != nil {
+		t.Fatal(err)
+	}
+	editor, _ := svc.CreateUser(ctx, admin, "ed", strong, "editor")
+	if err := svc.SetFieldRule(ctx, editor, "reviewer", "articles", "summary", identity.FieldHidden); !errors.Is(err, identity.ErrForbidden) {
+		t.Fatalf("editor SetFieldRule = %v, want ErrForbidden", err)
+	}
+	if err := svc.SetFieldRule(ctx, admin, "admin", "articles", "summary", identity.FieldHidden); !errors.Is(err, identity.ErrAdminFixed) {
+		t.Fatalf("admin field rule = %v, want ErrAdminFixed", err)
+	}
+	if err := svc.SetFieldRule(ctx, admin, "reviewer", "articles", "summary", identity.FieldRule("secret")); !errors.Is(err, identity.ErrUnknownFieldRule) {
+		t.Fatalf("unknown rule = %v, want ErrUnknownFieldRule", err)
+	}
+	if err := svc.SetFieldRule(ctx, admin, "reviewer", "articles", "summary", identity.FieldHidden); err != nil {
+		t.Fatal(err)
+	}
+	reviewer, _ := svc.CreateUser(ctx, admin, "rv", strong, "reviewer")
+	rules, err := svc.FieldRules(ctx, reviewer, "articles")
+	if err != nil || rules["summary"] != identity.FieldHidden {
+		t.Fatalf("FieldRules = %v, %v; want summary hidden", rules, err)
+	}
+	if rules, _ := svc.FieldRules(ctx, admin, "articles"); len(rules) != 0 {
+		t.Fatalf("admin has field rules: %v", rules)
+	}
+	if rules, _ := svc.FieldRules(ctx, identity.User{}, "articles"); len(rules) != 0 {
+		t.Fatalf("anonymous has field rules: %v", rules)
+	}
+}

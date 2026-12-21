@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"net/netip"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -262,6 +263,24 @@ func (h *handler) list(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	rules, err := h.fieldRules(r, r.PathValue("type"))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not check permissions")
+		return
+	}
+	var hidden []fieldProblem
+	for f := range q.Filter {
+		if rules[f] == identity.FieldHidden {
+			hidden = append(hidden, fieldProblem{Field: "filter[" + f + "]", Message: "is not visible to your role"})
+		}
+	}
+	if rules[q.Sort] == identity.FieldHidden {
+		hidden = append(hidden, fieldProblem{Field: "sort", Message: "is not visible to your role"})
+	}
+	if len(hidden) > 0 {
+		writeProblems(w, hidden)
+		return
+	}
 	q.OwnedBy = v.ownedBy
 	page, err := h.svc.ListPage(r.Context(), r.PathValue("type"), v.publishedOnly, q)
 	if err != nil {
@@ -270,7 +289,7 @@ func (h *handler) list(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]recordJSON, 0, len(page.Items))
 	for _, rec := range page.Items {
-		out = append(out, toJSON(rec))
+		out = append(out, viewJSON(rec, rules))
 	}
 	var next any // null on the last page
 	if page.NextCursor != "" {
@@ -293,7 +312,12 @@ func (h *handler) get(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "forbidden")
 		return
 	}
-	writeJSON(w, http.StatusOK, toJSON(rec))
+	rules, err := h.fieldRules(r, r.PathValue("type"))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not check permissions")
+		return
+	}
+	writeJSON(w, http.StatusOK, viewJSON(rec, rules))
 }
 
 func (h *handler) create(w http.ResponseWriter, r *http.Request) {
@@ -305,6 +329,17 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 	if err := decodeBody(w, r, &data); err != nil {
 		writeError(w, http.StatusBadRequest, "malformed JSON body")
 		return
+	}
+	rules, err := h.fieldRules(r, r.PathValue("type"))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not check permissions")
+		return
+	}
+	for f := range data {
+		if protectedField(rules, f) {
+			writeError(w, http.StatusForbidden, "field "+f+" cannot be set by your role")
+			return
+		}
 	}
 	rec, err := h.svc.CreateOwned(r.Context(), r.PathValue("type"), data, owner)
 	if err != nil {
@@ -335,12 +370,39 @@ func (h *handler) update(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "malformed JSON body")
 		return
 	}
+	rules, err := h.fieldRules(r, r.PathValue("type"))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not check permissions")
+		return
+	}
+	if len(rules) > 0 {
+		var stored content.Record
+		stored, err = h.svc.Get(r.Context(), r.PathValue("type"), r.PathValue("id"), false)
+		if err != nil {
+			writeServiceError(w, err)
+			return
+		}
+		for f, rule := range rules {
+			if rule != identity.FieldReadOnly && rule != identity.FieldHidden {
+				continue
+			}
+			want, has := stored.Data[f]
+			got, sent := data[f]
+			switch {
+			case sent && (!has || !reflect.DeepEqual(got, want)):
+				writeError(w, http.StatusForbidden, "field "+f+" cannot be changed by your role")
+				return
+			case !sent && has:
+				data[f] = want
+			}
+		}
+	}
 	rec, err := h.svc.Update(r.Context(), r.PathValue("type"), r.PathValue("id"), data)
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toJSON(rec))
+	writeJSON(w, http.StatusOK, viewJSON(rec, rules))
 }
 
 func (h *handler) unpublish(w http.ResponseWriter, r *http.Request) {
@@ -419,6 +481,33 @@ func decodeBody(w http.ResponseWriter, r *http.Request, v any) error {
 
 func toJSON(rec content.Record) recordJSON {
 	return recordJSON{ID: rec.ID, Type: rec.Type, Published: rec.Published, Data: rec.Data}
+}
+
+// viewJSON is toJSON without the fields the caller's role may not see (ADR 0078 of the reference).
+func viewJSON(rec content.Record, rules map[string]identity.FieldRule) recordJSON {
+	out := toJSON(rec)
+	out.Data = make(map[string]any, len(rec.Data))
+	for k, v := range rec.Data {
+		if rules[k] != identity.FieldHidden {
+			out.Data[k] = v
+		}
+	}
+	return out
+}
+
+// fieldRules returns the field rules that apply to the caller on a type. The static admin
+// token and anonymous callers have none.
+func (h *handler) fieldRules(r *http.Request, typ string) (map[string]identity.FieldRule, error) {
+	if h.ids == nil {
+		return map[string]identity.FieldRule{}, nil
+	}
+	c, _ := h.resolve(r)
+	return h.ids.FieldRules(r.Context(), c.user, typ)
+}
+
+// protectedField names a field the caller may not change: read-only or hidden.
+func protectedField(rules map[string]identity.FieldRule, field string) bool {
+	return rules[field] == identity.FieldReadOnly || rules[field] == identity.FieldHidden
 }
 
 func writeServiceError(w http.ResponseWriter, err error) {

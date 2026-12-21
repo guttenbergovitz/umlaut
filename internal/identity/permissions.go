@@ -32,6 +32,19 @@ func (s Scope) valid() bool {
 	return s == ScopeNone || s == ScopeOwn || s == ScopeAll
 }
 
+// FieldRule says what a role may do with one field of a content type (ADR 0078 of the reference).
+type FieldRule string
+
+const (
+	FieldEditable FieldRule = "editable"
+	FieldReadOnly FieldRule = "readonly"
+	FieldHidden   FieldRule = "hidden"
+)
+
+func (f FieldRule) valid() bool {
+	return f == FieldEditable || f == FieldReadOnly || f == FieldHidden
+}
+
 // Permission is a global capability, not tied to a content type.
 type Permission string
 

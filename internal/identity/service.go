@@ -30,6 +30,8 @@ var (
 	ErrUnknownAction       = errors.New("unknown action")
 	ErrUnknownScope        = errors.New("unknown scope")
 	ErrUnknownType         = errors.New("content type is required")
+	ErrUnknownField        = errors.New("field name is required")
+	ErrUnknownFieldRule    = errors.New("unknown field rule")
 )
 
 var roleSlug = regexp.MustCompile(`^[a-z][a-z0-9_]{1,39}$`)
@@ -218,6 +220,46 @@ func (s *Service) SetGrant(ctx context.Context, actor User, role, typ string, ac
 		return ErrUnknownScope
 	}
 	return s.repo.SetGrant(ctx, role, typ, act, scope)
+}
+
+// SetFieldRule sets what a role may do with one field of a content type. The administrator
+// must hold users.manage, and the administrator's own rules are fixed.
+func (s *Service) SetFieldRule(ctx context.Context, actor User, role, typ, field string, rule FieldRule) error {
+	if err := s.authorise(ctx, actor); err != nil {
+		return err
+	}
+	if role == "admin" {
+		return ErrAdminFixed
+	}
+	if err := s.checkRole(ctx, role); err != nil {
+		return err
+	}
+	if typ == "" {
+		return ErrUnknownType
+	}
+	if field == "" {
+		return ErrUnknownField
+	}
+	if !rule.valid() {
+		return ErrUnknownFieldRule
+	}
+	return s.repo.SetFieldRule(ctx, role, typ, field, rule)
+}
+
+// FieldRules returns the field rules that apply to a user on a content type. The
+// administrator and anonymous callers have none: every field is editable for them.
+func (s *Service) FieldRules(ctx context.Context, u User, typ string) (map[string]FieldRule, error) {
+	if u.ID == "" {
+		return map[string]FieldRule{}, nil
+	}
+	fresh, err := s.repo.GetUser(ctx, u.ID)
+	if errors.Is(err, ErrNotFound) || (err == nil && (fresh.Status != StatusActive || fresh.Role == "admin")) {
+		return map[string]FieldRule{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.repo.FieldRules(ctx, fresh.Role, typ)
 }
 
 // Scope says which records of a type a user may act on. It reads the user from storage,
