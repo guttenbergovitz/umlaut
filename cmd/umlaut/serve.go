@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -24,6 +25,7 @@ func buildServer(args []string, getenv func(string) string) (string, http.Handle
 	schemaPath := fs.String("schema", "", "path to the content model YAML (required)")
 	addr := fs.String("addr", "127.0.0.1:3000", "address to listen on")
 	dbPath := fs.String("db", "", "SQLite file for durable storage; empty keeps records in memory")
+	accept := fs.Bool("accept-schema-change", false, "start even when the model has breaking changes (ADR 0010)")
 	if err := fs.Parse(args); err != nil {
 		return "", nil, nil, err
 	}
@@ -46,11 +48,42 @@ func buildServer(args []string, getenv func(string) string) (string, http.Handle
 		if err != nil {
 			return "", nil, nil, fmt.Errorf("open database: %w", err)
 		}
+		if err := gateModel(store, model, data, *accept); err != nil {
+			_ = store.Close()
+			return "", nil, nil, err
+		}
 		repo = store
 		cleanup = func() { _ = store.Close() }
 	}
 	svc := content.NewService(model, repo)
 	return *addr, httpapi.NewHandler(svc, getenv("UMLAUT_ADMIN_TOKEN")), cleanup, nil
+}
+
+// gateModel refuses to start when the model has breaking changes since the last start,
+// unless accept is set (ADR 0010). The model is then saved as the new baseline.
+func gateModel(store *sqlitestore.Store, model *schema.Model, data []byte, accept bool) error {
+	ctx := context.Background()
+	stored, ok, err := store.AppliedModel(ctx)
+	if err != nil {
+		return err
+	}
+	if ok {
+		prev, err := schema.Load(stored)
+		if err != nil {
+			return fmt.Errorf("the stored content model cannot be read: %w", err)
+		}
+		var breaking []string
+		for _, c := range schema.Diff(prev, model) {
+			if c.Breaking {
+				breaking = append(breaking, c.Message)
+			}
+		}
+		if len(breaking) > 0 && !accept {
+			return fmt.Errorf("schema change refused: %s; check the data, then start again with --accept-schema-change",
+				strings.Join(breaking, "; "))
+		}
+	}
+	return store.SaveAppliedModel(ctx, data)
 }
 
 // runServe starts the HTTP server and blocks until it stops.

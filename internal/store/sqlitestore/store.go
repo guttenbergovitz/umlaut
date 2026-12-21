@@ -23,6 +23,12 @@ const schema = `CREATE TABLE IF NOT EXISTS records (
 	PRIMARY KEY (type, id)
 )`
 
+// appliedSchema holds the content model the database was last started with (ADR 0010).
+const appliedSchema = `CREATE TABLE IF NOT EXISTS applied_model (
+	id   INTEGER PRIMARY KEY CHECK (id = 1),
+	body BLOB    NOT NULL
+)`
+
 // Store is a content.Repository backed by one SQLite file.
 type Store struct {
 	db *sql.DB
@@ -40,6 +46,10 @@ func Open(path string) (*Store, error) {
 	if _, err := db.ExecContext(context.Background(), schema); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("create schema: %w", err)
+	}
+	if _, err := db.ExecContext(context.Background(), appliedSchema); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("create applied model table: %w", err)
 	}
 	return &Store{db: db}, nil
 }
@@ -154,4 +164,27 @@ func newID() (string, error) {
 		return "", fmt.Errorf("generate id: %w", err)
 	}
 	return hex.EncodeToString(b[:]), nil
+}
+
+// AppliedModel returns the model saved by SaveAppliedModel, and false when none was saved.
+func (s *Store) AppliedModel(ctx context.Context) ([]byte, bool, error) {
+	var body []byte
+	err := s.db.QueryRowContext(ctx, `SELECT body FROM applied_model WHERE id = 1`).Scan(&body)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("read applied model: %w", err)
+	}
+	return body, true, nil
+}
+
+// SaveAppliedModel records the model the database now runs with.
+func (s *Store) SaveAppliedModel(ctx context.Context, body []byte) error {
+	if _, err := s.db.ExecContext(ctx,
+		`INSERT INTO applied_model (id, body) VALUES (1, ?)
+		 ON CONFLICT(id) DO UPDATE SET body = excluded.body`, body); err != nil {
+		return fmt.Errorf("save applied model: %w", err)
+	}
+	return nil
 }
