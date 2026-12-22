@@ -2,24 +2,66 @@
 <div class="docs-shell docs-shell--home">
   {{ partial "sidebar.html" . }}
   <main class="docs-main docs-main--home">
-  <article class="docs-prose ui-stack">
-    <p class="eyebrow">Headless CMS · Go · SQLite</p>
-    <h1>Model your content, edit it, serve it.</h1>
-    <p class="docs-lead">{{ .Site.Params.description }}</p>
-    <p class="ui-cluster u-gap-small">
-      <a class="button button-primary" href="{{ "getting-started/quick-start/" | relURL }}">Quick start</a>
-      <a class="button button-secondary" href="{{ "guide/api/" | relURL }}">REST API</a>
-    </p>
-    <div class="docs-card-grid docs-card-grid--two">
-      {{- range .Site.Sections.ByWeight }}
-      <a class="docs-card" href="{{ .RelPermalink }}">
-        <h3>{{ .Title }}</h3>
-        {{ with .Description }}<p>{{ . }}</p>{{ end }}
-        <span class="docs-card__cta">Read →</span>
-      </a>
-      {{- end }}
-    </div>
-  </article>
+    <article class="docs-prose ui-stack">
+      <p class="eyebrow">Headless CMS · Go · SQLite · pre-1.0</p>
+      <h1>Model your content, edit it, serve it.</h1>
+      <p class="docs-lead">{{ .Site.Params.description }}</p>
+      <p class="ui-cluster u-gap-small">
+        <a class="button button-primary" href="{{ "getting-started/quick-start/" | relURL }}">Quick start</a>
+        <a class="button button-secondary" href="{{ "guide/api/" | relURL }}">REST API</a>
+        <a class="button button-secondary" href="{{ "roadmap/" | relURL }}">Roadmap</a>
+      </p>
+
+      <h2>What it does</h2>
+      <div class="docs-card-grid docs-card-grid--two">
+        <a class="docs-card" href="{{ "guide/content-model/" | relURL }}"><h3>Content model in YAML</h3><p>Collections, typed fields, repeatable fields, typed blocks, relations, singletons. Parsed strictly and validated on every write.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "guide/admin-panel/" | relURL }}"><h3>Admin panel</h3><p>Lists with search, filters and bulk actions. Editors work on drafts, publish, and restore earlier revisions.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "guide/api/" | relURL }}"><h3>REST API</h3><p>Versioned under <code>/api/v1</code>, described by an OpenAPI 3.1 contract. Errors are RFC 9457 problem details.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "guide/media/" | relURL }}"><h3>Media</h3><p>Uploads with focal point and a non-destructive crop. Derivatives come from named presets at stable URLs.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "guide/accounts/" | relURL }}"><h3>Accounts and roles</h3><p>Roles grant actions per type, with own or all scope. Field rules hide or lock fields. API tokens and an audit log.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "guide/relations/" | relURL }}"><h3>Relations</h3><p>Records link to other records through pickers with search and filters, and can be created inline. Deletion is refused while a record is referenced.</p><span class="docs-card__cta">Read →</span></a>
+      </div>
+
+      <h2>A content model and a request</h2>
+      <pre><code>collections:
+  articles:
+    fields:
+      title:
+        type: text
+        required: true
+        max_length: 160
+      author:
+        type: relation
+        to: authors</code></pre>
+      <pre><code>curl -X POST localhost:3000/api/v1/articles \
+  -H "Authorization: Bearer $UMLAUT_ADMIN_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Hello"}'</code></pre>
+
+      <h2>Standards it follows</h2>
+      <ul>
+        <li><strong>OpenAPI 3.1</strong> contract, checked by tests against every route and response.</li>
+        <li><strong>RFC 9457</strong> problem details for errors, with the field path of each failure.</li>
+        <li><strong>RFC 3339</strong> timestamps in UTC; cursor paging for every list.</li>
+        <li><strong>Argon2id</strong> password hashing and bearer tokens shown once.</li>
+      </ul>
+      <p>Planned, decided in the decision records: conditional requests with <code>ETag</code> and
+      <code>If-Match</code>, <code>Link</code> paging headers, JSON Merge Patch for partial updates, and a JSON
+      Schema per content type (see ADR 0049).</p>
+
+      <h2>Where it stands</h2>
+      <p>{{ with .Site.Data.progress }}{{ .done }} of {{ .total }} features in the parity list are done ({{ .percent }}%).{{ end }}
+      The work is ordered in stages, without dates. The <a href="{{ "roadmap/" | relURL }}">roadmap</a> shows each stage,
+      and the <a href="{{ "roadmap/status/" | relURL }}">status table</a> shows every area.</p>
+
+      <h2>Start here</h2>
+      <div class="docs-card-grid docs-card-grid--two">
+        <a class="docs-card" href="{{ "getting-started/install/" | relURL }}"><h3>Install</h3><p>Build the binary from source.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "reference/configuration/" | relURL }}"><h3>Configuration</h3><p>Every flag and environment variable.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "reference/api-endpoints/" | relURL }}"><h3>API endpoints</h3><p>Every route, its method and purpose.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "developer/architecture/" | relURL }}"><h3>Architecture</h3><p>Layers, packages, request paths and the import rules.</p><span class="docs-card__cta">Read →</span></a>
+      </div>
+    </article>
   </main>
 </div>
 {{ end }}

@@ -45,7 +45,8 @@ collections:
 | `group` | a set of fields kept together |
 | `blocks` | an ordered list of typed entries |
 
-Any field can be `required: true`.
+Any field can be `required: true`. A `repeatable: true` field holds a list of values of its type; `max_items` caps
+its length. A relation with `multiple: true` holds a list of records, and `filter` limits the choices (ADR 0024).
 
 ## Singletons
 
