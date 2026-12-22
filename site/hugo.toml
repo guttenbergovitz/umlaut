@@ -33,6 +33,11 @@ copyright = "MIT licence. Krzysztof Krzyś."
   weight = 30
 
 [[menus.main]]
+  name = "Roadmap"
+  pageRef = "/roadmap"
+  weight = 35
+
+[[menus.main]]
   name = "Developers"
   pageRef = "/developer"
   weight = 40

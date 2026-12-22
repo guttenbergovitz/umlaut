@@ -45,3 +45,23 @@ Routine implementation choices do not need one.
 | 0027 | Media derivative URLs and presets | Accepted |
 | 0028 | Non-destructive crop box | Accepted |
 | 0029 | Media library and editor preview | Accepted |
+| 0030 | Rich text field | Accepted |
+| 0031 | Images, tables and embeds in rich text | Accepted |
+| 0032 | Localisation model and storage | Accepted |
+| 0033 | Localisation policy per content type | Accepted |
+| 0034 | GraphQL alongside REST | Accepted |
+| 0035 | Webhooks and delivery history | Accepted |
+| 0036 | Full-text search | Accepted |
+| 0037 | Content export and projections | Accepted |
+| 0038 | Slug uniqueness and lookup | Accepted |
+| 0039 | Slug claims enforced by storage | Accepted |
+| 0040 | Explicit publish, partial updates and field visibility | Accepted |
+| 0041 | List paging reports has_next | Accepted |
+| 0042 | Repeatable collection field | Accepted |
+| 0043 | Typed block field | Accepted |
+| 0044 | Forms and submissions | Accepted |
+| 0045 | Private uploads | Accepted |
+| 0046 | Scheduled publication and expiry | Accepted |
+| 0047 | OpenID Connect single sign-on | Accepted |
+| 0048 | Password reset and TOTP sign-in | Accepted |
+| 0049 | API standards alignment | Accepted |

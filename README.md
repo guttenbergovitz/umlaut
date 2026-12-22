@@ -52,6 +52,12 @@ read -s NEW_PASSWORD && printf '%s\n' "$NEW_PASSWORD" | bin/umlaut admin reset-p
 
 `bin/umlaut --version` prints the release version.
 
+## Status
+
+umlaut is pre-1.0. The API and the content model may still change. The current stage and the progress of
+each area are in the [roadmap](https://guttenbergovitz.github.io/umlaut/roadmap/). At this release 48 of 126
+features in the parity list are done.
+
 ## Not yet built
 
 GraphQL, OpenID Connect sign-in, two-factor authentication, AI assistant, MCP server, forms,

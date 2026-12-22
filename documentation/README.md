@@ -20,3 +20,5 @@ Human-readable documentation lives here. Machine-readable contracts live in
   choice was made in `adr/`.
 - Do not write progress reports in these folders. Track work in beads.
 - Do not link to internal tools or private repositories from published pages.
+
+- `architecture/overview.md`: the layers, the packages, the request paths and the testing layers.
