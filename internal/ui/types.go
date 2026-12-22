@@ -114,6 +114,14 @@ type NavGroup struct {
 type DocumentProps struct {
 	Title string
 	Body  templ.Component
+	// Theme fixes the colour theme on the page root: royal, dark or light. Empty leaves it to the
+	// theme toggle and the stored choice.
+	Theme string
+}
+
+// CatalogueProps describes the component catalogue page. Theme is as in DocumentProps.
+type CatalogueProps struct {
+	Theme string
 }
 
 // ShellProps describes a signed-in page: sidebar navigation, top bar and content. CSRF is the

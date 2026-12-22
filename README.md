@@ -25,6 +25,8 @@ Without `UMLAUT_ADMIN_TOKEN`, REST API writes are disabled. The admin panel does
 `serve` flags: `--schema` (required), `--addr`, `--db`, `--accept-schema-change` (start even when
 the model has breaking changes; see ADR 0010). `UMLAUT_TRUSTED_PROXIES` lists proxy addresses whose
 forwarded client IP is trusted for sign-in rate limits.
+`UMLAUT_CATALOGUE=1` serves the development component catalogue at `/dev/catalogue`, with
+`?theme=royal|dark|light`. It reads no content and is off by default.
 
 ## REST API
 

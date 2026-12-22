@@ -75,6 +75,9 @@ func buildServer(args []string, getenv func(string) string) (string, http.Handle
 	api := httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN"), httpapi.TrustedProxies(proxies...))
 	mux := http.NewServeMux()
 	mux.Handle("/admin/", admin.New(ids, svc, proxies))
+	if getenv("UMLAUT_CATALOGUE") == "1" {
+		mux.Handle("GET /dev/catalogue", catalogueHandler())
+	}
 	mux.Handle("/", api)
 	return *addr, mux, cleanup, nil
 }

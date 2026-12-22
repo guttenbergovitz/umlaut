@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"maps"
 	"slices"
 	"strings"
 )
@@ -72,4 +73,9 @@ func recordsPane() string {
 		"<div class='nav-pane__body' data-nav-records></div>" +
 		"<footer class='nav-pane__footer'><a class='nav-pane__all-link' data-nav-all href='#'>Open full table →</a></footer>" +
 		"<div class='pane-resizer' data-resize-target='nav-pane' role='separator' aria-orientation='vertical' aria-label='Resize records pane' title='Drag to resize · double-click to reset' tabindex='0'></div></section>"
+}
+
+// IconNames lists the icons the kit has, sorted, for the component catalogue.
+func IconNames() []string {
+	return slices.Sorted(maps.Keys(iconPaths))
 }
