@@ -72,7 +72,7 @@ item is refined with its acceptance criteria before work starts.
 ## 5. Editorial workflow
 
 - [x] Draft and published states; publish and unpublish
-- [x] Changes made after publication stay as draft until published
+- [ ] Changes made after publication stay as draft until published (not yet: an edit changes the live record at once)
 - [x] Revision history on every write
 - [x] Restore an earlier revision (recorded as a new revision)
 - [x] Discard changes made after the last publication
