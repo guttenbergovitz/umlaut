@@ -18,7 +18,7 @@ A role grants actions on each content type: read, create, update, delete, publis
 - **own**: only records the user created;
 - **all**: every record.
 
-Field rules make a field **hidden** or **read-only** for a role. A hidden field is not shown, and a save keeps its stored value; a read-only field is shown but a save keeps its stored value too (see [ADR 0012](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0012-users-roles-permissions.md)).
+Field rules make a field **hidden** or **read-only** for a role. A hidden field is left out of every response that carries a record, and a save keeps its stored value; a read-only field is shown but a save keeps its stored value too (see [ADR 0012](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0012-users-roles-permissions.md)).
 
 The **Roles** page holds the permission matrix for each role and type.
 
