@@ -54,3 +54,35 @@ func TestOpenAPIContract_DocumentsEveryServedRoute(t *testing.T) {
 		}
 	}
 }
+
+// TestOpenAPIContract_DeprecatedFlagMatchesRoutes checks that an operation is marked
+// `deprecated: true` in the contract exactly when its route answers Deprecation headers (ADR 0022).
+func TestOpenAPIContract_DeprecatedFlagMatchesRoutes(t *testing.T) {
+	raw, err := os.ReadFile("../../contracts/openapi.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Paths map[string]map[string]yaml.Node `yaml:"paths"`
+	}
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf("openapi.yaml does not parse: %v", err)
+	}
+	for _, r := range (&handler{}).routes() {
+		method, path, _ := strings.Cut(r.Pattern, " ")
+		op, ok := doc.Paths[path][strings.ToLower(method)]
+		if !ok {
+			continue // covered by TestOpenAPIContract_DocumentsEveryServedRoute
+		}
+		var flag struct {
+			Deprecated bool `yaml:"deprecated"`
+		}
+		if err := op.Decode(&flag); err != nil {
+			t.Fatalf("%s %s: %v", method, path, err)
+		}
+		_, deprecated := deprecations[r.Pattern]
+		if flag.Deprecated != deprecated {
+			t.Errorf("%s %s: contract deprecated=%t, route deprecated=%t", method, path, flag.Deprecated, deprecated)
+		}
+	}
+}
