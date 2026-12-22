@@ -43,14 +43,28 @@ const MinPasswordLength = 12
 // GraphQL and the admin UI cannot disagree.
 type Service struct {
 	repo Repository
+	cost password.Cost
 
 	dummyOnce sync.Once
 	dummy     string
 }
 
 // NewService returns a service over the given repository.
-func NewService(repo Repository) *Service {
-	return &Service{repo: repo}
+func NewService(repo Repository, opts ...Option) *Service {
+	s := &Service{repo: repo, cost: password.Default}
+	for _, o := range opts {
+		o(s)
+	}
+	return s
+}
+
+// Option configures the identity service.
+type Option func(*Service)
+
+// WithPasswordCost sets the Argon2id work factor for new hashes. Production keeps the default;
+// tests pass password.Minimal through internal/identity/identitytest.
+func WithPasswordCost(c password.Cost) Option {
+	return func(s *Service) { s.cost = c }
 }
 
 // Bootstrap creates the first administrator. It works only while no user exists.
@@ -84,7 +98,7 @@ func (s *Service) create(ctx context.Context, login, pw, role string) (User, err
 	if utf8.RuneCountInString(pw) < MinPasswordLength {
 		return User{}, ErrWeakPassword
 	}
-	hash, err := password.Hash(pw)
+	hash, err := password.HashWith(pw, s.cost)
 	if err != nil {
 		return User{}, fmt.Errorf("hash password: %w", err)
 	}
@@ -114,7 +128,7 @@ func (s *Service) SignIn(ctx context.Context, login, pw string) (User, error) {
 
 func (s *Service) dummyHash() string {
 	s.dummyOnce.Do(func() {
-		s.dummy, _ = password.Hash("not-a-real-password")
+		s.dummy, _ = password.HashWith("not-a-real-password", s.cost)
 	})
 	return s.dummy
 }
@@ -465,7 +479,7 @@ func (s *Service) SetPassword(ctx context.Context, actor User, userID, pw string
 	if err != nil {
 		return err
 	}
-	hash, err := password.Hash(pw)
+	hash, err := password.HashWith(pw, s.cost)
 	if err != nil {
 		return fmt.Errorf("hash password: %w", err)
 	}
@@ -492,7 +506,7 @@ func (s *Service) ResetPassword(ctx context.Context, login, pw string) error {
 	if err != nil {
 		return err
 	}
-	hash, err := password.Hash(pw)
+	hash, err := password.HashWith(pw, s.cost)
 	if err != nil {
 		return fmt.Errorf("hash password: %w", err)
 	}

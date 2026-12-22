@@ -6,13 +6,14 @@ import (
 	"testing"
 
 	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/identity/identitytest"
 	"github.com/guttenbergovitz/umlaut/internal/identity/memory"
 )
 
 func matrixSetup(t *testing.T) (*identity.Service, identity.User) {
 	t.Helper()
 	ctx := context.Background()
-	svc := identity.NewService(memory.New())
+	svc := identitytest.Service(memory.New())
 	admin, err := svc.Bootstrap(ctx, "root", strong)
 	if err != nil {
 		t.Fatal(err)

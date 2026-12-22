@@ -38,7 +38,7 @@ func (s *Service) ChangeOwnPassword(ctx context.Context, actor User, current, ne
 	if utf8.RuneCountInString(next) < MinPasswordLength {
 		return ErrWeakPassword
 	}
-	hash, err := password.Hash(next)
+	hash, err := password.HashWith(next, s.cost)
 	if err != nil {
 		return fmt.Errorf("hash password: %w", err)
 	}
