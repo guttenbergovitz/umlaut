@@ -12,10 +12,13 @@ import (
 
 func noEnv(string) string { return "" }
 
+// strongToken is an administrator token of the minimum accepted length.
+const strongToken = "0123456789abcdef0123456789abcdef"
+
 func TestBuildServer_UsesTheModelFileAndTheAdminToken(t *testing.T) {
 	env := func(key string) string {
 		if key == "UMLAUT_ADMIN_TOKEN" {
-			return "secret"
+			return strongToken
 		}
 		return ""
 	}
@@ -28,7 +31,7 @@ func TestBuildServer_UsesTheModelFileAndTheAdminToken(t *testing.T) {
 		t.Fatalf("default address = %q, want 127.0.0.1:3000", addr)
 	}
 	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/v1/articles", strings.NewReader(`{"title":"Hi"}`))
-	req.Header.Set("Authorization", "Bearer secret")
+	req.Header.Set("Authorization", "Bearer "+strongToken)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusCreated {
@@ -55,7 +58,7 @@ func TestBuildServer_RefusesAnInvalidModel(t *testing.T) {
 func TestBuildServer_WithDBKeepsRecordsAcrossRestarts(t *testing.T) {
 	env := func(key string) string {
 		if key == "UMLAUT_ADMIN_TOKEN" {
-			return "secret"
+			return strongToken
 		}
 		return ""
 	}
@@ -67,7 +70,7 @@ func TestBuildServer_WithDBKeepsRecordsAcrossRestarts(t *testing.T) {
 		t.Fatalf("first buildServer returned error: %v", err)
 	}
 	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/v1/articles", strings.NewReader(`{"title":"Kept"}`))
-	req.Header.Set("Authorization", "Bearer secret")
+	req.Header.Set("Authorization", "Bearer "+strongToken)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusCreated {
@@ -81,7 +84,7 @@ func TestBuildServer_WithDBKeepsRecordsAcrossRestarts(t *testing.T) {
 	}
 	defer cleanup2()
 	list := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/articles", nil)
-	list.Header.Set("Authorization", "Bearer secret")
+	list.Header.Set("Authorization", "Bearer "+strongToken)
 	out := httptest.NewRecorder()
 	h2.ServeHTTP(out, list)
 	if !strings.Contains(out.Body.String(), "Kept") {
@@ -107,5 +110,34 @@ func TestBuildServer_MountsTheAdminBesideTheAPI(t *testing.T) {
 	h.ServeHTTP(api, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/articles", nil))
 	if api.Code == http.StatusNotFound {
 		t.Fatalf("GET /api/v1/articles = 404; the API is not reachable beside the admin")
+	}
+}
+
+func TestBuildServer_RefusesAShortAdminToken(t *testing.T) {
+	env := func(key string) string {
+		if key == "UMLAUT_ADMIN_TOKEN" {
+			return "secret"
+		}
+		return ""
+	}
+	_, _, _, err := buildServer([]string{"--schema", "../../contracts/content-types.example.yaml"}, env)
+	if err == nil || !strings.Contains(err.Error(), "UMLAUT_ADMIN_TOKEN") {
+		t.Fatalf("buildServer with a short token error = %v, want a refusal naming UMLAUT_ADMIN_TOKEN", err)
+	}
+}
+
+func TestCheckAdminToken_LengthRule(t *testing.T) {
+	cases := []struct {
+		token string
+		ok    bool
+	}{
+		{"", true}, // unset: writes are disabled
+		{strings.Repeat("x", 31), false},
+		{strings.Repeat("x", 32), true},
+	}
+	for _, c := range cases {
+		if err := checkAdminToken(c.token); (err == nil) != c.ok {
+			t.Errorf("checkAdminToken(%d chars) error = %v, want ok=%v", len(c.token), err, c.ok)
+		}
 	}
 }
