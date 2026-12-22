@@ -65,3 +65,4 @@ Routine implementation choices do not need one.
 | 0047 | OpenID Connect single sign-on | Accepted |
 | 0048 | Password reset and TOTP sign-in | Accepted |
 | 0049 | API standards alignment | Accepted |
+| 0050 | Published snapshot | Accepted |
