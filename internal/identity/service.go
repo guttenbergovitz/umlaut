@@ -42,8 +42,9 @@ const MinPasswordLength = 12
 // Service applies the access rules of ADR 0012. Every check happens here, so REST,
 // GraphQL and the admin UI cannot disagree.
 type Service struct {
-	repo Repository
-	cost password.Cost
+	repo    Repository
+	cost    password.Cost
+	totpKey []byte // seals TOTP secrets; see WithTOTPKey
 
 	dummyOnce sync.Once
 	dummy     string

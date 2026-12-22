@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Second factor for accounts that set one up (opt-in, ADR 0048). TOTP codes and single-use recovery codes are
+  checked after the password, on the admin sign-in and on `POST /api/v1/admin/session` and token issue.
+  Secrets are sealed under `UMLAUT_TOTP_KEY`. Enrolment has no screen yet; it is available in the identity
+  service (`y57.10`, `tdt.6`).
+
+### Fixed
+
+- Deleting a media record removes its original file as well as its cached presets. Before, the original stayed on disk (`4vp`).
+- A published PDF is served at its public URL. The extension check rejected every PDF, so the public and admin
+  routes answered 404 (`2cy`).
+- Wrong bearer tokens are limited per client address, with the same limit as failed sign-ins. A guessing run gets `429`
+  with `Retry-After` before the token is checked (`ffr`). Token issuing was already limited by its password check.
+
 ## v0.7.0
 
 Writes can be pinned to the draft revision, slugs are unique in storage, and the schema gate covers every

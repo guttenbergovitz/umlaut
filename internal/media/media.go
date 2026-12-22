@@ -38,10 +38,23 @@ var (
 type Store interface {
 	Put(name string, data []byte) error
 	Get(name string) ([]byte, error)
+	// Delete removes a file. A file that is not there is not an error.
+	Delete(name string) error
 }
 
 // DiskStore keeps originals as files in one directory.
 type DiskStore struct{ Dir string }
+
+// Delete removes a file, or does nothing when it is absent.
+func (s DiskStore) Delete(name string) error {
+	if err := checkName(name); err != nil {
+		return err
+	}
+	if err := os.Remove(filepath.Join(s.Dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
 
 // Put writes a file atomically: a temporary file in the same directory, then a rename.
 func (s DiskStore) Put(name string, data []byte) error {
@@ -294,8 +307,10 @@ func matches(mime, ext string) bool {
 	switch mime {
 	case "image/jpeg":
 		return ext == "jpg"
-	case "image/png", "image/gif", "image/webp", "image/avif", "application/pdf":
+	case "image/png", "image/gif", "image/webp", "image/avif":
 		return ext == strings.TrimPrefix(mime, "image/")
+	case "application/pdf":
+		return ext == "pdf"
 	case "image/svg+xml":
 		return ext == "svg"
 	}

@@ -21,6 +21,7 @@ weight: 10
 | `UMLAUT_ADMIN_PASSWORD` | password of the first administrator |
 | `UMLAUT_ADMIN_TOKEN` | bearer token for REST writes; at least 32 characters, or the server refuses to start; without it writes are disabled |
 | `UMLAUT_TRUSTED_PROXIES` | proxy addresses whose forwarded client address is trusted |
+| `UMLAUT_TOTP_KEY` | base64 key, 32 bytes once decoded, that seals second-factor secrets; without it a second factor cannot be set up |
 | `UMLAUT_CATALOGUE` | `1` serves the component catalogue at `/dev/catalogue`, with `?theme=royal\|dark\|light`; off by default |
 | `UMLAUT_MEDIA_PATH` | folder for originals and derivative cache; default `media` |
 | `UMLAUT_MEDIA_MAX_BYTES` | upload limit in bytes; default 20 MiB |
