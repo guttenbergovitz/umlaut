@@ -20,8 +20,8 @@ filters and inline creation, refused deletion of referenced records, taxonomies,
 gate, slug generation. Accounts with roles, grants per type and scope, field rules, API tokens, the audit
 log, sign-in rate limits and the administrator reset command.
 
-Open here: field labels, help text and editor visibility (ADR 0054), slug uniqueness enforced by storage
-(ADR 0038, 0039, decided), schema diffs (ADR 0055), modular schema files (ADR 0064).
+Open here: field labels, help text and editor visibility, slug uniqueness enforced by storage
+(ADR 0038, 0039, decided), schema diffs, modular schema files.
 
 ## Stage 2: Editorial and media (media built)
 
@@ -29,9 +29,9 @@ Built: the media library with uploads, originals, metadata, focal point, non-des
 from presets, the card grid and the editor preview. Drafts, publish and unpublish, revision history, bulk
 actions.
 
-Open here: scheduled publication (ADR 0046, decided), approval before publishing (ADR 0085), revision restore
-with conflict detection (ADR 0072), an inline upload and picker inside editorial fields (ADR 0067), file and
-image fields that use the library (ADR 0050).
+Open here: scheduled publication (ADR 0046, decided), approval before publishing, revision restore
+with conflict detection, an inline upload inside relation pickers (builds on ADR 0025), file and
+image fields that use the library (builds on ADR 0027).
 
 ## Stage 3: Locales and delivery (next)
 

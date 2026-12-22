@@ -7,15 +7,15 @@
 
 Umlaut stores media originals and must serve derivatives for named presets at stable URLs
 (`/media/{id}/{preset}.{ext}`), with focal-point crops, bounded work under load and cached responses.
-Gorklet is the Go image proxy that matches murklet's request contract. Its library, `pkg/gorklet`,
+Gorklet is the Go image proxy whose request contract umlaut uses. Its library, `pkg/gorklet`,
 exposes one function, `Transform(src, query, limits)`. Its ADR 0008 states that origin fetching,
 cache, watermarks, metrics and the server handler are not in the package. They stay in the server and
 need their own decision. Presets are server configuration (`[presets.<name>]`) and are not part of the
 library call, so umlaut passes explicit parameters (`w`, `h`, `f`, `gravity=fp:<x>:<y>`) built from its
 own preset table.
 
-The reference product embeds murklet as a library (its ADR 0048). Gorklet's library has no cache, so the
-same embedding would require umlaut to rebuild single-flight generation, a worker bound and cache
+Embedding the image library in-process would leave it without a cache, so umlaut would have to rebuild
+single-flight generation, a worker bound and cache
 purging that gorklet's server already has.
 
 ## Options considered
