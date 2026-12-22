@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -20,6 +21,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 	"github.com/guttenbergovitz/umlaut/internal/identity/memory"
 	"github.com/guttenbergovitz/umlaut/internal/media"
+	"github.com/guttenbergovitz/umlaut/internal/media/derive"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"github.com/guttenbergovitz/umlaut/internal/store/sqlitestore"
 )
@@ -223,5 +225,23 @@ func newMedia(getenv func(string) string, svc *content.Service) (*media.Service,
 		}
 		maxBytes = n
 	}
-	return media.New(svc, media.DiskStore{Dir: filepath.Join(dir, "originals")}, maxBytes), nil
+	presets := media.DefaultPresets()
+	if path := getenv("UMLAUT_MEDIA_PRESETS"); path != "" {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil, fmt.Errorf("read media presets: %w", err)
+		}
+		if presets, err = media.LoadPresets(data); err != nil {
+			return nil, fmt.Errorf("media presets %s: %w", path, err)
+		}
+	}
+	d, err := derive.New(derive.Config{
+		CacheDir:      filepath.Join(dir, "cache"),
+		Presets:       presets,
+		MaxConcurrent: runtime.NumCPU(),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("derivatives: %w", err)
+	}
+	return media.New(svc, media.DiskStore{Dir: filepath.Join(dir, "originals")}, maxBytes, media.WithDeriver(d)), nil
 }

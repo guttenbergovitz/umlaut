@@ -1,0 +1,113 @@
+package media
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+
+	"github.com/guttenbergovitz/gorklet/pkg/gorklet"
+
+	"github.com/guttenbergovitz/umlaut/internal/content"
+	"github.com/guttenbergovitz/umlaut/internal/media/derive"
+	"github.com/guttenbergovitz/umlaut/internal/schema"
+)
+
+// Option configures the media service.
+type Option func(*Service)
+
+// WithDeriver turns on derivative URLs, /media/{id}/{preset}.{ext} (ADR 0027). Without it they answer 404.
+func WithDeriver(d *derive.Deriver) Option {
+	return func(s *Service) { s.deriver = d }
+}
+
+// Purge removes the cached derivatives of a media record. The admin panel calls it when the record
+// is deleted.
+func (s *Service) Purge(id string) error {
+	if s.deriver == nil {
+		return nil
+	}
+	return s.deriver.Purge(id)
+}
+
+// derivativeFormats are the extensions a derivative URL may name (ADR 0027). AVIF is not served.
+var derivativeFormats = map[string]string{"webp": "image/webp", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png"}
+
+// originalExt is the extension an original is stored under, by its recognised type. Only rasters
+// have derivatives.
+var originalExt = map[string]string{"image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp"}
+
+// variantCache is the public caching of a derivative: an hour, like an original.
+const variantCache = "public, max-age=3600"
+
+// serveDerivative answers /media/{id}/{preset}.{ext} for a published raster. The variant is built by
+// the deriver, which caches it on disk; the response carries an ETag so a repeat request can get 304.
+func (s *Service) serveDerivative(w http.ResponseWriter, r *http.Request, preset, format string) {
+	mimeOut, ok := derivativeFormats[format]
+	if s.deriver == nil || !ok {
+		http.NotFound(w, r)
+		return
+	}
+	rec, err := s.content.Get(r.Context(), schema.MediaType, r.PathValue("id"), true)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	mime, _ := rec.Data["mime"].(string)
+	ext, raster := originalExt[mime]
+	if !raster {
+		http.NotFound(w, r)
+		return
+	}
+	name := rec.ID + "." + ext
+	src, err := s.store.Get(name)
+	if err != nil {
+		http.Error(w, "original is missing", http.StatusInternalServerError)
+		return
+	}
+	variant, err := s.deriver.Variant(r.Context(), derive.Request{
+		MediaID: rec.ID,
+		Version: name,
+		Source:  src,
+		Preset:  preset,
+		Format:  format,
+		Focal:   focalOf(rec),
+	})
+	switch {
+	case errors.Is(err, derive.ErrUnknownPreset), errors.Is(err, derive.ErrUnknownFormat), errors.Is(err, gorklet.ErrUnsupportedMedia):
+		http.NotFound(w, r)
+		return
+	case errors.Is(err, derive.ErrBusy):
+		w.Header().Set("Retry-After", "1")
+		http.Error(w, "transforms are busy", http.StatusServiceUnavailable)
+		return
+	case err != nil:
+		slog.ErrorContext(r.Context(), "derivative failed", "media", rec.ID, "preset", preset, "err", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	sum := sha256.Sum256(variant)
+	etag := `"` + hex.EncodeToString(sum[:16]) + `"`
+	h := w.Header()
+	h.Set("ETag", etag)
+	h.Set("Cache-Control", variantCache)
+	h.Set("Content-Type", mimeOut)
+	h.Set("X-Content-Type-Options", "nosniff")
+	if r.Header.Get("If-None-Match") == etag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	_, _ = w.Write(variant)
+}
+
+// focalOf is the record's focal point as the anchor the deriver expects, or empty when unset.
+func focalOf(rec content.Record) string {
+	x, okx := rec.Data["focal_x"].(float64)
+	y, oky := rec.Data["focal_y"].(float64)
+	if !okx || !oky {
+		return ""
+	}
+	return fmt.Sprintf("fp:%g:%g", x, y)
+}

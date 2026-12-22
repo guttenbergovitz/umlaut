@@ -18,6 +18,8 @@ import (
 type Media interface {
 	Upload(ctx context.Context, owner, title, filename string, data []byte) (content.Record, error)
 	MaxBytes() int64
+	// Purge removes the cached derivatives of a record that has been deleted.
+	Purge(mediaID string) error
 }
 
 // Option configures the panel.
