@@ -17,6 +17,7 @@ func (h *handler) routes() []route {
 		{"POST /api/v1/{type}", h.create},
 		{"GET /api/v1/{type}/singleton", h.singleton},
 		{"GET /api/v1/{type}/options", h.options},
+		{"GET /api/v1/{type}/schema", h.jsonSchema},
 		{"GET /api/v1/{type}/{id}", h.get},
 		{"DELETE /api/v1/{type}/{id}", h.deleteRecord},
 		{"PUT /api/v1/{type}/{id}", h.update},

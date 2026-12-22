@@ -15,6 +15,7 @@ contract is in [`contracts/openapi.yaml`](https://github.com/guttenbergovitz/uml
 | `POST` | `/{type}` | create a draft |
 | `GET` | `/{type}/singleton` | read the one record of a singleton type |
 | `GET` | `/{type}/options` | choices for relation pickers |
+| `GET` | `/{type}/schema` | JSON Schema 2020-12 of the data a record of the type takes |
 | `GET` | `/{type}/{id}` | read a record |
 | `PUT` | `/{type}/{id}` | update the draft |
 | `DELETE` | `/{type}/{id}` | delete a record |

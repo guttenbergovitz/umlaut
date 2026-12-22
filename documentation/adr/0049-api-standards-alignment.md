@@ -34,7 +34,7 @@ separate decision if a client needs it.
 | Paging | RFC 8288 `Link` | List responses with a next page add `Link: <...>; rel="next"`. `next_cursor` stays. A boolean `has_next` may be added beside `items`. |
 | Auth challenge | RFC 6750 | A `401` carries `WWW-Authenticate: Bearer`. |
 | Deprecation | RFC 9745 `Deprecation`, RFC 8594 `Sunset` | `PUT` on records is marked deprecated in favour of `PATCH` once `PATCH` exists. |
-| Schemas | JSON Schema 2020-12 | Each type has a published JSON Schema at `GET /api/v1/schema/{type}`, generated from the content model. The YAML model stays the authoring format. |
+| Schemas | JSON Schema 2020-12 | Each type has a published JSON Schema at `GET /api/v1/{type}/schema`, generated from the content model. The YAML model stays the authoring format. |
 | Error locations | RFC 6901 JSON Pointer | Field errors carry a pointer such as `/sections/1/heading`, alongside the existing field path. |
 
 ### Breaking changes (not made in v1)
