@@ -41,7 +41,11 @@ func NewHandlerWithIdentity(svc *content.Service, ids *identity.Service, adminTo
 		o(h)
 	}
 	mux := http.NewServeMux()
-	registerRoutes(mux, h.routes(), deprecations)
+	routes := h.routes()
+	for i := range routes {
+		routes[i].Handler = h.guardBearer(routes[i].Handler)
+	}
+	registerRoutes(mux, routes, deprecations)
 	return h.guard(mux)
 }
 
