@@ -2,7 +2,7 @@
 title: "Localisation"
 description: "0 of 5 done."
 weight: 30
-stage: "4"
+stage: "3"
 ---
 
 <!-- Generated from documentation/product/parity.md by scripts/roadmap.sh. Edit the source instead. -->
