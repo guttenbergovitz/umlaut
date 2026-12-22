@@ -8,6 +8,10 @@
 The REST API (ADR 0021, 0022) serves records today. Consumers that build pages want one query to fetch
 a record with its relations, and typed client code. The parity scope (ADR 0009) lists a GraphQL API.
 
+An earlier decision in the product line chose GraphQL as the only API. A later decision in the same line
+reversed it and kept both transports. This record adopts the later decision, because umlaut already has
+a REST contract and tests. It supersedes the earlier GraphQL-only choice, which umlaut never shipped.
+
 ## Options considered
 
 1. GraphQL only. Removes the REST surface, but REST already has a contract, tests and consumers.
