@@ -106,12 +106,16 @@ func Load(data []byte) (*Model, error) {
 	if len(model.Collections) == 0 {
 		return nil, errors.New("content model has no collections")
 	}
+	if _, ok := model.Collections[MediaType]; ok {
+		return nil, fmt.Errorf("collection %q: the name is reserved for the built-in media type (ADR 0049)", MediaType)
+	}
 	// Names are visited in order so that the same bad model always reports the same first error.
 	for _, cname := range slices.Sorted(maps.Keys(model.Collections)) {
 		if err := checkCollection(&model, cname, model.Collections[cname]); err != nil {
 			return nil, err
 		}
 	}
+	model.Collections[MediaType] = builtinMedia()
 	return &model, nil
 }
 
@@ -120,6 +124,26 @@ func Load(data []byte) (*Model, error) {
 // reservedNames are collection names the admin panel uses for its own fixed paths (ADR 0020).
 var reservedNames = map[string]bool{
 	"assets": true, "audit": true, "login": true, "logout": true, "users": true, "roles": true,
+	MediaType: true,
+}
+
+// MediaType is the built-in collection of uploaded files (ADR 0049).
+const MediaType = "media"
+
+// builtinMedia is the media collection every model has. Its file fields (filename, mime, bytes,
+// width, height) are set only by an upload.
+func builtinMedia() Collection {
+	return Collection{Label: "title", Fields: map[string]Field{
+		"title":    {Type: Text, Required: true, MaxLength: 200},
+		"alt":      {Type: Text, MaxLength: 500},
+		"focal_x":  {Type: Number},
+		"focal_y":  {Type: Number},
+		"filename": {Type: Text},
+		"mime":     {Type: Text},
+		"bytes":    {Type: Number},
+		"width":    {Type: Number},
+		"height":   {Type: Number},
+	}}
 }
 
 func checkCollection(model *Model, cname string, c Collection) error {
