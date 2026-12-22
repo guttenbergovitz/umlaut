@@ -138,6 +138,9 @@ func (s *Service) Singleton(ctx context.Context, typ string) (Record, error) {
 func (s *Service) Update(ctx context.Context, typ, id string, data map[string]any) (Record, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	if err := s.checkExpected(ctx, typ, id); err != nil {
+		return Record{}, err
+	}
 	coll, err := s.collection(typ)
 	if err != nil {
 		return Record{}, err
@@ -170,6 +173,9 @@ func (s *Service) Update(ctx context.Context, typ, id string, data map[string]an
 func (s *Service) Unpublish(ctx context.Context, typ, id string) (Record, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	if err := s.checkExpected(ctx, typ, id); err != nil {
+		return Record{}, err
+	}
 	if _, err := s.collection(typ); err != nil {
 		return Record{}, err
 	}
@@ -222,6 +228,9 @@ func (s *Service) Get(ctx context.Context, typ, id string, publicOnly bool) (Rec
 func (s *Service) Publish(ctx context.Context, typ, id string) (Record, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	if err := s.checkExpected(ctx, typ, id); err != nil {
+		return Record{}, err
+	}
 	if _, err := s.collection(typ); err != nil {
 		return Record{}, err
 	}

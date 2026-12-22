@@ -112,6 +112,8 @@ paths:
     put:
       summary: Replace the data of a record
       operationId: updateRecord
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
       security:
         - adminToken: []
       requestBody:
@@ -134,6 +136,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ValidationError'
+        '412':
+          description: The draft changed since the revision in If-Match. Nothing was written.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorised'
         '404':
@@ -145,6 +153,8 @@ paths:
     post:
       summary: Publish a record
       operationId: publishRecord
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
       security:
         - adminToken: []
       responses:
@@ -154,6 +164,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Record'
+        '412':
+          description: The draft changed since the revision in If-Match. Nothing was written.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorised'
         '404':
@@ -169,6 +185,8 @@ paths:
     post:
       summary: Return a record to draft
       operationId: unpublishRecord
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
       security:
         - adminToken: []
       responses:
@@ -178,6 +196,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Record'
+        '412':
+          description: The draft changed since the revision in If-Match. Nothing was written.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorised'
         '404':
@@ -190,6 +214,8 @@ paths:
     post:
       summary: Discard changes made after the last publication
       operationId: discardRecord
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
       description: Copies the data of the latest publication revision back into the record. Refused for a record that was never published.
       security:
         - adminToken: []
@@ -200,6 +226,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Record'
+        '412':
+          description: The draft changed since the revision in If-Match. Nothing was written.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorised'
         '404':
@@ -241,6 +273,8 @@ paths:
     post:
       summary: Restore the data of an earlier revision
       operationId: restoreRevision
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
       description: Copies the data of the revision into the record and records the restore as a new revision. The published state is kept.
       security:
         - adminToken: []
@@ -251,6 +285,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Record'
+        '412':
+          description: The draft changed since the revision in If-Match. Nothing was written.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorised'
         '404':
@@ -699,6 +739,16 @@ components:
       name: type
       in: path
       required: true
+      schema:
+        type: string
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: |
+        The draft revision the write expects, as the ETag of the record it read (for example "3").
+        If the draft has moved on, the write is refused with 412 and nothing changes. Omit it, or
+        send "*", to write without a check.
       schema:
         type: string
     Id:

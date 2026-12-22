@@ -58,5 +58,6 @@ members. The OpenAPI document describes them as deprecated.
 - Public reads show the version published last; an edit changes the draft only (ADR 0050).
 - Uploads are drafts: the original and presets are served after the item is published.
 - Hidden fields are left out of every response that carries a record, including write answers and revisions.
-- Publish, unpublish, restore and discard run under the write lock. Version checks with `If-Match` are not yet in place.
+- Publish, unpublish, restore and discard run under the write lock.
+- Records carry their draft revision as an `ETag`. Update, publish, unpublish, discard and restore accept `If-Match`; a stale revision gets `412` and changes nothing (ADR 0040).
 - Deprecation and Sunset headers on routes marked deprecated (ADR 0022). No route is deprecated yet.
