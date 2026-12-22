@@ -12,6 +12,7 @@ templ recordsControls(v recordsView) {
 		@ui.Button(ui.ButtonProps{Label: "New record", Variant: ui.ButtonPrimary, Symbol: "plus", Href: "/admin/" + v.Type + "/new"})
 	}
 	<form method="get" action={ v.Path } class="ui-filter-bar">
+		@ui.TextField(ui.TextFieldProps{ID: "q", Caption: "Search", Type: "search", Value: v.Search})
 		for _, f := range v.Filters {
 			@ui.TextField(ui.TextFieldProps{ID: "f." + f.Name, Caption: f.Name, Type: "text", Value: f.Value})
 		}
