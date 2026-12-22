@@ -97,6 +97,7 @@ type Content interface {
 	Singleton(ctx context.Context, typ string) (content.Record, error)
 	Revisions(ctx context.Context, typ, id string) ([]content.Revision, error)
 	Options(ctx context.Context, typ string, q content.OptionQuery) ([]content.Option, error)
+	Count(ctx context.Context, typ string, publicOnly bool, ownedBy string) (content.Counts, error)
 }
 
 // session is the signed-in state a page needs, carried in the request context.
@@ -211,7 +212,7 @@ func (h *handler) signIn(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) home(w http.ResponseWriter, r *http.Request) {
-	h.page(w, r, http.StatusOK, "Admin", "", homeBody(sessionFrom(r.Context())))
+	h.dashboard(w, r)
 }
 
 // logout ends the session. The CSRF token from the page must match, so another site cannot sign

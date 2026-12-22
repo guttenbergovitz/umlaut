@@ -1,0 +1,36 @@
+package admin
+
+import (
+	"strconv"
+
+	"github.com/guttenbergovitz/umlaut/internal/ui"
+)
+
+templ dashboardBody(v dashboardView) {
+	<p>Signed in as <strong>{ v.Login }</strong></p>
+	@ui.Panel(ui.PanelProps{ID: "dashboard", Title: "Content", Body: dashboardTable(v)})
+}
+
+templ dashboardTable(v dashboardView) {
+	@ui.DataTable(ui.TableProps{Class: "ui-table", Headers: []string{"Type", "Records", "Published", "Draft", "Next"}, Body: dashboardRows(v.Rows)})
+	if len(v.Rows) == 0 {
+		<p>No content types are open to you.</p>
+	}
+}
+
+templ dashboardRows(rows []dashRow) {
+	for _, row := range rows {
+		<tr data-type={ row.Type } data-total={ strconv.Itoa(row.Total) } data-published={ strconv.Itoa(row.Published) } data-draft={ strconv.Itoa(row.Draft) }>
+			<td>{ row.Type }</td>
+			<td>{ strconv.Itoa(row.Total) }</td>
+			<td>{ strconv.Itoa(row.Published) }</td>
+			<td>{ strconv.Itoa(row.Draft) }</td>
+			<td>
+				<a href={ templ.SafeURL(row.List) }>Open</a>
+				if row.CanCreate {
+					<a href={ templ.SafeURL(row.New) }>New</a>
+				}
+			</td>
+		</tr>
+	}
+}
