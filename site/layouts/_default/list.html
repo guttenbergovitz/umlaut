@@ -1,0 +1,12 @@
+{{ define "main" }}
+<article class="page">
+  <h1>{{ .Title }}</h1>
+  {{ with .Description }}<p class="lede">{{ . }}</p>{{ end }}
+  {{ .Content }}
+  {{ with .Pages }}
+  <ul class="section-list">
+    {{ range . }}<li><a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ with .Description }} — {{ . }}{{ end }}</li>{{ end }}
+  </ul>
+  {{ end }}
+</article>
+{{ end }}

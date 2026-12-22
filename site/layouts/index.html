@@ -1,0 +1,7 @@
+{{ define "main" }}
+<section class="hero">
+  <h1>{{ .Site.Title }}</h1>
+  <p class="lede">{{ .Site.Params.description }}</p>
+  <p><a class="button" href="{{ "getting-started/quick-start/" | relURL }}">Quick start</a></p>
+</section>
+{{ end }}

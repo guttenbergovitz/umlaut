@@ -1,0 +1,30 @@
+---
+title: "Admin panel"
+description: "Sign in, find records, edit them, publish, and recover earlier versions."
+weight: 20
+---
+
+Sign in at `/admin/login`. The panel lists the collections in the content model. Each list has:
+
+- search over the visible text fields, filters and sort;
+- bulk publish, unpublish and delete for the selected records;
+- a **New record** button when your role may create records;
+- a next-page link, because lists are paged by cursor.
+
+## Editing
+
+A record has a draft and a published state. Saving keeps your changes as the draft. **Publish** makes the draft public; **Unpublish** hides it; **Discard** drops the draft and returns to the published version.
+
+Every save keeps a revision. The record's **Revisions** page lists them, and **Restore** makes an earlier revision the draft again (see [ADR 0011](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0011-revision-history.md)).
+
+## What you see depends on your role
+
+The panel shows only the types and records your role allows. A field can be hidden or read-only for a role. See [accounts and roles](../accounts/).
+
+## Other pages
+
+- **Dashboard**: counts per type, with a list of records that need attention.
+- **Schema**: the content model, read-only.
+- **Command palette**: type to jump to a type or record.
+
+Next: [relations](../relations/).

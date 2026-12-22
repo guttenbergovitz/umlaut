@@ -16,3 +16,7 @@ bin/
 e2e/node_modules/
 e2e/test-results/
 e2e/playwright-report/
+
+# Documentation site build output
+site/public/
+site/resources/
