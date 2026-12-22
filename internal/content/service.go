@@ -61,8 +61,27 @@ func (s *Service) Create(ctx context.Context, typ string, data map[string]any) (
 	return s.CreateOwned(ctx, typ, data, "")
 }
 
-// CreateOwned creates a record and records owner as its creator (ADR 0012).
+// ErrUploadOnly means a media record was asked to be created other than by an upload (ADR 0049).
+var ErrUploadOnly = errors.New("content: media records are created by upload only")
+
+// mediaFileFields are the media fields only an upload sets (ADR 0049).
+var mediaFileFields = []string{"filename", "mime", "bytes", "width", "height"}
+
+// CreateOwned creates a record and records owner as its creator (ADR 0012). Media records are
+// refused here: they come from an upload (CreateMedia).
 func (s *Service) CreateOwned(ctx context.Context, typ string, data map[string]any, owner string) (Record, error) {
+	if typ == schema.MediaType {
+		return Record{}, ErrUploadOnly
+	}
+	return s.createRecord(ctx, typ, data, owner)
+}
+
+// CreateMedia stores a media record made by an upload, with the file fields the upload measured.
+func (s *Service) CreateMedia(ctx context.Context, owner string, data map[string]any) (Record, error) {
+	return s.createRecord(ctx, schema.MediaType, data, owner)
+}
+
+func (s *Service) createRecord(ctx context.Context, typ string, data map[string]any, owner string) (Record, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	coll, err := s.collection(typ)
@@ -110,6 +129,11 @@ func (s *Service) Update(ctx context.Context, typ, id string, data map[string]an
 	coll, err := s.collection(typ)
 	if err != nil {
 		return Record{}, err
+	}
+	if typ == schema.MediaType {
+		if data, err = s.keepMediaFiles(ctx, id, data); err != nil {
+			return Record{}, err
+		}
 	}
 	data, verr := s.withGeneratedSlugs(ctx, typ, id, coll, data)
 	if verr != nil {
@@ -431,4 +455,24 @@ func slugify(text string) string {
 		}
 	}
 	return b.String()
+}
+
+// keepMediaFiles gives a media update its stored file fields, whatever the form sent: an edit changes
+// the title and the alt text, never the file (ADR 0049).
+func (s *Service) keepMediaFiles(ctx context.Context, id string, data map[string]any) (map[string]any, error) {
+	stored, err := s.repo.Get(ctx, schema.MediaType, id)
+	if err != nil {
+		return nil, err
+	}
+	out := maps.Clone(data)
+	if out == nil {
+		out = map[string]any{}
+	}
+	for _, f := range mediaFileFields {
+		delete(out, f)
+		if v, ok := stored.Data[f]; ok {
+			out[f] = v
+		}
+	}
+	return out, nil
 }

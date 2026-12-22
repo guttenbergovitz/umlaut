@@ -40,7 +40,8 @@ tasks:
   test:
     desc: Run tests with the race detector
     cmds:
-      - go test -race -count=1 ./...
+      # Race-instrumented password hashing makes the admin package take minutes (password hashing is deliberately slow).
+      - go test -race -count=1 -timeout 30m ./...
 
   test:shuffle:
     desc: Run tests in random order to find order dependence; the seed is printed for replay
