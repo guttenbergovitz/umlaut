@@ -41,7 +41,8 @@ Umlaut uses **Option B**. The standards are:
    defines. Content types map to JSON Schema documents (ADR 0023 is for errors; content-type
    schemas follow the content model in ADR 0004).
 3. **HTTP semantics:** RFC 9110 verbs and status codes. `201` with `Location` on create, `204`
-   on delete, `409` for conflicts, `422` for invalid records, `401` and `403` for auth.
+   on delete, `409` for conflicts, `400` for invalid records and queries, `401` and `403` for auth.
+   Status 422 is not used inside v1, because changing 400 to 422 would be a breaking change (ADR 0022).
 4. **Timestamps:** RFC 3339, in UTC.
 5. **Pagination:** cursor-based for every list. Offset paging is not offered. A list response
    carries `next_cursor`, and it is empty on the last page.

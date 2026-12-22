@@ -563,21 +563,6 @@ func toProblems(errs []schema.FieldError) []fieldProblem {
 	return out
 }
 
-// writeProblems answers 400 with each problem with a field. The error names the kind of
-// problem: a list query or a record.
-func writeProblems(w http.ResponseWriter, problems []fieldProblem) {
-	msg := "invalid record"
-	if len(problems) > 0 && (problems[0].Field == "limit" || problems[0].Field == "sort" ||
-		problems[0].Field == "query" || strings.HasPrefix(problems[0].Field, "filter[") || problems[0].Field == "cursor") {
-		msg = "invalid query"
-	}
-	writeJSON(w, http.StatusBadRequest, map[string]any{"error": msg, "fields": problems})
-}
-
-func writeError(w http.ResponseWriter, status int, msg string) {
-	writeJSON(w, status, map[string]any{"error": msg})
-}
-
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

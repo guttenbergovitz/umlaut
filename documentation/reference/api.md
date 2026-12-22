@@ -21,7 +21,7 @@ without a new major version. Clients must ignore unknown fields.
 | HTTP | RFC 9110 verbs and status codes | In place |
 | Timestamps | RFC 3339, UTC | In place |
 | Lists | Cursor paging, `next_cursor` empty on the last page | In place |
-| Errors | RFC 9457 `application/problem+json` | Planned (ADR 0023) |
+| Errors | RFC 9457 `application/problem+json` | In place (ADR 0023) |
 | Deprecation | `Deprecation` and `Sunset` headers | Planned (ADR 0022) |
 
 JSON:API is not used (ADR 0021).
@@ -34,14 +34,15 @@ Target shape, from ADR 0023:
 {
   "type": "urn:umlaut:problem:invalid-record",
   "title": "Invalid record",
-  "status": 422,
-  "detail": "2 fields need correcting",
+  "status": 400,
+  "detail": "invalid record",
   "errors": [{ "field": "title", "message": "is required" }]
 }
 ```
 
-Content type: `application/problem+json`. Until the migration ships, responses also carry the
-current `error` and `fields` members.
+Content type: `application/problem+json`. Validation failures stay `400` in v1, not `422`
+(ADR 0021). During the migration window responses also carry the older `error` and `fields`
+members. The OpenAPI document describes them as deprecated.
 
 ## Changelog
 
