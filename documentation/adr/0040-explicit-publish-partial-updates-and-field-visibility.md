@@ -20,10 +20,10 @@ fields a role keeps private.
 Option 3.
 
 **Publishing.** A publish may be pinned to a revision with `If-Match`. If the draft has moved on, the
-publish is refused with `409`. Records expose their draft revision so clients have a value to pin to. A
+publish is refused with `412 Precondition Failed` (ADR 0049). Records expose their draft revision so clients have a value to pin to. A
 save that succeeds and whose publish then fails keeps the save, and the response names the saved revision.
 
-**Updates.** Updates are partial. Fields the client omits keep their stored values, and `null` clears a
+**Updates.** Updates are partial, sent as a JSON Merge Patch (ADR 0049). Fields the client omits keep their stored values, and `null` clears a
 field. Fields the caller may not write keep their values, as before. Full replacement is not offered.
 
 **Visibility.** A field a role keeps private is removed at the application boundary, before any public read

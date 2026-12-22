@@ -16,7 +16,7 @@ client that wants a "next" button must request an empty page to find out.
 
 ## Decision
 
-Option 2. List responses add `meta.has_next`, a boolean. The handler fetches `limit + 1` rows, reports
+Option 2. List responses add a boolean `has_next` beside `items` and `next_cursor`, and a `Link` header with `rel="next"` when a next page exists (ADR 0049). The handler fetches `limit + 1` rows, reports
 whether the extra row exists, and returns at most `limit` items. The field is additive, so existing
 clients keep working.
 
@@ -26,5 +26,5 @@ own storage method.
 ## Consequences
 
 - Clients can build "next page" controls without an extra request.
-- The OpenAPI document and the TypeScript types gain the optional field.
+- The OpenAPI document and the TypeScript types gain the optional field and the header.
 - The same field applies to the record list and the audit list; aligning their size limits is separate work.
