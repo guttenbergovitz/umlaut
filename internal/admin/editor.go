@@ -48,8 +48,10 @@ type editorView struct {
 	Fields  []editorField
 	// Structured holds the group and blocks fields; OpPath is where their entry buttons post.
 	Structured []structuredView
-	OpPath     string
-	Problems   []string
+	// Relations holds the relation pickers of the form.
+	Relations []relationView
+	OpPath    string
+	Problems  []string
 	// ShowStatus and the fields after it are set for a saved record: its status and the control that
 	// changes it, when the viewer may publish.
 	ShowStatus    bool
@@ -88,6 +90,7 @@ func (h *handler) newRecordForm(w http.ResponseWriter, r *http.Request) {
 	var raw map[string]string
 	var entries map[string][]entry
 	var verr *content.ValidationError
+	var sourceData map[string]any
 	if from := r.URL.Query().Get("from"); from != "" {
 		source, err := h.loadTarget(r.Context(), s, typ, identity.ActionRead)
 		if err != nil {
@@ -101,9 +104,16 @@ func (h *handler) newRecordForm(w http.ResponseWriter, r *http.Request) {
 		}
 		raw = duplicateValues(t.coll, rec)
 		entries = storedEntries(t.coll, t.rules, rec.Data)
+		sourceData = rec.Data
 	}
 	v := newEditorView(t.coll, t.rules, "New "+typ, "/admin/"+typ+"/new", s.csrf, raw, verr)
 	v.setStructured(t.coll, t.rules, entries, verr, "/admin/"+typ+"/new/edit")
+	rels, relErr := h.formRelations(r.Context(), s, t, nil, sourceData, nil, verr)
+	if relErr != nil {
+		h.fail(w, r, typ, relErr)
+		return
+	}
+	v.Relations = rels
 	h.page(w, r, http.StatusOK, typ, typ, editorBody(v))
 }
 
@@ -133,11 +143,27 @@ func (h *handler) createRecord(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data, raw := formValues(r.PostForm, t.coll, t.rules)
-	rec, err := h.data.CreateOwned(r.Context(), typ, data, s.user.ID)
+	var rec content.Record
+	problems, err := h.chooseRelations(r.Context(), s, t.coll, t.rules, data, nil)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	if len(problems) > 0 {
+		err = &content.ValidationError{Errors: problems}
+	} else {
+		rec, err = h.data.CreateOwned(r.Context(), typ, data, s.user.ID)
+	}
 	var verr *content.ValidationError
 	if errors.As(err, &verr) {
 		v := newEditorView(t.coll, t.rules, "New "+typ, "/admin/"+typ+"/new", s.csrf, raw, verr)
 		v.setStructured(t.coll, t.rules, formEntries(r.PostForm, t.coll, t.rules, nil), verr, "/admin/"+typ+"/new/edit")
+		rels, relErr := h.formRelations(r.Context(), s, t, r.PostForm, data, nil, verr)
+		if relErr != nil {
+			h.fail(w, r, typ, relErr)
+			return
+		}
+		v.Relations = rels
 		h.page(w, r, http.StatusUnprocessableEntity, typ, typ, editorBody(v))
 		return
 	}
@@ -169,6 +195,12 @@ func (h *handler) recordForm(w http.ResponseWriter, r *http.Request) {
 	}
 	v := newEditorView(t.coll, t.rules, label(t.coll, rec, t.rules), "/admin/"+typ+"/"+id, s.csrf, recordValues(t.coll, rec), nil)
 	v.setStructured(t.coll, t.rules, storedEntries(t.coll, t.rules, rec.Data), nil, "/admin/"+typ+"/"+id+"/edit")
+	rels, relErr := h.formRelations(r.Context(), s, t, nil, rec.Data, rec.Data, nil)
+	if relErr != nil {
+		h.fail(w, r, typ, relErr)
+		return
+	}
+	v.Relations = rels
 	if err := h.decorate(r.Context(), t, typ, id, rec, &v); err != nil {
 		h.fail(w, r, typ, err)
 		return
@@ -207,11 +239,26 @@ func (h *handler) updateRecord(w http.ResponseWriter, r *http.Request) {
 			delete(merged, name)
 		}
 	}
-	_, err = h.data.Update(r.Context(), typ, id, merged)
+	problems, err := h.chooseRelations(r.Context(), s, t.coll, t.rules, submitted, rec.Data)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	if len(problems) > 0 {
+		err = &content.ValidationError{Errors: problems}
+	} else {
+		_, err = h.data.Update(r.Context(), typ, id, merged)
+	}
 	var verr *content.ValidationError
 	if errors.As(err, &verr) {
 		v := newEditorView(t.coll, t.rules, label(t.coll, rec, t.rules), "/admin/"+typ+"/"+id, s.csrf, raw, verr)
 		v.setStructured(t.coll, t.rules, formEntries(r.PostForm, t.coll, t.rules, &rec), verr, "/admin/"+typ+"/"+id+"/edit")
+		rels, relErr := h.formRelations(r.Context(), s, t, r.PostForm, submitted, rec.Data, verr)
+		if relErr != nil {
+			h.fail(w, r, typ, relErr)
+			return
+		}
+		v.Relations = rels
 		h.page(w, r, http.StatusUnprocessableEntity, typ, typ, editorBody(v))
 		return
 	}
@@ -226,7 +273,8 @@ func (h *handler) updateRecord(w http.ResponseWriter, r *http.Request) {
 func editableFields(coll schema.Collection, rules map[string]identity.FieldRule) map[string]schema.Field {
 	out := map[string]schema.Field{}
 	for name, f := range coll.Fields {
-		if (editorKinds[f.Type] || structuredKinds[f.Type]) && rules[name] != identity.FieldReadOnly && rules[name] != identity.FieldHidden {
+		editable := editorKinds[f.Type] || structuredKinds[f.Type] || f.Type == schema.Relation
+		if editable && rules[name] != identity.FieldReadOnly && rules[name] != identity.FieldHidden {
 			out[name] = f
 		}
 	}
@@ -239,6 +287,15 @@ func formValues(form url.Values, coll schema.Collection, rules map[string]identi
 	data := map[string]any{}
 	raw := map[string]string{}
 	for name, f := range editableFields(coll, rules) {
+		if f.Type == schema.Relation {
+			// A multiple relation always posts a list, so an empty list clears it.
+			if f.Multiple {
+				data[name] = distinctIDs(form[name])
+			} else if id := form.Get(name); id != "" {
+				data[name] = id
+			}
+			continue
+		}
 		if structuredKinds[f.Type] {
 			if v := entriesData(f, parseEntries(form, name, f)); v != nil {
 				data[name] = v

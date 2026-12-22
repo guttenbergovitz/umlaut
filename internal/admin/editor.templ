@@ -49,6 +49,9 @@ templ editorPanel(v editorView) {
 templ editorForm(v editorView) {
 	<form method="post" action={ templ.SafeURL(v.Path) } class="editor-form">
 		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		if v.Saveable && v.OpPath != "" {
+			<button type="submit" name="op" value="refresh" formaction={ templ.SafeURL(v.OpPath) } formnovalidate hidden></button>
+		}
 		if len(v.Problems) > 0 {
 			@ui.ValidationAlert(v.Problems)
 		}
@@ -57,6 +60,9 @@ templ editorForm(v editorView) {
 		}
 		for _, sv := range v.Structured {
 			@structuredInput(sv, v.OpPath)
+		}
+		for _, rv := range v.Relations {
+			@relationInput(rv, v.OpPath)
 		}
 		if v.Saveable {
 			@ui.Button(ui.ButtonProps{Label: "Save", Variant: ui.ButtonPrimary, Submit: true})

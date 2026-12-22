@@ -167,9 +167,10 @@ func (h *handler) decorate(ctx context.Context, t target, typ, id string, rec co
 	return nil
 }
 
-// editorOperation applies one entry operation to the form and shows the form again, unsaved. It
-// serves both a new record (no record ID) and a saved one. A refused operation keeps the entries
-// and says why.
+// editorOperation applies one operation to the form and shows the form again, unsaved. Entry
+// operations add, remove, move or retype an entry of a group or blocks field. The search operation
+// filters a relation's picker by the text typed for it. A saved record and a new one both use it.
+// A refused operation keeps the form as posted and says why.
 func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	s := sessionFrom(ctx)
@@ -202,32 +203,47 @@ func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 		}
 		rec = &stored
 	}
-	f, ok := structuredNames(t.coll, t.rules)[field]
-	if !ok {
-		h.fail(w, r, typ, errMalformed)
-		return
-	}
-	_, raw := formValues(r.PostForm, t.coll, t.rules)
+	posted, raw := formValues(r.PostForm, t.coll, t.rules)
 	entries := formEntries(r.PostForm, t.coll, t.rules, rec)
 	var refusal string
-	next, err := applyOperation(f, entries[field], kind, idx)
-	switch {
-	case errors.Is(err, errAtMaximum):
-		refusal = fmt.Sprintf("%s already has the maximum of %d entries.", field, f.MaxItems)
-	case errors.Is(err, errOnlyOne):
-		refusal = fmt.Sprintf("%s holds one entry.", field)
-	case err != nil:
-		h.fail(w, r, typ, err)
-		return
+	if kind == "search" {
+		if _, ok := relationFields(t.coll, t.rules)[field]; !ok {
+			h.fail(w, r, typ, errMalformed)
+			return
+		}
+	} else if kind != "refresh" {
+		f, ok := structuredNames(t.coll, t.rules)[field]
+		if !ok {
+			h.fail(w, r, typ, errMalformed)
+			return
+		}
+		next, err := applyOperation(f, entries[field], kind, idx)
+		switch {
+		case errors.Is(err, errAtMaximum):
+			refusal = fmt.Sprintf("%s already has the maximum of %d entries.", field, f.MaxItems)
+		case errors.Is(err, errOnlyOne):
+			refusal = fmt.Sprintf("%s holds one entry.", field)
+		case err != nil:
+			h.fail(w, r, typ, err)
+			return
+		}
+		entries[field] = next
 	}
-	entries[field] = next
 
 	heading, path, opPath := "New "+typ, "/admin/"+typ+"/new", "/admin/"+typ+"/new/edit"
+	var storedData map[string]any
 	if rec != nil {
 		heading, path, opPath = label(t.coll, stored, t.rules), "/admin/"+typ+"/"+id, "/admin/"+typ+"/"+id+"/edit"
+		storedData = stored.Data
 	}
 	v := newEditorView(t.coll, t.rules, heading, path, s.csrf, raw, nil)
 	v.setStructured(t.coll, t.rules, entries, nil, opPath)
+	rels, relErr := h.formRelations(ctx, s, t, r.PostForm, posted, storedData, nil)
+	if relErr != nil {
+		h.fail(w, r, typ, relErr)
+		return
+	}
+	v.Relations = rels
 	if rec != nil {
 		if err := h.decorate(ctx, t, typ, id, stored, &v); err != nil {
 			h.fail(w, r, typ, err)
@@ -246,6 +262,12 @@ func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 func parseOperation(op string) (kind, field string, idx int, ok bool) {
 	parts := strings.Split(op, ":")
 	switch len(parts) {
+	case 1:
+		// refresh is the form's default button: pressing Enter in a field shows the form again
+		// unsaved, and never saves or removes anything.
+		if parts[0] == "refresh" {
+			return "refresh", "", -1, true
+		}
 	case 2:
 		return parts[0], parts[1], -1, parts[1] != ""
 	case 3:
