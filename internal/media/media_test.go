@@ -39,6 +39,14 @@ func newEnv(t *testing.T, store media.Store) env {
 	return env{svc: media.New(cs, store, 1<<20), content: cs, files: store, dir: dir}
 }
 
+// publish makes an uploaded draft public, as an editor does; public routes serve published records only.
+func publish(t *testing.T, e env, id string) {
+	t.Helper()
+	if _, err := e.content.Publish(context.Background(), "media", id); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func pngBytes(t *testing.T, w, h int) []byte {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
@@ -50,15 +58,15 @@ func pngBytes(t *testing.T, w, h int) []byte {
 	return buf.Bytes()
 }
 
-func TestUpload_StoresTheOriginalUnchangedAndPublishes(t *testing.T) {
+func TestUpload_StoresTheOriginalUnchangedAsADraft(t *testing.T) {
 	e := newEnv(t, nil)
 	data := pngBytes(t, 2, 3)
 	rec, err := e.svc.Upload(context.Background(), "u1", "Logo", "logo.png", data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !rec.Published || rec.Data["mime"] != "image/png" || rec.Data["width"] != 2.0 || rec.Data["height"] != 3.0 {
-		t.Errorf("record = %+v, want a published PNG of 2x3", rec)
+	if rec.Published || rec.Data["mime"] != "image/png" || rec.Data["width"] != 2.0 || rec.Data["height"] != 3.0 {
+		t.Errorf("record = %+v, want a draft PNG of 2x3", rec)
 	}
 	stored, err := os.ReadFile(filepath.Join(e.dir, "originals", rec.ID+".png"))
 	if err != nil {
@@ -135,6 +143,7 @@ func TestServe_PublishedOriginalWithSafeHeaders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	publish(t, e, rec.ID)
 	got := serve(e, "/media/"+rec.ID+"/original.png")
 	if got.Code != http.StatusOK || !bytes.Equal(got.Body.Bytes(), data) {
 		t.Fatalf("original = %d, bytes equal = %v", got.Code, bytes.Equal(got.Body.Bytes(), data))
@@ -169,6 +178,7 @@ func TestServe_SVGIsSandboxed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	publish(t, e, rec.ID)
 	got := serve(e, "/media/"+rec.ID+"/original.svg")
 	if csp := got.Header().Get("Content-Security-Policy"); csp == "" || !bytes.Contains([]byte(csp), []byte("sandbox")) {
 		t.Errorf("svg Content-Security-Policy = %q, want a sandbox", csp)

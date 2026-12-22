@@ -29,6 +29,9 @@ func TestDeleteMedia_PurgesItsDerivatives(t *testing.T) {
 	csrf := csrfOf(t, e, cookie)
 	up := upload(t, e, cookie, map[string]string{"csrf_token": csrf, "title": "Logo"}, "logo.png", pngFile(t))
 	id := strings.TrimPrefix(up.Header().Get("Location"), "/admin/media/")
+	if _, err := e.svc.Publish(context.Background(), "media", id); err != nil {
+		t.Fatal(err)
+	}
 
 	variant := httptest.NewRecorder()
 	m.Handler().ServeHTTP(variant, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/media/"+id+"/thumb.webp", nil))

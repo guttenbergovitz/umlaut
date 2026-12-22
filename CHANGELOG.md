@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Uploads are drafts. A new media item is not public until it is published, so its original and presets
+  return 404 until then (`rje`, ADR 0050). Existing items are not changed.
+- `UMLAUT_ADMIN_TOKEN` must be at least 32 characters, or the server refuses to start. Unset still
+  disables writes.
+
+### Fixed
+
+- The end-to-end server and the CI tools were updated to run with the new rules (token length, the
+  govulncheck version).
+
 ## v0.5.1
 
 Licence and a notice in the media editor. No API changes.

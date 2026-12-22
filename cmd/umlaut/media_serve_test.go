@@ -43,6 +43,9 @@ func TestServe_PublishedOriginalIsServedFromTheMediaPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := app.media.Publish(context.Background(), rec.ID); err != nil {
+		t.Fatal(err)
+	}
 	got := httptest.NewRecorder()
 	app.handler.ServeHTTP(got, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/media/"+rec.ID+"/original.png", nil))
 	if got.Code != http.StatusOK || !bytes.Equal(got.Body.Bytes(), data) {
