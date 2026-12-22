@@ -134,6 +134,8 @@ func New(accounts Accounts, data Content, trusted []netip.Addr) http.Handler {
 	mux.HandleFunc("GET /admin/audit", h.requireSession(h.auditPage))
 	mux.HandleFunc("GET /admin/schema", h.requireSession(h.schemaPage))
 	mux.HandleFunc("GET /admin/search", h.requireSession(h.paletteSearch))
+	mux.HandleFunc("GET /admin/drawer/{type}/{id}", h.requireSession(h.recordDrawer))
+	mux.HandleFunc("POST /admin/drawer/{type}/{id}", h.requireSession(h.saveDrawer))
 	mux.HandleFunc("GET /admin/users", h.requireSession(h.usersPage))
 	mux.HandleFunc("POST /admin/users", h.requireSession(h.createUser))
 	mux.HandleFunc("POST /admin/users/{id}/role", h.requireSession(h.setUserRole))
