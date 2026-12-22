@@ -23,10 +23,9 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - uses: arduino/setup-task@v2
-        with:
-          version: 3.x
-          github-token: ${{ github.token }}
+      # Installed from the Go module proxy, not the GitHub API, which rate limits CI runners.
+      - name: Install task
+        run: go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
       - name: Put the Go tool directory on PATH
         run: echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
