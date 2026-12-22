@@ -17,11 +17,11 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/ui"
 )
 
-// editorKinds are the field types this editor renders. Textarea, relation, group and blocks
-// fields are kept as they are when a record is saved; their editors come later.
+// editorKinds are the scalar field types this editor renders. Relation, group and blocks fields
+// have their own editors and are handled beside these.
 var editorKinds = map[schema.FieldType]bool{
-	schema.Text: true, schema.Slug: true, schema.Number: true, schema.Date: true,
-	schema.Datetime: true, schema.Select: true, schema.Boolean: true,
+	schema.Text: true, schema.Textarea: true, schema.Slug: true, schema.Number: true,
+	schema.Date: true, schema.Datetime: true, schema.Select: true, schema.Boolean: true,
 }
 
 // datetimeLocal is the layout of an HTML datetime-local input. Values are taken as UTC.

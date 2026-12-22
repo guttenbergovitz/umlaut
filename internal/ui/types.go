@@ -59,6 +59,19 @@ type TextFieldProps struct {
 	ReadOnly bool
 }
 
+// TextAreaFieldProps describes a labelled multi-line input. Rows sets the visible height; zero
+// means the kit default of six.
+type TextAreaFieldProps struct {
+	ID       string
+	Caption  string
+	Value    string
+	Rows     int
+	Classes  string
+	Help     string
+	Errors   []string
+	ReadOnly bool
+}
+
 // SelectFieldProps describes a labelled select. An empty option is always first, so a field can
 // be left unset. Options are the choices in display order.
 type SelectFieldProps struct {

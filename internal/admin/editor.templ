@@ -75,6 +75,8 @@ templ editorInput(f editorField) {
 		@ui.CheckboxField(ui.CheckboxFieldProps{ID: f.Name, Caption: f.Caption, Checked: f.Checked, Disabled: f.ReadOnly})
 	} else if f.Kind == schema.Select {
 		@ui.SelectField(ui.SelectFieldProps{ID: f.Name, Caption: f.Caption, Value: f.Value, Options: f.Options, Errors: f.Errors})
+	} else if f.Kind == schema.Textarea {
+		@ui.TextAreaField(ui.TextAreaFieldProps{ID: f.Name, Caption: f.Caption, Value: f.Value, Errors: f.Errors, ReadOnly: f.ReadOnly})
 	} else {
 		@ui.TextField(ui.TextFieldProps{ID: f.Name, Caption: f.Caption, Type: f.InputType, Value: f.Value, Errors: f.Errors, ReadOnly: f.ReadOnly})
 	}

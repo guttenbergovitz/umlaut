@@ -361,6 +361,11 @@ func editorInput(f editorField) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+		} else if f.Kind == schema.Textarea {
+			templ_7745c5c3_Err = ui.TextAreaField(ui.TextAreaFieldProps{ID: f.Name, Caption: f.Caption, Value: f.Value, Errors: f.Errors, ReadOnly: f.ReadOnly}).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 		} else {
 			templ_7745c5c3_Err = ui.TextField(ui.TextFieldProps{ID: f.Name, Caption: f.Caption, Type: f.InputType, Value: f.Value, Errors: f.Errors, ReadOnly: f.ReadOnly}).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
