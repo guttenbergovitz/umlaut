@@ -2,6 +2,7 @@ package content
 
 import (
 	"context"
+	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"slices"
 	"strings"
 )
@@ -24,6 +25,9 @@ type OptionQuery struct {
 	PublicOnly bool
 	// OwnedBy keeps only records created by this user. Empty keeps every record.
 	OwnedBy string
+	// Filter keeps records that meet every equality condition, as a relation's filter does (ADR 0024).
+	// Empty keeps every record. It reads the stored record, so it can use fields the viewer may not see.
+	Filter map[string]any
 	// Hidden names fields the viewer may not see. They are removed before the label is built and
 	// matched, so a hidden value cannot leak through the label or the search.
 	Hidden []string
@@ -51,6 +55,9 @@ func (s *Service) Options(ctx context.Context, typ string, q OptionQuery) ([]Opt
 			continue
 		}
 		if q.OwnedBy != "" && rec.CreatedBy != q.OwnedBy {
+			continue
+		}
+		if !schema.MatchesFilter(rec.Data, q.Filter) {
 			continue
 		}
 		visible := rec

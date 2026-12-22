@@ -39,3 +39,4 @@ Routine implementation choices do not need one.
 | 0021 | API standards: OpenAPI 3.1, HTTP semantics and JSON Schema | Accepted |
 | 0022 | API versioning and deprecation | Accepted |
 | 0023 | Problem details for API errors | Accepted |
+| 0024 | Filtered relation choices | Accepted |

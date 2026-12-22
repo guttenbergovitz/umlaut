@@ -227,13 +227,18 @@ func (s *Service) validate(ctx context.Context, typ, self string, coll schema.Co
 			continue
 		}
 		for _, id := range relationIDs(data[name]) {
-			_, err := s.repo.Get(ctx, f.To, id)
+			target, err := s.repo.Get(ctx, f.To, id)
 			if errors.Is(err, ErrNotFound) {
 				problems = append(problems, schema.FieldError{Field: name, Message: "must name an existing " + f.To + " record"})
 				break
 			}
 			if err != nil {
 				return err
+			}
+			// A filtered relation accepts only records that meet its filter (ADR 0024).
+			if !schema.MatchesFilter(target.Data, f.Filter) {
+				problems = append(problems, schema.FieldError{Field: name, Message: "must name a " + f.To + " record that matches the filter"})
+				break
 			}
 		}
 	}
