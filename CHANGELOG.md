@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Deleting a media record removes its original file as well as its cached presets. Before, the original stayed on disk (`4vp`).
 - A published PDF is served at its public URL. The extension check rejected every PDF, so the public and admin
   routes answered 404 (`2cy`).
 - Wrong bearer tokens are limited per client address, with the same limit as failed sign-ins. A guessing run gets `429`

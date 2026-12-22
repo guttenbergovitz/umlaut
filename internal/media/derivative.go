@@ -23,13 +23,26 @@ func WithDeriver(d *derive.Deriver) Option {
 	return func(s *Service) { s.deriver = d }
 }
 
-// Purge removes the cached derivatives of a media record. The admin panel calls it when the record
-// is deleted.
+// Purge removes what a deleted media record leaves behind: its cached derivatives and its original
+// file, under any extension the uploads store (umlaut-4vp). The admin panel calls it after the record
+// is deleted, so the file is found by the record's ID alone.
 func (s *Service) Purge(id string) error {
-	if s.deriver == nil {
-		return nil
+	if s.deriver != nil {
+		if err := s.deriver.Purge(id); err != nil {
+			return err
+		}
 	}
-	return s.deriver.Purge(id)
+	seen := map[string]bool{}
+	for _, ext := range storedExt {
+		if seen[ext] {
+			continue
+		}
+		seen[ext] = true
+		if err := s.store.Delete(id + "." + ext); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // derivativeFormats are the extensions a derivative URL may name (ADR 0027). AVIF is not served.
