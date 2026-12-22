@@ -69,6 +69,7 @@ type Own interface {
 	OwnTokens(ctx context.Context, actor identity.User) ([]identity.Token, error)
 	ChangeOwnPassword(ctx context.Context, actor identity.User, current, next string) error
 	RevokeOwnTokenByID(ctx context.Context, actor identity.User, id string) error
+	IssueOwnToken(ctx context.Context, actor identity.User) (string, error)
 }
 
 type Accounts interface {
@@ -136,6 +137,7 @@ func New(accounts Accounts, data Content, trusted []netip.Addr) http.Handler {
 	mux.HandleFunc("POST /admin/users/{id}/password", h.requireSession(h.setUserPassword))
 	mux.HandleFunc("GET /admin/account", h.requireSession(h.accountPage))
 	mux.HandleFunc("POST /admin/account/password", h.requireSession(h.changePassword))
+	mux.HandleFunc("POST /admin/account/tokens", h.requireSession(h.issueOwnToken))
 	mux.HandleFunc("POST /admin/account/tokens/{id}/revoke", h.requireSession(h.revokeOwnToken))
 	mux.HandleFunc("GET /admin/roles", h.requireSession(h.rolesPage))
 	mux.HandleFunc("POST /admin/roles", h.requireSession(h.createRole))

@@ -75,3 +75,20 @@ func TestOwnTokens_ListAndRevokeOnlyOwn(t *testing.T) {
 		t.Error("revoked own token still authenticates")
 	}
 }
+
+func TestIssueOwnToken_IssuesAUsableToken(t *testing.T) {
+	svc, _ := newService(t)
+	ctx := context.Background()
+	admin, _ := svc.Bootstrap(ctx, "root", strong)
+	ed, _ := svc.CreateUser(ctx, admin, "ed", strong, "editor")
+	plain, err := svc.IssueOwnToken(ctx, ed)
+	if err != nil {
+		t.Fatalf("IssueOwnToken = %v", err)
+	}
+	if u, err := svc.Authenticate(ctx, plain); err != nil || u.ID != ed.ID {
+		t.Errorf("issued token does not authenticate as the caller: %v", err)
+	}
+	if _, err := svc.IssueOwnToken(ctx, identity.StaticAdmin()); !errors.Is(err, identity.ErrForbidden) {
+		t.Errorf("static token actor = %v, want ErrForbidden", err)
+	}
+}

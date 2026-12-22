@@ -21,5 +21,15 @@ templ accountPasswordForm(v accountView) {
 }
 
 templ accountTokens(v accountView) {
+	if v.NewToken != "" {
+		<div class="new-token" role="status">
+			<p>Copy this token now. It is shown once and cannot be retrieved later.</p>
+			<code data-token={ v.NewToken }>{ v.NewToken }</code>
+		</div>
+	}
+	<form method="post" action="/admin/account/tokens" class="account-issue">
+		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		@ui.Button(ui.ButtonProps{Label: "Issue token", Variant: ui.ButtonPrimary, Symbol: "plus", Submit: true})
+	</form>
 	@ui.DataTable(ui.TableProps{Class: "ui-table", Headers: []string{"Token", "Issued", "State", ""}, Body: tokenRows(tokensView{CSRF: v.CSRF, Rows: v.Rows})})
 }

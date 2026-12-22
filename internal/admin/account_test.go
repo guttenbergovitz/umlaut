@@ -110,3 +110,57 @@ func TestAccount_ChangePasswordWithoutCSRFIsForbidden(t *testing.T) {
 		t.Fatalf("without csrf = %d, want 403", got.Code)
 	}
 }
+
+// issuedSecret reads the one-time token from an issue response.
+func issuedSecret(t *testing.T, body string) string {
+	t.Helper()
+	const open = `data-token="`
+	i := strings.Index(body, open)
+	if i < 0 {
+		t.Fatal("issue response shows no token")
+	}
+	rest := body[i+len(open):]
+	end := strings.Index(rest, `"`)
+	if end < 0 {
+		t.Fatal("token attribute is not closed")
+	}
+	return rest[:end]
+}
+
+func TestAccount_IssueShowsTheSecretOnceAndNoStore(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	ed, err := e.ids.CreateUser(ctx, e.root, "ed", password, "editor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cookie := signIn(t, e, "ed")
+	csrf := accountCSRF(t, e, cookie)
+	got := e.do(t, "POST", "/admin/account/tokens", url.Values{"csrf_token": {csrf}}, cookie)
+	if got.Code != http.StatusOK {
+		t.Fatalf("issue = %d, want 200 with the token: %s", got.Code, got.Body.String())
+	}
+	if !strings.Contains(got.Header().Get("Cache-Control"), "no-store") {
+		t.Error("issue response may be cached")
+	}
+	secret := issuedSecret(t, got.Body.String())
+	if _, err := e.ids.Authenticate(ctx, secret); err != nil {
+		t.Errorf("issued token does not authenticate: %v", err)
+	}
+	later := e.do(t, "GET", "/admin/account", nil, cookie).Body.String()
+	if strings.Contains(later, secret) {
+		t.Error("token secret is shown again after the issue response")
+	}
+	tokens, _ := e.ids.OwnTokens(ctx, ed)
+	if len(tokens) != 1 || !strings.Contains(later, tokens[0].ID) {
+		t.Error("account page does not list the issued token by ID")
+	}
+}
+
+func TestAccount_IssueNeedsCSRF(t *testing.T) {
+	e := newEnv(t)
+	cookie := signIn(t, e, "root")
+	if got := e.do(t, "POST", "/admin/account/tokens", url.Values{}, cookie); got.Code != http.StatusForbidden {
+		t.Fatalf("issue without csrf = %d, want 403", got.Code)
+	}
+}
