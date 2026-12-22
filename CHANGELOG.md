@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- Publish, unpublish, restore and discard run under the write lock, so a concurrent write is no longer lost
+  between their read and their write (`j5p`). Version checks (`If-Match`, `412`) are not in this release.
 - The end-to-end server and the CI tools were updated to run with the new rules (token length, the
   govulncheck version).
 
