@@ -85,3 +85,13 @@ func (s *Service) RevokeOwnTokenByID(ctx context.Context, actor User, id string)
 	}
 	return ErrNotFound
 }
+
+// IssueOwnToken issues a new API token for the caller. The plain value is returned once; only its
+// digest is stored. The caller needs no extra right for it.
+func (s *Service) IssueOwnToken(ctx context.Context, actor User) (string, error) {
+	fresh, err := s.ownAccount(ctx, actor)
+	if err != nil {
+		return "", err
+	}
+	return s.IssueToken(ctx, fresh)
+}
