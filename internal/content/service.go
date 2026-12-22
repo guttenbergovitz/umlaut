@@ -168,6 +168,7 @@ func (s *Service) Unpublish(ctx context.Context, typ, id string) (Record, error)
 		return Record{}, err
 	}
 	rec.Published = false
+	rec.Live = nil
 	if err := s.repo.Update(ctx, rec); err != nil {
 		return Record{}, err
 	}
@@ -198,8 +199,11 @@ func (s *Service) Get(ctx context.Context, typ, id string, publicOnly bool) (Rec
 	if err != nil {
 		return Record{}, err
 	}
-	if publicOnly && !rec.Published {
-		return Record{}, ErrNotFound
+	if publicOnly {
+		if !rec.Published {
+			return Record{}, ErrNotFound
+		}
+		rec = rec.public()
 	}
 	return rec, nil
 }
@@ -214,6 +218,7 @@ func (s *Service) Publish(ctx context.Context, typ, id string) (Record, error) {
 		return Record{}, err
 	}
 	rec.Published = true
+	rec.Live = cloneData(rec.Data)
 	if err := s.repo.Update(ctx, rec); err != nil {
 		return Record{}, err
 	}

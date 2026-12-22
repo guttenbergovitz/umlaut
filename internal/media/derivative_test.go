@@ -194,6 +194,10 @@ func TestDerivative_ServesTheCroppedSizeFromTheRecordsCrop(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	// The public variant follows the live version: the crop reaches it when the media is published (ADR 0050).
+	if _, err := e.content.Publish(context.Background(), schema.MediaType, id); err != nil {
+		t.Fatal(err)
+	}
 	got := getWith(e, "/media/"+id+"/thumb.png", nil)
 	if got.Code != http.StatusOK {
 		t.Fatalf("thumb.png = %d", got.Code)

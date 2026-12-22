@@ -16,6 +16,8 @@ Accepted types: JPEG, PNG, GIF, WebP, AVIF, SVG and PDF.
 
 Each image has a **focal point** (a point in the image that stays visible when it is cropped) and an optional **crop box**. Both are stored as fractions of the image's size, so they work at any size. The crop is non-destructive: the original is kept, and the crop applies when a derivative is made (see [ADR 0028](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0028-non-destructive-crop-box.md)).
 
+A change to the focal point or the crop reaches the public image when the image is published again.
+
 ## Where files are served
 
 | URL | What it is |

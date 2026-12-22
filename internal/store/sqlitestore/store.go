@@ -65,6 +65,10 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, err
 	}
+	if err := addLiveColumn(context.Background(), db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	if _, err := db.ExecContext(context.Background(), appliedSchema); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("create applied model table: %w", err)
@@ -100,6 +104,10 @@ func (s *Store) insert(ctx context.Context, rec content.Record, singleton bool) 
 	if err != nil {
 		return content.Record{}, fmt.Errorf("encode data: %w", err)
 	}
+	live, err := liveJSON(rec.Live)
+	if err != nil {
+		return content.Record{}, err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return content.Record{}, fmt.Errorf("begin insert: %w", err)
@@ -115,8 +123,8 @@ func (s *Store) insert(ctx context.Context, rec content.Record, singleton bool) 
 		}
 	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO records (type, id, published, data, created_by) VALUES (?, ?, ?, ?, ?)`,
-		rec.Type, id, boolToInt(rec.Published), string(data), rec.CreatedBy); err != nil {
+		`INSERT INTO records (type, id, published, data, created_by, live) VALUES (?, ?, ?, ?, ?, ?)`,
+		rec.Type, id, boolToInt(rec.Published), string(data), rec.CreatedBy, live); err != nil {
 		return content.Record{}, fmt.Errorf("insert record: %w", err)
 	}
 	if err := appendRevision(ctx, tx, rec.Type, id, 1, rec.Published, rec.Published, string(data)); err != nil {
@@ -135,14 +143,18 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 	if err != nil {
 		return fmt.Errorf("encode data: %w", err)
 	}
+	live, err := liveJSON(rec.Live)
+	if err != nil {
+		return err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin update: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 	res, err := tx.ExecContext(ctx,
-		`UPDATE records SET published = ?, data = ? WHERE type = ? AND id = ?`,
-		boolToInt(rec.Published), string(data), rec.Type, rec.ID)
+		`UPDATE records SET published = ?, data = ?, live = ? WHERE type = ? AND id = ?`,
+		boolToInt(rec.Published), string(data), live, rec.Type, rec.ID)
 	if err != nil {
 		return fmt.Errorf("update record: %w", err)
 	}
@@ -175,21 +187,22 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 func (s *Store) Get(ctx context.Context, typ, id string) (content.Record, error) {
 	var published int
 	var data, owner string
+	var live sql.NullString
 	err := s.db.QueryRowContext(ctx,
-		`SELECT published, data, created_by FROM records WHERE type = ? AND id = ?`, typ, id).Scan(&published, &data, &owner)
+		`SELECT published, data, created_by, live FROM records WHERE type = ? AND id = ?`, typ, id).Scan(&published, &data, &owner, &live)
 	if errors.Is(err, sql.ErrNoRows) {
 		return content.Record{}, content.ErrNotFound
 	}
 	if err != nil {
 		return content.Record{}, fmt.Errorf("get record: %w", err)
 	}
-	return decode(id, typ, published, data, owner)
+	return decode(id, typ, published, data, owner, live)
 }
 
 // List implements content.Repository.
 func (s *Store) List(ctx context.Context, typ string) ([]content.Record, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, published, data, created_by FROM records WHERE type = ? ORDER BY id`, typ)
+		`SELECT id, published, data, created_by, live FROM records WHERE type = ? ORDER BY id`, typ)
 	if err != nil {
 		return nil, fmt.Errorf("list records: %w", err)
 	}
@@ -198,10 +211,11 @@ func (s *Store) List(ctx context.Context, typ string) ([]content.Record, error) 
 	for rows.Next() {
 		var id, data, owner string
 		var published int
-		if err := rows.Scan(&id, &published, &data, &owner); err != nil {
+		var live sql.NullString
+		if err := rows.Scan(&id, &published, &data, &owner, &live); err != nil {
 			return nil, fmt.Errorf("scan record: %w", err)
 		}
-		rec, err := decode(id, typ, published, data, owner)
+		rec, err := decode(id, typ, published, data, owner, live)
 		if err != nil {
 			return nil, err
 		}
@@ -214,12 +228,18 @@ func (s *Store) List(ctx context.Context, typ string) ([]content.Record, error) 
 }
 
 // decode turns a stored row into a record. Numbers come back as float64, the JSON default.
-func decode(id, typ string, published int, data, owner string) (content.Record, error) {
+func decode(id, typ string, published int, data, owner string, live sql.NullString) (content.Record, error) {
 	var m map[string]any
 	if err := json.Unmarshal([]byte(data), &m); err != nil {
 		return content.Record{}, fmt.Errorf("decode record %s: %w", id, err)
 	}
-	return content.Record{ID: id, Type: typ, Published: published != 0, Data: m, CreatedBy: owner}, nil
+	rec := content.Record{ID: id, Type: typ, Published: published != 0, Data: m, CreatedBy: owner}
+	if live.Valid {
+		if err := json.Unmarshal([]byte(live.String), &rec.Live); err != nil {
+			return content.Record{}, fmt.Errorf("decode live version of %s: %w", id, err)
+		}
+	}
+	return rec, nil
 }
 
 func boolToInt(b bool) int {
@@ -341,6 +361,38 @@ func pruneRevisions(ctx context.Context, tx *sql.Tx, typ, id string) error {
 		}
 	}
 	return nil
+}
+
+// addLiveColumn adds records.live to databases created before it existed. Rows already published
+// are backfilled with their data: that is what the public saw before the live version existed.
+func addLiveColumn(ctx context.Context, db *sql.DB) error {
+	var n int
+	if err := db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM pragma_table_info('records') WHERE name = 'live'`).Scan(&n); err != nil {
+		return fmt.Errorf("inspect records: %w", err)
+	}
+	if n > 0 {
+		return nil
+	}
+	if _, err := db.ExecContext(ctx, `ALTER TABLE records ADD COLUMN live TEXT`); err != nil {
+		return fmt.Errorf("add live: %w", err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE records SET live = data WHERE published = 1 AND live IS NULL`); err != nil {
+		return fmt.Errorf("backfill live versions: %w", err)
+	}
+	return nil
+}
+
+// liveJSON encodes a live version for storage. A nil version is stored as NULL, which means not public.
+func liveJSON(m map[string]any) (sql.NullString, error) {
+	if m == nil {
+		return sql.NullString{}, nil
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return sql.NullString{}, fmt.Errorf("encode live version: %w", err)
+	}
+	return sql.NullString{String: string(b), Valid: true}, nil
 }
 
 // addOwnerColumn adds records.created_by to databases created before it existed.
