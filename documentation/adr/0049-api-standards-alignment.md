@@ -44,6 +44,12 @@ separate decision if a client needs it.
 - Removing `PUT` on records. It stays, deprecated, until the next major version.
 - A JSON:API envelope or media type. Separate decision.
 
+## Pre-1.0 note
+
+The v1 API has no external consumers yet. The breaking changes above are therefore made directly, before
+1.0, and each one is recorded in the changelog with its replacement. This removes the need for a v2 for
+these changes; after 1.0 the usual deprecation policy applies (ADR 0022).
+
 ## Consequences
 
 - Clients can cache, conditionally update and page with the tools they already use.

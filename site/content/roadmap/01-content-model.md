@@ -1,0 +1,35 @@
+---
+title: "Content model"
+description: "17 of 25 done."
+weight: 10
+stage: "1"
+---
+
+<!-- Generated from documentation/product/parity.md by scripts/roadmap.sh. Edit the source instead. -->
+
+
+- [x] Collections defined in YAML, strictly parsed
+- [x] Text, textarea, number, boolean fields
+- [x] Select field with a fixed option list
+- [x] Date, datetime (UTC only) and slug fields
+- [x] Repeatable fields holding a list of plain values of one field type, with max_items
+- [x] Repeatable collection fields with ordered nested entries (one level, objects), with max_items
+- [x] Typed block fields (ordered blocks, each with its own fields; one level, no nested blocks)
+- [x] Relation fields with declared target types (single or multiple references, checked on write)
+- [x] Filtered choices in relation pickers (equality filter on a relation, checked on save and in pickers; ADR 0024)
+- [x] Inline creation and editing of related records for single choices, in the drawer (ADR 0025); multiple choices still create inside the form
+- [x] Refuse deletion of a record that is referenced (409, names the first blocker)
+- [x] Singleton records (for example site settings): at most one record, atomic create, GET /api/v1/{type}/singleton
+- [x] Taxonomies and optional hierarchical vocabularies, assigned through relations (flat and hierarchical; loops refused)
+- [x] Record labels: collection label as a field or {field} pattern, then title, name, ID
+- [x] Reference pickers and list labels over an options route (up to 50 matches, by label or ID)
+- [ ] Field labels, help text and editor visibility
+- [ ] Field placement and derived defaults
+- [x] Slug generation from a source field (ASCII words; suffix -2, -3 on collision; explicit slugs kept)
+- [ ] Slug uniqueness, enforced by storage
+- [x] Schema change gate for breaking changes
+- [ ] Semantic schema diff and data migration
+- [ ] Schema split across several files
+- [ ] Reusable content components
+- [ ] Integration data fields and configuration constants
+- [ ] Opt-in schema editing in development
