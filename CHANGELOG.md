@@ -1,24 +1,27 @@
 # Changelog
 
-## Unreleased
+## v0.6.0
 
-### Changed
+Editors now see each change in the draft until they publish it, uploads are drafts, and records in
+every response leave out the fields the caller's role may not see.
+
+### Breaking changes
 
 - Uploads are drafts. A new media item is not public until it is published, so its original and presets
-  return 404 until then (`rje`, ADR 0050). Existing items are not changed.
+  return 404 until then (ADR 0050). Existing items are not changed.
 - `UMLAUT_ADMIN_TOKEN` must be at least 32 characters, or the server refuses to start. Unset still
   disables writes.
 
 ### Fixed
 
 - A hidden field is left out of every response that carries a record: create, update, publish, unpublish,
-  restore, discard and the revision history, as it already was for reads and options (`5um`).
+  restore, discard and the revision history, as it already was for reads and options.
 - An upload or a crop is refused from the image header when it declares more than 25 million pixels (or
-  no size), before the image is decoded in full (`89n`). Existing originals are not changed.
+  no size), before the image is decoded in full. Existing originals are not changed.
 - Publish, unpublish, restore and discard run under the write lock, so a concurrent write is no longer lost
-  between their read and their write (`j5p`). Version checks (`If-Match`, `412`) are not in this release.
-- The end-to-end server and the CI tools were updated to run with the new rules (token length, the
-  govulncheck version).
+  between their read and their write. Version checks (`If-Match`, `412`) are not in this release.
+- CI: the task installer authenticates against the GitHub API, and govulncheck is pinned to v1.11.0 for
+  Go 1.27 code.
 
 ## v0.5.1
 
