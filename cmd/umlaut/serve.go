@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"flag"
 	"fmt"
@@ -92,7 +93,12 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		idRepo = store.Identity()
 		cleanup = func() { _ = store.Close() }
 	}
-	ids := identity.NewService(idRepo)
+	totpKey, err := parseTOTPKey(getenv("UMLAUT_TOTP_KEY"))
+	if err != nil {
+		cleanup()
+		return app{}, err
+	}
+	ids := identity.NewService(idRepo, identity.WithTOTPKey(totpKey))
 	if err = bootstrapAdmin(context.Background(), ids, getenv); err != nil {
 		cleanup()
 		return app{}, err
@@ -131,6 +137,19 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		}
 	}
 	return app{addr: *addr, handler: mux, cleanup: cleanup, media: mediaSvc}, nil
+}
+
+// parseTOTPKey reads UMLAUT_TOTP_KEY, the base64 key that seals second-factor secrets (ADR 0048).
+// Unset is allowed: the second factor then cannot be set up, and existing sign-ins are unchanged.
+func parseTOTPKey(v string) ([]byte, error) {
+	if v == "" {
+		return nil, nil
+	}
+	key, err := base64.StdEncoding.DecodeString(v)
+	if err != nil || len(key) != 32 {
+		return nil, errors.New("UMLAUT_TOTP_KEY must be 32 bytes, base64 encoded")
+	}
+	return key, nil
 }
 
 // trustedProxies parses UMLAUT_TRUSTED_PROXIES, a comma-separated list of addresses whose

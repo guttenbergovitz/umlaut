@@ -38,6 +38,7 @@ func (h *handler) startSession(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Login    string `json:"login"`
 		Password string `json:"password"`
+		Code     string `json:"code"`
 	}
 	if err := decodeBody(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, "malformed JSON body")
@@ -47,11 +48,15 @@ func (h *handler) startSession(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	started, err := h.ids.StartSession(r.Context(), body.Login, body.Password)
+	started, err := h.ids.StartSession(r.Context(), body.Login, body.Password, body.Code)
 	if err != nil {
-		if errors.Is(err, identity.ErrInvalidCredentials) {
+		if errors.Is(err, identity.ErrSecondFactorRequired) {
+			writeError(w, http.StatusUnauthorized, identity.ErrSecondFactorRequired.Error())
+			return
+		}
+		if errors.Is(err, identity.ErrInvalidCredentials) || errors.Is(err, identity.ErrInvalidCode) {
 			h.signInFailed(r, ipKey, userKey, body.Login)
-			writeError(w, http.StatusUnauthorized, "invalid login or password")
+			writeError(w, http.StatusUnauthorized, "invalid login, password or code")
 			return
 		}
 		writeError(w, http.StatusInternalServerError, "could not start a session")

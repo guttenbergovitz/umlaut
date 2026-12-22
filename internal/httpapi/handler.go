@@ -226,6 +226,7 @@ func (h *handler) issueToken(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Login    string `json:"login"`
 		Password string `json:"password"`
+		Code     string `json:"code"`
 	}
 	if err := decodeBody(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, "malformed JSON body")
@@ -236,9 +237,16 @@ func (h *handler) issueToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u, err := h.ids.SignIn(r.Context(), body.Login, body.Password)
+	if err == nil {
+		err = h.ids.CheckSecondFactor(r.Context(), u, body.Code)
+	}
+	if errors.Is(err, identity.ErrSecondFactorRequired) {
+		writeError(w, http.StatusUnauthorized, identity.ErrSecondFactorRequired.Error())
+		return
+	}
 	if err != nil {
 		h.signInFailed(r, ipKey, userKey, body.Login)
-		writeError(w, http.StatusUnauthorized, "invalid login or password")
+		writeError(w, http.StatusUnauthorized, "invalid login, password or code")
 		return
 	}
 	h.limiter.Clear(userKey)

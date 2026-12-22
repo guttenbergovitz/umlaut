@@ -36,6 +36,8 @@ var (
 	ErrTOTPAlreadyOn     = errors.New("second factor is already set up")
 	ErrTOTPKeyLength     = errors.New("UMLAUT_TOTP_KEY must decode to 32 bytes")
 	ErrNoSecondFactorKey = errors.New("second factor needs UMLAUT_TOTP_KEY")
+	// ErrSecondFactorRequired means the account has a confirmed second factor and no code was given.
+	ErrSecondFactorRequired = errors.New("a second factor code is required")
 )
 
 // TOTPCredential is one user's second factor. Confirmed is false until the first correct code.
@@ -133,6 +135,36 @@ func (s *Service) VerifyTOTP(ctx context.Context, u User, code string, now time.
 	}
 	_ = s.Record(ctx, AuditEvent{Actor: u.Login, Action: "totp.verified", Target: u.Login})
 	return nil
+}
+
+// CheckSecondFactor accepts u when it has no confirmed second factor. Otherwise code must be a TOTP
+// code (six digits) or an unused recovery code. An empty code is ErrSecondFactorRequired.
+func (s *Service) CheckSecondFactor(ctx context.Context, u User, code string) error {
+	cred, err := s.repo.GetTOTP(ctx, u.ID)
+	if errors.Is(err, ErrNotFound) || (err == nil && !cred.Confirmed) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	code = strings.TrimSpace(code)
+	switch {
+	case code == "":
+		return ErrSecondFactorRequired
+	case len(code) == totpDigits && isDigits(code):
+		return s.VerifyTOTP(ctx, u, code, time.Now())
+	default:
+		return s.UseRecoveryCode(ctx, u, code)
+	}
+}
+
+func isDigits(s string) bool {
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // UseRecoveryCode spends one recovery code of u. Each code works once.

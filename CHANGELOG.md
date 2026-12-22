@@ -4,9 +4,10 @@
 
 ### Added
 
-- Second-factor backend in the identity service: TOTP enrolment, confirmation and verification, with reused
-  codes refused and single-use recovery codes. Secrets are sealed under `UMLAUT_TOTP_KEY`. Sign-in does not
-  use it yet; that wiring follows (ADR 0048, `y57.10`).
+- Second factor for accounts that set one up (opt-in, ADR 0048). TOTP codes and single-use recovery codes are
+  checked after the password, on the admin sign-in and on `POST /api/v1/admin/session` and token issue.
+  Secrets are sealed under `UMLAUT_TOTP_KEY`. Enrolment has no screen yet; it is available in the identity
+  service (`y57.10`, `tdt.6`).
 
 ### Fixed
 

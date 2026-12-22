@@ -25,7 +25,7 @@ import (
 // used, so the panel depends on these calls only.
 // Sessions is what the admin panel needs to sign people in and out and to check their CSRF tokens.
 type Sessions interface {
-	StartSession(ctx context.Context, login, password string) (identity.Started, error)
+	StartSession(ctx context.Context, login, password, code string) (identity.Started, error)
 	SessionUser(ctx context.Context, token string) (identity.User, error)
 	SessionCSRF(ctx context.Context, token string) (string, error)
 	VerifyCSRF(ctx context.Context, token, csrf string) error
@@ -220,12 +220,15 @@ func (h *handler) signIn(w http.ResponseWriter, r *http.Request) {
 		render(w, r, http.StatusTooManyRequests, loginPage(loginView{Login: login, Error: "Too many failed sign-in attempts. Wait and try again."}))
 		return
 	}
-	started, err := h.accounts.StartSession(r.Context(), login, r.PostForm.Get("password"))
+	started, err := h.accounts.StartSession(r.Context(), login, r.PostForm.Get("password"), r.PostForm.Get("code"))
 	switch {
-	case errors.Is(err, identity.ErrInvalidCredentials):
+	case errors.Is(err, identity.ErrSecondFactorRequired):
+		render(w, r, http.StatusUnauthorized, loginPage(loginView{Login: login, Error: "Enter the code from your authenticator app or a recovery code."}))
+		return
+	case errors.Is(err, identity.ErrInvalidCredentials), errors.Is(err, identity.ErrInvalidCode):
 		h.audit(r, "login.failed", login)
 		h.limiter.RecordFailure(ipKey, userKey)
-		render(w, r, http.StatusUnauthorized, loginPage(loginView{Login: login, Error: "Login or password is wrong."}))
+		render(w, r, http.StatusUnauthorized, loginPage(loginView{Login: login, Error: "Login, password or code is wrong."}))
 		return
 	case err != nil:
 		http.Error(w, "could not start a session", http.StatusInternalServerError)
