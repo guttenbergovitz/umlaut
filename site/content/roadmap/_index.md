@@ -1,40 +1,66 @@
 ---
 title: "Roadmap"
-description: "Where umlaut stands, what comes next, and how each area is progressing. No dates: order and status only."
+description: "The stages of the work, what each one delivers, and what is built today. No dates: order and status only."
 weight: 25
 ---
 
-The roadmap is the list of features needed for the full product scope (ADR 0009), grouped in
-areas. Each area's status is generated from that list, so the pages below always match what is
-built. The [status table](status/) gives the totals.
+The roadmap follows the full product scope (ADR 0009). It is ordered in stages, and each area's status is
+generated from the [parity list](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/product/parity.md),
+so the pages below match what the code does. The [status table](status/) lists every area, and the "Next up"
+section there gives the first open items of each.
 
-A feature has one of three states:
+A feature is **Done** when it works with tests. It is **Decided** when an accepted ADR settles how it works but
+the code does not exist yet. It is **Open** otherwise.
 
-- **Done**: it works, with tests.
-- **Decided**: its decision is accepted in an ADR, but nothing is built yet.
-- **Open**: neither built nor decided.
+## Stage 1: Foundations (built)
 
-## Stages
+Built: the YAML content model with strict parsing, the scalar fields (text, textarea, number, boolean, select,
+date, datetime, slug), repeatable fields with a maximum length, typed blocks, relations with declared targets,
+filters and inline creation, refused deletion of referenced records, taxonomies, singletons, the schema change
+gate, slug generation. Accounts with roles, grants per type and scope, field rules, API tokens, the audit
+log, sign-in rate limits and the administrator reset command.
 
-Stages give the order of work. A stage starts once the one before it is usable. Work inside a stage can
-run in parallel.
+Open here: field labels, help text and editor visibility (ADR 0054), slug uniqueness enforced by storage
+(ADR 0038, 0039, decided), schema diffs (ADR 0055), modular schema files (ADR 0064).
 
-1. **Foundations.** Content model, validation, storage, the admin panel, users, roles and sessions. Most
-   of this is done; the open items are repeatable collections and typed blocks (ADR 0042, 0043, decided).
-2. **Editorial and media.** Media library and its delivery, the editorial workflow: scheduling (ADR 0046),
-   approval and revisions. Media is well along; the workflow is at the start.
-3. **Delivery.** Stable public reads: GraphQL alongside REST (ADR 0034), lookup by slug (ADR 0038),
-   list paging (ADR 0041), public queries, webhooks (ADR 0035). Next in line after stage 2.
-4. **Rich content and localisation.** Rich text (ADR 0030), images, tables and embeds (ADR 0031), and
-   localisation (ADR 0032, 0033). Decided, not built. These change the record format, so they come after
-   the delivery contract is stable.
-5. **Integrations and operations.** Storage backends beyond SQLite (ADR 0008), sign-in with an identity
-   provider (ADR 0047), second factor (ADR 0048), backup, deployment, export for static sites and language
-   models (ADR 0037).
-6. **Quality.** Runs alongside every stage: the contract tests, the browser tests, the lint and architecture
-   rules, and the performance targets.
+## Stage 2: Editorial and media (media built)
 
-## What is not planned
+Built: the media library with uploads, originals, metadata, focal point, non-destructive crop, derivatives
+from presets, the card grid and the editor preview. Drafts, publish and unpublish, revision history, bulk
+actions.
 
-The product scope excludes a built-in site theme and public template rendering. Consumers render their
-own pages; the API and the admin panel are the only interfaces umlaut serves (see ADR 0034).
+Open here: scheduled publication (ADR 0046, decided), approval before publishing (ADR 0085), revision restore
+with conflict detection (ADR 0072), an inline upload and picker inside editorial fields (ADR 0067), file and
+image fields that use the library (ADR 0050).
+
+## Stage 3: Locales and delivery (next)
+
+Built: cursor paging, filtering and sorting on list reads.
+
+Open here: localisation of fields and whole editions per type (ADR 0032, 0033, decided), GraphQL alongside
+REST (ADR 0034, decided), lookup by slug (ADR 0038, decided), `has_next` in list responses (ADR 0041, decided),
+signed webhooks (ADR 0035, decided), full-text search (ADR 0036, decided), and the conditional request and
+link headers of the API standards alignment (ADR 0049, decided).
+
+Localisation comes before the delivery contract is final, because a locale changes what a read returns.
+
+## Stage 4: Rich content (decided)
+
+Open here: the rich text field (ADR 0030, decided), images, tables and embeds inside rich text (ADR 0031,
+decided). They change the stored record format, so they follow stage 3, where the read contract is set.
+
+## Stage 5: Integrations and operations
+
+Open here: storage backends beyond SQLite (ADR 0008), sign-in with an identity provider (ADR 0047, decided),
+a second factor and password reset by e-mail (ADR 0048, decided), content export for static sites and language
+models (ADR 0037, decided), backup and restore, a container image, a health endpoint, outbound e-mail.
+
+## Stage 6: Quality (runs alongside every stage)
+
+The contract tests, the browser tests, the import rules, the lint policy, and the performance targets are
+checked as each stage lands. Open here: browser tests for the main editorial flows and a shuffled test order in
+the gate.
+
+## Not in scope
+
+umlaut does not render public pages or ship a site theme. Consumers render their own pages from the API.

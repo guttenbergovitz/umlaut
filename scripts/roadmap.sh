@@ -10,8 +10,8 @@ awk -v out="$out" '
 function stage_of(n) {
   if (n == 1 || n == 6) return "1";
   if (n == 4 || n == 5) return "2";
-  if (n == 7) return "3";
-  if (n == 2 || n == 3) return "4";
+  if (n == 3 || n == 7) return "3";
+  if (n == 2) return "4";
   if (n == 8) return "5";
   return "6";
 }
@@ -20,14 +20,19 @@ function slug(s) {
 }
 function flush() {
   if (file == "") return;
+  nxt = "";
+  for (i = 1; i <= nopen && i <= 3; i++) nxt = nxt sprintf("- %s\n", open_items[i]);
+  nextrows = nextrows sprintf("\n### %s\n\n%s", title, (nopen ? nxt : "- Nothing open.\n"));
+  nopen = 0;
   printf "---\ntitle: \"%s\"\ndescription: \"%d of %d done.\"\nweight: %d\nstage: \"%s\"\n---\n\n", title, done, total, num * 10, stage > file;
   printf "<!-- Generated from documentation/product/parity.md by scripts/roadmap.sh. Edit the source instead. -->\n\n" > file;
   printf "%s\n", body > file;
   close(file);
+  done_all += done; total_all += total;
   rows = rows sprintf("| %s | %s | %d | %d | %d%% |\n", title, stage, done, total, (total ? int(100 * done / total) : 0));
   file = ""; body = ""; done = 0; total = 0;
 }
-BEGIN { file = ""; rows = ""; }
+BEGIN { file = ""; rows = ""; nextrows = ""; nopen = 0; done_all = 0; total_all = 0; }
 /^## [0-9]+\. / {
   flush();
   line = $0; sub(/^## /, "", line);
@@ -41,7 +46,10 @@ BEGIN { file = ""; rows = ""; }
 /^- \[[ x]\] / {
   if (file == "") next;
   total++;
-  if ($0 ~ /^- \[x\] /) { done++; body = body "\n- [x] " substr($0, 7) } else { body = body "\n- [ ] " substr($0, 7) }
+  if ($0 ~ /^- \[x\] /) { done++; body = body "\n- [x] " substr($0, 7) } else {
+    body = body "\n- [ ] " substr($0, 7);
+    item = substr($0, 7); nopen++; open_items[nopen] = item;
+  }
   next
 }
 END {
@@ -50,6 +58,13 @@ END {
   printf "---\ntitle: \"Status\"\ndescription: \"Progress of every area against the parity list.\"\nweight: 5\n---\n\n" > f;
   printf "<!-- Generated from documentation/product/parity.md by scripts/roadmap.sh. -->\n\n" > f;
   printf "| Area | Stage | Done | Total | Progress |\n| --- | --- | ---: | ---: | ---: |\n%s", rows > f;
+  pct = 0; if (total_all > 0) pct = int(100 * done_all / total_all);
+  mkdir_cmd = "mkdir -p site/data";
+  system(mkdir_cmd);
+  pf = "site/data/progress.yaml";
+  printf "total: %d\ndone: %d\nopen: %d\npercent: %d\n", total_all, done_all, total_all - done_all, pct > pf;
+  close("site/data/progress.yaml");
+  printf "\n## Next up in each area\n\nThe first open items of every area, in the order of the parity list. Items that cite a decision are decided but not built.\n%s", nextrows > f;
   close(f);
 }' "$src"
 echo "roadmap pages written to $out"
