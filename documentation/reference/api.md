@@ -52,4 +52,8 @@ members. The OpenAPI document describes them as deprecated.
 - Record endpoints: list, read, create, update, delete, publish, unpublish, discard, revisions,
   restore.
 - Singleton and relation endpoints, sessions and API tokens, audit list.
-- Errors use `{"error": ..., "fields": ...}`. The problem format is planned (ADR 0023).
+- Errors are problem details (RFC 9457, ADR 0023). Older `error` and `fields` members stay during the
+  migration window.
+- `GET /{type}/schema`: JSON Schema 2020-12 of a type's data, closed objects, hidden fields left out (ADR 0021).
+- Public reads show the version published last; an edit changes the draft only (ADR 0050).
+- Deprecation and Sunset headers on routes marked deprecated (ADR 0022). No route is deprecated yet.
