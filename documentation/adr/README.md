@@ -53,3 +53,14 @@ Routine implementation choices do not need one.
 | 0035 | Webhooks and delivery history | Accepted |
 | 0036 | Full-text search | Accepted |
 | 0037 | Content export and projections | Accepted |
+| 0038 | Slug uniqueness and lookup | Accepted |
+| 0039 | Slug claims enforced by storage | Accepted |
+| 0040 | Explicit publish, partial updates and field visibility | Accepted |
+| 0041 | List paging reports has_next | Accepted |
+| 0042 | Repeatable collection field | Accepted |
+| 0043 | Typed block field | Accepted |
+| 0044 | Forms and submissions | Accepted |
+| 0045 | Private uploads | Accepted |
+| 0046 | Scheduled publication and expiry | Accepted |
+| 0047 | OpenID Connect single sign-on | Accepted |
+| 0048 | Password reset and TOTP sign-in | Accepted |
