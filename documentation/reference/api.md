@@ -56,4 +56,7 @@ members. The OpenAPI document describes them as deprecated.
   migration window.
 - `GET /{type}/schema`: JSON Schema 2020-12 of a type's data, closed objects, hidden fields left out (ADR 0021).
 - Public reads show the version published last; an edit changes the draft only (ADR 0050).
+- Uploads are drafts: the original and presets are served after the item is published.
+- Hidden fields are left out of every response that carries a record, including write answers and revisions.
+- Publish, unpublish, restore and discard run under the write lock. Version checks with `If-Match` are not yet in place.
 - Deprecation and Sunset headers on routes marked deprecated (ADR 0022). No route is deprecated yet.

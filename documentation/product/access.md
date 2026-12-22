@@ -59,8 +59,8 @@ marked **open**.
 - **Ownership.** Each record stores the ID of the user who created it. `own` compares against
   that ID.
   *Test:* an editor with `own` update scope cannot change another user's record (403).
-- **Hidden fields** are left out of every read response and out of the editor form.
-  *Test:* a hidden field is absent from REST, GraphQL and the form.
+- **Hidden fields** are left out of every response that carries a record (reads, writes, publish, restore and revisions) and out of the editor form.
+  *Test:* a hidden field is absent from REST responses and the form.
 - **Read-only fields** appear in reads. A write that sets or changes one returns 403. An admin
   form save keeps the stored value.
   *Test:* a PUT that changes a read-only field returns 403 and leaves the value unchanged.
