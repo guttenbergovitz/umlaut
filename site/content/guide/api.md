@@ -10,6 +10,7 @@ The API is at `/api/v1`. Its contract is [`contracts/openapi.yaml`](https://gith
 
 - **Reads** of published records need no token. A public read shows the version published last; an edit
   changes the draft until the record is published again.
+- **Hidden fields** are left out of every response that carries a record: reads, writes, publish, restore and the revision history. A role sees only what its field rules allow.
 - **Writes** need `Authorization: Bearer <token>`. The administrator token comes from `UMLAUT_ADMIN_TOKEN`; tokens created on the Account page work too, within their role.
 
 ## Records
