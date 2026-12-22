@@ -12,8 +12,9 @@ import (
 type MemoryRepository struct {
 	mu        sync.RWMutex
 	next      int
-	records   map[string]map[string]Record     // type -> id -> record
-	revisions map[string]map[string][]Revision // type -> id -> revisions, oldest first
+	records   map[string]map[string]Record            // type -> id -> record
+	revisions map[string]map[string][]Revision        // type -> id -> revisions, oldest first
+	claims    map[string]map[string]map[string]string // type -> field -> value -> record ID
 }
 
 // NewMemoryRepository returns an empty in-memory repository.
@@ -21,6 +22,43 @@ func NewMemoryRepository() *MemoryRepository {
 	return &MemoryRepository{
 		records:   make(map[string]map[string]Record),
 		revisions: make(map[string]map[string][]Revision),
+		claims:    make(map[string]map[string]map[string]string),
+	}
+}
+
+// SetSlugClaims implements Repository.
+func (r *MemoryRepository) SetSlugClaims(ctx context.Context, typ, id string, claims map[string]string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for field, value := range claims {
+		if owner, ok := r.claims[typ][field][value]; ok && owner != id {
+			return &SlugClaimedError{Field: field}
+		}
+	}
+	r.releaseClaims(typ, id)
+	for field, value := range claims {
+		if r.claims[typ] == nil {
+			r.claims[typ] = make(map[string]map[string]string)
+		}
+		if r.claims[typ][field] == nil {
+			r.claims[typ][field] = make(map[string]string)
+		}
+		r.claims[typ][field][value] = id
+	}
+	return nil
+}
+
+// releaseClaims drops every claim the record holds. The caller holds the lock.
+func (r *MemoryRepository) releaseClaims(typ, id string) {
+	for _, values := range r.claims[typ] {
+		for value, owner := range values {
+			if owner == id {
+				delete(values, value)
+			}
+		}
 	}
 }
 
@@ -187,5 +225,6 @@ func (r *MemoryRepository) Delete(ctx context.Context, typ, id string) error {
 	}
 	delete(r.records[typ], id)
 	delete(r.revisions[typ], id)
+	r.releaseClaims(typ, id)
 	return nil
 }

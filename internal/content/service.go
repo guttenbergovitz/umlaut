@@ -96,10 +96,22 @@ func (s *Service) createRecord(ctx context.Context, typ string, data map[string]
 		return Record{}, verr
 	}
 	rec := Record{Type: typ, Data: data, CreatedBy: owner}
+	var stored Record
 	if coll.Singleton {
-		return s.repo.InsertSingleton(ctx, rec)
+		stored, err = s.repo.InsertSingleton(ctx, rec)
+	} else {
+		stored, err = s.repo.Insert(ctx, rec)
 	}
-	return s.repo.Insert(ctx, rec)
+	if err != nil {
+		return Record{}, err
+	}
+	// The record exists before its claims are set, because the ID comes from the insert. A
+	// refused claim removes it again, so a losing create leaves nothing behind.
+	if err := s.claimSlugs(ctx, typ, stored.ID, coll, data); err != nil {
+		_ = s.repo.Delete(ctx, typ, stored.ID)
+		return Record{}, err
+	}
+	return stored, nil
 }
 
 // Singleton returns the one record of a singleton type, or ErrNotFound while it has none.
@@ -151,11 +163,7 @@ func (s *Service) Update(ctx context.Context, typ, id string, data map[string]an
 	if err != nil {
 		return Record{}, err
 	}
-	rec.Data = data
-	if err := s.repo.Update(ctx, rec); err != nil {
-		return Record{}, err
-	}
-	return rec, nil
+	return s.storeData(ctx, typ, coll, rec, data)
 }
 
 // Unpublish returns a record to draft. Admins can still read it.

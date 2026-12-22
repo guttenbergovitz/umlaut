@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Slug values are unique in storage. A `slug_claims` table holds one row per value, so two processes on one
+  database cannot both keep a slug (ADR 0039, `10w`). A create that loses the race is removed again.
+- At start-up the server claims the slugs of existing records. Records that already share a slug are logged
+  and keep no claim on it until an editor changes it.
+
 ## v0.6.0
 
 Editors now see each change in the draft until they publish it, uploads are drafts, and records in

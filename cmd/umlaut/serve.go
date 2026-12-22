@@ -100,6 +100,14 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		return app{}, err
 	}
 	svc := content.NewService(model, repo)
+	conflicts, err := svc.ClaimExisting(context.Background())
+	if err != nil {
+		cleanup()
+		return app{}, fmt.Errorf("claim slugs: %w", err)
+	}
+	for _, c := range conflicts {
+		_, _ = fmt.Fprintf(os.Stderr, "umlaut: %s; the record keeps no claim on it until an editor changes it\n", c)
+	}
 	api := httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN"), httpapi.TrustedProxies(proxies...))
 	mediaSvc, err := newMedia(getenv, svc)
 	if err != nil {
