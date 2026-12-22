@@ -45,3 +45,10 @@ Routine implementation choices do not need one.
 | 0027 | Media derivative URLs and presets | Accepted |
 | 0028 | Non-destructive crop box | Accepted |
 | 0029 | Media library and editor preview | Accepted |
+| 0030 | Rich text field | Accepted |
+| 0031 | Images, tables and embeds in rich text | Accepted |
+| 0032 | Localisation model and storage | Accepted |
+| 0033 | Localisation policy per content type | Accepted |
+| 0034 | GraphQL alongside REST | Accepted |
+| 0035 | Webhooks and delivery history | Accepted |
+| 0036 | Full-text search | Accepted |
