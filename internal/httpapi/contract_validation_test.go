@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -80,4 +81,35 @@ func TestContract_ErrorsMatchTheDocument(t *testing.T) {
 	expectResponse(t, doc, h, "POST", "/api/v1/articles", `{}`, "")                 // 401
 	expectResponse(t, doc, h, "POST", "/api/v1/articles", `{"summary":"x"}`, token) // 400, fields
 	expectResponse(t, doc, h, "GET", "/api/v1/articles/missing-id", "", token)      // 404
+}
+
+// sampleValues fills the path parameters of a route with values that parse.
+var sampleValues = map[string]string{
+	"{type}": "articles", "{id}": "missing-id", "{seq}": "1", "{role}": "editor",
+	"{action}": "read", "{field}": "title",
+}
+
+// Every route answers without a token, and each answer must be one the contract declares for
+// that operation (status, media type and body). A route the contract does not describe, or an
+// answer it does not allow, fails here.
+//
+// The full server (with identity) is used, so the routes that need it answer as they do in
+// production. Each route is asked twice: without a token, and with the admin token.
+func TestContract_EveryRouteAnswersAsDocumented(t *testing.T) {
+	doc := contractDoc(t)
+	h, _, _ := newAccessServer(t)
+	for _, r := range (&handler{}).routes() {
+		method, pattern, _ := strings.Cut(r.Pattern, " ")
+		path := pattern
+		for k, v := range sampleValues {
+			path = strings.ReplaceAll(path, k, v)
+		}
+		body := ""
+		if method == "POST" || method == "PUT" {
+			body = "{}"
+		}
+		for _, bearer := range []string{"", token} {
+			expectResponse(t, doc, h, method, path, body, bearer)
+		}
+	}
 }
