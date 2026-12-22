@@ -52,6 +52,9 @@ type Field struct {
 	To string `yaml:"to"`
 	// Multiple lets a relation hold a list of distinct record IDs instead of one.
 	Multiple bool `yaml:"multiple"`
+	// Filter holds equality conditions a chosen record of the target must meet (ADR 0024). Only
+	// relation uses it.
+	Filter map[string]any `yaml:"filter"`
 	// From names the text field a slug is generated from when the slug is not given.
 	From string `yaml:"from"`
 	// Repeatable holds a list of values of the field's type. MaxItems caps its length; 0 means no cap.
@@ -162,6 +165,8 @@ func checkField(model *Model, cname string, c Collection, fname string, f Field)
 		return err
 	}
 	switch {
+	case f.Filter != nil && f.Type != Relation:
+		return fmt.Errorf("collection %s field %s: filter applies only to relation", cname, fname)
 	case f.MaxItems < 0:
 		return fmt.Errorf("collection %s field %s: max_items cannot be negative", cname, fname)
 	case f.MaxItems > 0 && !f.Repeatable:
@@ -210,10 +215,11 @@ func checkFieldType(model *Model, cname string, c Collection, fname string, f Fi
 		if f.To == "" {
 			return fmt.Errorf("collection %s field %s: relation needs a target", cname, fname)
 		}
-		if _, ok := model.Collections[f.To]; !ok {
+		target, ok := model.Collections[f.To]
+		if !ok {
 			return fmt.Errorf("collection %s field %s: relation target %q is not a collection", cname, fname, f.To)
 		}
-		return nil
+		return checkRelationFilter(cname, fname, f.To, target, f.Filter)
 	default:
 		return fmt.Errorf("collection %s field %s: unknown type %q", cname, fname, f.Type)
 	}
@@ -527,4 +533,67 @@ func checkLabel(cname string, c Collection) error {
 		}
 	}
 	return nil
+}
+
+// checkRelationFilter checks a relation's filter against the target collection (ADR 0024): each
+// key is a filterable field of the target and each value has the field's type. Numbers are kept as
+// float64 so they compare equal to stored values.
+func checkRelationFilter(cname, fname, to string, target Collection, filter map[string]any) error {
+	for name, want := range filter {
+		tf, ok := target.Fields[name]
+		if !ok {
+			return fmt.Errorf("collection %s field %s: filter names %q, which %s does not have", cname, fname, name, to)
+		}
+		bad := fmt.Errorf("collection %s field %s: filter %q expects a value of type %s", cname, fname, name, tf.Type)
+		switch tf.Type {
+		case Text, Textarea, Slug, Date, Datetime:
+			if _, ok := want.(string); !ok {
+				return bad
+			}
+		case Select:
+			if s, ok := want.(string); !ok || !slices.Contains(tf.Options, s) {
+				return fmt.Errorf("collection %s field %s: filter %q must be one of the options of %s", cname, fname, name, to)
+			}
+		case Number:
+			n, ok := asFloat(want)
+			if !ok {
+				return bad
+			}
+			filter[name] = n
+		case Boolean:
+			if _, ok := want.(bool); !ok {
+				return bad
+			}
+		default:
+			return fmt.Errorf("collection %s field %s: filter cannot use %s field %q", cname, fname, tf.Type, name)
+		}
+	}
+	return nil
+}
+
+// asFloat reads a YAML number of any integer or float kind.
+func asFloat(v any) (float64, bool) {
+	switch n := v.(type) {
+	case int:
+		return float64(n), true
+	case int64:
+		return float64(n), true
+	case uint64:
+		return float64(n), true
+	case float64:
+		return n, true
+	}
+	return 0, false
+}
+
+// MatchesFilter reports whether a stored record meets every equality condition of a relation's
+// filter (ADR 0024). An absent field never matches.
+func MatchesFilter(data, filter map[string]any) bool {
+	for name, want := range filter {
+		got, ok := data[name]
+		if !ok || got != want {
+			return false
+		}
+	}
+	return true
 }

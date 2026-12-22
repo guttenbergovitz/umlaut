@@ -131,6 +131,7 @@ func (h *handler) relationViews(ctx context.Context, s session, coll schema.Coll
 				opts, err = h.data.Options(ctx, f.To, content.OptionQuery{
 					Text:    rv.Search,
 					OwnedBy: ownedBy(tgt),
+					Filter:  f.Filter,
 					Hidden:  hiddenFields(tgt.rules),
 				})
 				if err != nil {
