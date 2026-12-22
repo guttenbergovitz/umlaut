@@ -40,5 +40,3 @@ Derivatives are made from named presets. Three are built in:
 Derivatives are cached on disk under `UMLAUT_MEDIA_PATH`. Deleting a record removes its derivatives (see [ADR 0027](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0027-media-derivative-urls-and-presets.md)).
 
 Image delivery is built on [gorklet](https://github.com/guttenbergovitz/gorklet), a Go image library (see [ADR 0026](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0026-image-delivery-with-gorklet.md)).
-
-Next: [accounts and roles](../accounts/).

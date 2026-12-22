@@ -21,5 +21,3 @@ A relation can limit the choices by equality on a field of the target, so an art
 ## Creating and editing in place
 
 The picker has a **New** action. It opens the related record's form in a drawer over the article, so the article keeps its unsaved changes (see [ADR 0025](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0025-inline-related-record-editing.md)).
-
-Next: [media](../media/).
