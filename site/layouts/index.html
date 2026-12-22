@@ -1,5 +1,7 @@
 {{ define "layout" }}
-<main class="docs-main docs-main--home">
+<div class="docs-shell docs-shell--home">
+  {{ partial "sidebar.html" . }}
+  <main class="docs-main docs-main--home">
   <article class="docs-prose ui-stack">
     <p class="eyebrow">Headless CMS · Go · SQLite</p>
     <h1>Model your content, edit it, serve it.</h1>
@@ -18,5 +20,6 @@
       {{- end }}
     </div>
   </article>
-</main>
+  </main>
+</div>
 {{ end }}
