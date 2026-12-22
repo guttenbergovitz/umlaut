@@ -45,7 +45,18 @@ type Request struct {
 	Preset  string
 	Format  string
 	Focal   string
+	// Crop, when set, cuts the source before the preset is fitted (ADR 0028). The original is not changed.
+	Crop *Rect
 }
+
+// Rect is a crop as fractions of the source image: origin and size, each within [0, 1].
+type Rect struct {
+	X, Y, W, H float64
+}
+
+// ErrBadCrop means the crop does not lie inside the source. Content validation refuses such a crop, so
+// reaching this error means the stored record is inconsistent.
+var ErrBadCrop = errors.New("derive: crop is outside the image")
 
 // TransformFunc is gorklet.Transform; tests substitute their own.
 type TransformFunc func(src []byte, query string, lim gorklet.Limits) (gorklet.Result, error)
@@ -160,7 +171,15 @@ func (d *Deriver) build(req Request, format, path string) ([]byte, error) {
 	}
 	defer func() { <-d.slots }()
 
-	res, err := d.cfg.Transform(req.Source, d.query(req, format), d.cfg.Limits)
+	src := req.Source
+	if req.Crop != nil {
+		cropped, err := cropSource(req.Source, *req.Crop)
+		if err != nil {
+			return nil, err
+		}
+		src = cropped
+	}
+	res, err := d.cfg.Transform(src, d.query(req, format), d.cfg.Limits)
 	if err != nil {
 		return nil, err
 	}
@@ -203,6 +222,10 @@ func cacheKey(req Request) string {
 	h := sha256.New()
 	for _, part := range []string{req.MediaID, req.Version, req.Preset, req.Format, req.Focal} {
 		h.Write([]byte(part))
+		h.Write([]byte{0})
+	}
+	if c := req.Crop; c != nil {
+		_, _ = fmt.Fprintf(h, "crop:%g,%g,%g,%g", c.X, c.Y, c.W, c.H)
 		h.Write([]byte{0})
 	}
 	return hex.EncodeToString(h.Sum(nil))
