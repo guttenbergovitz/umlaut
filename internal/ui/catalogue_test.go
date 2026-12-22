@@ -34,3 +34,11 @@ func TestCatalogue_WithoutThemeLeavesTheRootToTheToggle(t *testing.T) {
 		t.Error("an unset theme must not fix the root theme")
 	}
 }
+
+// The theme script must leave a theme the server set alone, or a fixed page would show the stored
+// choice instead.
+func TestThemeScript_KeepsAFixedTheme(t *testing.T) {
+	if !strings.Contains(themeScript, "if(r.dataset.theme)return") {
+		t.Error("the theme script overwrites a theme the server already set")
+	}
+}

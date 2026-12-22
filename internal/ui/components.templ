@@ -73,6 +73,26 @@ templ TextField(p TextFieldProps) {
 	</div>
 }
 
+// TextAreaField renders a labelled textarea. Errors and help are linked to it, as for TextField.
+templ TextAreaField(p TextAreaFieldProps) {
+	<div class={ "field" + p.Classes }>
+		<label class="field-label" for={ p.ID }>{ p.Caption }</label>
+		if len(p.Errors) > 0 {
+			<textarea id={ p.ID } name={ p.ID } class="ui-input" rows={ rowsOf(p.Rows) } aria-invalid="true" aria-describedby={ describedBy(p.ID, p.Help, p.Errors) } readonly?={ p.ReadOnly }>{ p.Value }</textarea>
+			<ul class="field__errors" id={ p.ID + "-error" }>
+				for _, e := range p.Errors {
+					<li>{ e }</li>
+				}
+			</ul>
+		} else {
+			<textarea id={ p.ID } name={ p.ID } class="ui-input" rows={ rowsOf(p.Rows) } aria-describedby={ describedBy(p.ID, p.Help, nil) } readonly?={ p.ReadOnly }>{ p.Value }</textarea>
+		}
+		if p.Help != "" {
+			<p class="field-note field-help" id={ p.ID + "-help" }>{ p.Help }</p>
+		}
+	</div>
+}
+
 // SelectField renders a labelled select, with an empty first option.
 templ SelectField(p SelectFieldProps) {
 	<div class="field">

@@ -37,6 +37,14 @@ func buttonType(submit bool) string {
 }
 
 // describedBy lists the ids a field's messages are announced by, as the reference links them.
+// rowsOf returns the textarea height, six rows unless the caller asks for another number.
+func rowsOf(n int) int {
+	if n <= 0 {
+		return 6
+	}
+	return n
+}
+
 func describedBy(id string, help string, errors []string) string {
 	var ids []string
 	if len(errors) > 0 {
@@ -59,8 +67,9 @@ func hasClass(class, name string) bool {
 	return slices.Contains(strings.Fields(class), name)
 }
 
-// themeScript applies the saved or default theme before the page paints, as the reference does.
-const themeScript = `<script>try{document.documentElement.dataset.theme=localStorage.getItem(document.documentElement.dataset.themeKey)||'royal'}catch{document.documentElement.dataset.theme='royal'}</script>`
+// themeScript applies the saved or default theme before the page paints, as the reference does. A
+// theme the server set on the root (the catalogue's ?theme=) is kept, so a fixed page stays fixed.
+const themeScript = `<script>(function(){var r=document.documentElement;if(r.dataset.theme)return;try{r.dataset.theme=localStorage.getItem(r.dataset.themeKey)||'royal'}catch(e){r.dataset.theme='royal'}})()</script>`
 
 // recordsPane is the reference records navigation pane. Its scripts find it by data attributes.
 func recordsPane() string {
