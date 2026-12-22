@@ -27,10 +27,15 @@ func randomToken() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
-// StartSession checks a login and password and opens a session for the account.
-func (s *Service) StartSession(ctx context.Context, login, pw string) (Started, error) {
+// StartSession checks a login and password and, when the account has a second factor, the code
+// (a TOTP code or a recovery code). It then opens a session for the account. A missing code for an
+// account with a second factor is ErrSecondFactorRequired; a wrong one is ErrInvalidCode.
+func (s *Service) StartSession(ctx context.Context, login, pw, code string) (Started, error) {
 	u, err := s.SignIn(ctx, login, pw)
 	if err != nil {
+		return Started{}, err
+	}
+	if err = s.CheckSecondFactor(ctx, u, code); err != nil {
 		return Started{}, err
 	}
 	token, err := randomToken()

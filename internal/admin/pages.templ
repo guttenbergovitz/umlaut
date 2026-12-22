@@ -17,6 +17,7 @@ templ loginForm(v loginView) {
 	<form method="post" action="/admin/login">
 		@ui.TextField(ui.TextFieldProps{ID: "login", Caption: "Username", Type: "text", Value: v.Login})
 		@ui.TextField(ui.TextFieldProps{ID: "password", Caption: "Password", Type: "password"})
+		@ui.TextField(ui.TextFieldProps{ID: "code", Caption: "Second factor code (if your account has one)", Type: "text"})
 		@ui.Button(ui.ButtonProps{Label: "Sign in", Variant: ui.ButtonPrimary, Symbol: "chevron_right", Submit: true})
 	</form>
 }

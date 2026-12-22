@@ -121,7 +121,7 @@ func TestSignIn_SetsSecureCookieAndRedirects(t *testing.T) {
 func TestSignIn_WrongPasswordIsRefusedAndAudited(t *testing.T) {
 	e := newEnv(t)
 	rec := e.do(t, "POST", "/admin/login", url.Values{"login": {"root"}, "password": {"wrong password here"}}, nil)
-	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "Login or password is wrong") {
+	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "Login, password or code is wrong") {
 		t.Fatalf("wrong password = %d %.200s", rec.Code, rec.Body.String())
 	}
 	for _, c := range rec.Result().Cookies() {

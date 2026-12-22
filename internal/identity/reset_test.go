@@ -15,7 +15,7 @@ func TestResetPassword_ChangesThePasswordAndEndsOldAccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, err := svc.StartSession(ctx, "root", strong)
+	started, err := svc.StartSession(ctx, "root", strong, "")
 	if err != nil {
 		t.Fatal(err)
 	}

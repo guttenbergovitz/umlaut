@@ -15,7 +15,7 @@ func TestSession_StartUseAndEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, err := svc.StartSession(ctx, "ed-s", strong)
+	started, err := svc.StartSession(ctx, "ed-s", strong, "")
 	if err != nil || started.Token == "" || started.CSRF == "" || started.Token == started.CSRF {
 		t.Fatalf("StartSession = %+v, %v", started, err)
 	}
@@ -41,7 +41,7 @@ func TestSession_DisabledAccountLosesItsSession(t *testing.T) {
 	ctx := context.Background()
 	svc, admin := matrixSetup(t)
 	ed, _ := svc.CreateUser(ctx, admin, "ed-d", strong, "editor")
-	started, err := svc.StartSession(ctx, "ed-d", strong)
+	started, err := svc.StartSession(ctx, "ed-d", strong, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestSession_DisabledAccountLosesItsSession(t *testing.T) {
 
 func TestSession_BadCredentialsGiveNoSession(t *testing.T) {
 	svc, _ := matrixSetup(t)
-	if _, err := svc.StartSession(context.Background(), "root", "wrong password here"); !errors.Is(err, identity.ErrInvalidCredentials) {
+	if _, err := svc.StartSession(context.Background(), "root", "wrong password here", ""); !errors.Is(err, identity.ErrInvalidCredentials) {
 		t.Fatalf("bad password = %v, want ErrInvalidCredentials", err)
 	}
 }
