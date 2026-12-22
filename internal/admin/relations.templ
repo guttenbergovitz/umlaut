@@ -35,6 +35,15 @@ templ relationInput(r relationView, opPath string) {
 			}
 			<input class="ui-input" type="search" name={ r.Name + "_search" } value={ r.Search } placeholder="Search"/>
 			@ui.ActionButton(ui.ActionButtonProps{Label: "Search", Variant: ui.ButtonSecondary, Name: "op", Value: "search:" + r.Name, FormAction: opPath})
+			if r.CanCreate {
+				<details class="new-related">
+					<summary>Create a new record and select it</summary>
+					for _, f := range r.NewFields {
+						@editorInput(f)
+					}
+					@ui.ActionButton(ui.ActionButtonProps{Label: "Create and select", Variant: ui.ButtonPrimary, Name: "op", Value: "create:" + r.Name, FormAction: opPath})
+				</details>
+			}
 			if r.Note != "" {
 				<p class="help">{ r.Note }</p>
 			}

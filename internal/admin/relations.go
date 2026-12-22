@@ -32,6 +32,10 @@ type relationView struct {
 	Picks    []pick
 	Note     string
 	Errors   []string
+	// CanCreate says the viewer may create a record of the target type here; NewFields are the
+	// inputs for that record, named <field>__new.<sub>.
+	CanCreate bool
+	NewFields []editorField
 }
 
 // selectedIDs reads the IDs a relation holds: one ID, or a list of them.
@@ -123,7 +127,8 @@ func (h *handler) relationViews(ctx context.Context, s session, coll schema.Coll
 			case err != nil:
 				return nil, err
 			default:
-				opts, err := h.data.Options(ctx, f.To, content.OptionQuery{
+				var opts []content.Option
+				opts, err = h.data.Options(ctx, f.To, content.OptionQuery{
 					Text:    rv.Search,
 					OwnedBy: ownedBy(tgt),
 					Hidden:  hiddenFields(tgt.rules),
@@ -143,7 +148,8 @@ func (h *handler) relationViews(ctx context.Context, s session, coll schema.Coll
 					}
 				}
 				if len(missing) > 0 {
-					labels, err := h.labelsOf(ctx, s, f.To, missing)
+					var labels map[string]string
+					labels, err = h.labelsOf(ctx, s, f.To, missing)
 					if err != nil {
 						return nil, err
 					}
@@ -152,6 +158,10 @@ func (h *handler) relationViews(ctx context.Context, s session, coll schema.Coll
 						kept = append(kept, pick{ID: id, Label: labels[id], Selected: true})
 					}
 					rv.Picks = append(kept, rv.Picks...)
+				}
+				rv.CanCreate, rv.NewFields, err = h.newRelatedFields(ctx, s, name, f.To)
+				if err != nil {
+					return nil, err
 				}
 				if len(opts) == content.MaxOptions {
 					rv.Note = fmt.Sprintf("Showing the first %d matches. Search to narrow them.", content.MaxOptions)
@@ -264,4 +274,32 @@ func (h *handler) formRelations(ctx context.Context, s session, t target, form u
 		}
 	}
 	return rels, nil
+}
+
+// newRelatedFields says whether the viewer may create a record of typ from this relation, and the
+// inputs for it. Only text-like fields take part; a boolean or a structured field is set on the
+// record later. A viewer without create on typ gets no inputs.
+func (h *handler) newRelatedFields(ctx context.Context, s session, relName, typ string) (bool, []editorField, error) {
+	tgt, err := h.loadTarget(ctx, s, typ, identity.ActionCreate)
+	if errors.Is(err, errNotAllowed) || errors.Is(err, errUnknownType) {
+		return false, nil, nil
+	}
+	if err != nil {
+		return false, nil, err
+	}
+	var out []editorField
+	for _, name := range slices.Sorted(maps.Keys(editableFields(tgt.coll, tgt.rules))) {
+		f := tgt.coll.Fields[name]
+		if !editorKinds[f.Type] || f.Type == schema.Boolean {
+			continue
+		}
+		out = append(out, editorField{
+			Name:      relName + "__new." + name,
+			Caption:   name,
+			Kind:      f.Type,
+			InputType: inputType(f.Type),
+			Options:   f.Options,
+		})
+	}
+	return true, out, nil
 }
