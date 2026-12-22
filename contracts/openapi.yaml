@@ -39,7 +39,7 @@ paths:
         '400':
           description: A parameter is invalid. The body lists each problem.
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ValidationError'
         '404':
@@ -66,7 +66,7 @@ paths:
         '400':
           description: The record does not match the model. The body lists each problem.
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ValidationError'
         '401':
@@ -106,7 +106,7 @@ paths:
         '404':
           description: Not found, or a draft read without the admin token.
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/Error'
     put:
@@ -131,7 +131,7 @@ paths:
         '400':
           description: The data does not match the model. The body lists each problem.
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ValidationError'
         '401':
@@ -159,7 +159,7 @@ paths:
         '404':
           description: Not found.
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/Error'
   /api/v1/{type}/{id}/unpublish:
@@ -727,25 +727,25 @@ components:
     Unauthorised:
       description: Missing or wrong admin token.
       content:
-        application/json:
+        application/problem+json:
           schema:
             $ref: '#/components/schemas/Error'
     UnknownType:
       description: The collection is not in the content model.
       content:
-        application/json:
+        application/problem+json:
           schema:
             $ref: '#/components/schemas/Error'
     Conflict:
       description: The request cannot be done in the record's current state.
       content:
-        application/json:
+        application/problem+json:
           schema:
             $ref: '#/components/schemas/Error'
     NotFound:
       description: No record with this ID in the collection.
       content:
-        application/json:
+        application/problem+json:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
@@ -762,12 +762,29 @@ components:
         data:
           type: object
           additionalProperties: true
-    Error:
+    Problem:
+      description: RFC 9457 problem details (ADR 0023). error repeats detail during the migration window.
       type: object
-      required: [error]
+      required: [type, title, status, detail]
       properties:
+        type:
+          type: string
+          format: uri
+          description: Stable problem type under the urn:umlaut:problem namespace.
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
         error:
           type: string
+          deprecated: true
+          description: Legacy copy of detail, kept until the next major version.
+    Error:
+      description: Alias of Problem, kept so existing references resolve.
+      allOf:
+        - $ref: '#/components/schemas/Problem'
     Revision:
       type: object
       required: [seq, published, publication, created_at, data]
@@ -786,18 +803,31 @@ components:
           type: object
           additionalProperties: true
     ValidationError:
-      type: object
-      required: [error, fields]
-      properties:
-        error:
-          type: string
-        fields:
-          type: array
-          items:
-            type: object
-            required: [field, message]
-            properties:
-              field:
-                type: string
-              message:
-                type: string
+      description: A 400 problem for a record or a list query, with one entry per field.
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [errors]
+          properties:
+            errors:
+              type: array
+              items:
+                type: object
+                required: [field, message]
+                properties:
+                  field:
+                    type: string
+                  message:
+                    type: string
+            fields:
+              type: array
+              deprecated: true
+              description: Legacy copy of errors, kept until the next major version.
+              items:
+                type: object
+                required: [field, message]
+                properties:
+                  field:
+                    type: string
+                  message:
+                    type: string
