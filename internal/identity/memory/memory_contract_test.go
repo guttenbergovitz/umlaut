@@ -17,4 +17,5 @@ func TestMemoryRepositoryContract(t *testing.T) {
 	contracttest.RunSessions(t, newRepo)
 	contracttest.RunRevokeAll(t, newRepo)
 	contracttest.RunListTokens(t, newRepo)
+	contracttest.RunTOTP(t, newRepo)
 }
