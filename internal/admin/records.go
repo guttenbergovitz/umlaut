@@ -142,9 +142,10 @@ func listQuery(r *http.Request, coll schema.Collection, rules map[string]identit
 		}
 		q.Limit = n
 	}
+	// A blank filter field is "no filter": the filter form posts every field, most of them empty.
 	for name := range coll.Fields {
-		if vals.Has("f." + name) {
-			q.Filter[name] = vals.Get("f." + name)
+		if v := vals.Get("f." + name); v != "" {
+			q.Filter[name] = v
 		}
 	}
 	if scope == identity.ScopeOwn {

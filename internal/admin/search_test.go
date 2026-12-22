@@ -53,3 +53,25 @@ func TestRecordsSearch_HiddenTextDoesNotMatch(t *testing.T) {
 		t.Errorf("a hidden title matched the search and revealed the record")
 	}
 }
+
+// The filter form posts every field, most of them blank. A blank filter means no filter, so the
+// list must still load and show the records instead of refusing the empty values.
+func TestRecordsFilter_BlankFieldsAreNoFilter(t *testing.T) {
+	e := newEntriesEnv(t)
+	ctx := context.Background()
+	if _, err := e.svc.Create(ctx, "articles", map[string]any{"title": "Blank filter"}); err != nil {
+		t.Fatal(err)
+	}
+	cookie := signIn(t, e, "root")
+	q := url.Values{"q": {"blank"}, "f.featured": {""}, "f.publish_on": {""}, "f.rating": {""}, "f.status": {""}}
+	rec := e.do(t, "GET", "/admin/articles?"+q.Encode(), nil, cookie)
+	if rec.Code != 200 {
+		t.Fatalf("blank filter fields = %d, want 200", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "Blank filter") {
+		t.Errorf("blank filter fields hid the matching record")
+	}
+	if strings.Contains(rec.Body.String(), "expected boolean") || strings.Contains(rec.Body.String(), "expected a date") {
+		t.Errorf("blank filter fields were validated as values")
+	}
+}
