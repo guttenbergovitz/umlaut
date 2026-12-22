@@ -15,6 +15,9 @@ func (s *Service) Revisions(ctx context.Context, typ, id string) ([]Revision, er
 func (s *Service) Restore(ctx context.Context, typ, id string, seq int) (Record, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	if err := s.checkExpected(ctx, typ, id); err != nil {
+		return Record{}, err
+	}
 	revs, err := s.Revisions(ctx, typ, id)
 	if err != nil {
 		return Record{}, err
@@ -33,6 +36,9 @@ func (s *Service) Restore(ctx context.Context, typ, id string, seq int) (Record,
 func (s *Service) Discard(ctx context.Context, typ, id string) (Record, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	if err := s.checkExpected(ctx, typ, id); err != nil {
+		return Record{}, err
+	}
 	revs, err := s.Revisions(ctx, typ, id)
 	if err != nil {
 		return Record{}, err

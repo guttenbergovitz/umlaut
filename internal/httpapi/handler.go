@@ -310,6 +310,9 @@ func (h *handler) get(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not check permissions")
 		return
 	}
+	if !h.setETag(w, r, rec) {
+		return
+	}
 	writeJSON(w, http.StatusOK, viewJSON(rec, rules))
 }
 
@@ -339,6 +342,9 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
+	if !h.setETag(w, r, rec) {
+		return
+	}
 	writeJSON(w, http.StatusCreated, viewJSON(rec, rules))
 }
 
@@ -346,7 +352,15 @@ func (h *handler) publish(w http.ResponseWriter, r *http.Request) {
 	if !h.allowRecord(w, r, r.PathValue("type"), r.PathValue("id"), identity.ActionPublish) {
 		return
 	}
-	rec, err := h.svc.Publish(r.Context(), r.PathValue("type"), r.PathValue("id"))
+	wantRev, pinned, ok := ifMatch(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	if pinned {
+		ctx = content.ExpectRevision(r.Context(), wantRev)
+	}
+	rec, err := h.svc.Publish(ctx, r.PathValue("type"), r.PathValue("id"))
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -390,9 +404,20 @@ func (h *handler) update(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	rec, err := h.svc.Update(r.Context(), r.PathValue("type"), r.PathValue("id"), data)
+	wantRev, pinned, ok := ifMatch(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	if pinned {
+		ctx = content.ExpectRevision(r.Context(), wantRev)
+	}
+	rec, err := h.svc.Update(ctx, r.PathValue("type"), r.PathValue("id"), data)
 	if err != nil {
 		writeServiceError(w, err)
+		return
+	}
+	if !h.setETag(w, r, rec) {
 		return
 	}
 	writeJSON(w, http.StatusOK, viewJSON(rec, rules))
@@ -402,7 +427,15 @@ func (h *handler) unpublish(w http.ResponseWriter, r *http.Request) {
 	if !h.allowRecord(w, r, r.PathValue("type"), r.PathValue("id"), identity.ActionPublish) {
 		return
 	}
-	rec, err := h.svc.Unpublish(r.Context(), r.PathValue("type"), r.PathValue("id"))
+	wantRev, pinned, ok := ifMatch(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	if pinned {
+		ctx = content.ExpectRevision(r.Context(), wantRev)
+	}
+	rec, err := h.svc.Unpublish(ctx, r.PathValue("type"), r.PathValue("id"))
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -414,7 +447,15 @@ func (h *handler) discard(w http.ResponseWriter, r *http.Request) {
 	if !h.allowRecord(w, r, r.PathValue("type"), r.PathValue("id"), identity.ActionUpdate) {
 		return
 	}
-	rec, err := h.svc.Discard(r.Context(), r.PathValue("type"), r.PathValue("id"))
+	wantRev, pinned, ok := ifMatch(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	if pinned {
+		ctx = content.ExpectRevision(r.Context(), wantRev)
+	}
+	rec, err := h.svc.Discard(ctx, r.PathValue("type"), r.PathValue("id"))
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -464,7 +505,15 @@ func (h *handler) restore(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
 		return
 	}
-	rec, err := h.svc.Restore(r.Context(), r.PathValue("type"), r.PathValue("id"), seq)
+	wantRev, pinned, ok := ifMatch(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	if pinned {
+		ctx = content.ExpectRevision(r.Context(), wantRev)
+	}
+	rec, err := h.svc.Restore(ctx, r.PathValue("type"), r.PathValue("id"), seq)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -487,6 +536,9 @@ func (h *handler) writeRecord(w http.ResponseWriter, r *http.Request, rec conten
 	rules, err := h.fieldRules(r, rec.Type)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not check permissions")
+		return
+	}
+	if !h.setETag(w, r, rec) {
 		return
 	}
 	writeJSON(w, http.StatusOK, viewJSON(rec, rules))
@@ -539,6 +591,8 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "not found")
 	case errors.Is(err, content.ErrReferenced):
 		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, content.ErrRevisionMismatch):
+		writeError(w, http.StatusPreconditionFailed, "the record changed since the revision in If-Match")
 	case errors.Is(err, content.ErrSingletonExists):
 		writeError(w, http.StatusConflict, content.ErrSingletonExists.Error())
 	case errors.Is(err, content.ErrNoPublishedRevision):

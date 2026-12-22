@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- Records carry their draft revision as an ETag. A write can send `If-Match` with it; if the draft has moved on,
+  the write is refused with `412` and nothing changes (ADR 0040, `j5p`). Update, publish, unpublish, discard and
+  restore accept it. A malformed `If-Match` is a `400`.
+
 ### Changed
 
 - The schema gate also refuses, without `--accept-schema-change`: a relation whose target or filter changes,
@@ -37,7 +43,7 @@ every response leave out the fields the caller's role may not see.
 - An upload or a crop is refused from the image header when it declares more than 25 million pixels (or
   no size), before the image is decoded in full. Existing originals are not changed.
 - Publish, unpublish, restore and discard run under the write lock, so a concurrent write is no longer lost
-  between their read and their write. Version checks (`If-Match`, `412`) are not in this release.
+  between their read and their write.
 - CI: the task installer authenticates against the GitHub API, and govulncheck is pinned to v1.11.0 for
   Go 1.27 code.
 
