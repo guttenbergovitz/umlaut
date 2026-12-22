@@ -294,8 +294,10 @@ func matches(mime, ext string) bool {
 	switch mime {
 	case "image/jpeg":
 		return ext == "jpg"
-	case "image/png", "image/gif", "image/webp", "image/avif", "application/pdf":
+	case "image/png", "image/gif", "image/webp", "image/avif":
 		return ext == strings.TrimPrefix(mime, "image/")
+	case "application/pdf":
+		return ext == "pdf"
 	case "image/svg+xml":
 		return ext == "svg"
 	}

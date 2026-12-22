@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- A published PDF is served at its public URL. The extension check rejected every PDF, so the public and admin
+  routes answered 404 (`2cy`).
 - Wrong bearer tokens are limited per client address, with the same limit as failed sign-ins. A guessing run gets `429`
   with `Retry-After` before the token is checked (`ffr`). Token issuing was already limited by its password check.
 
