@@ -339,7 +339,7 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, toJSON(rec))
+	writeJSON(w, http.StatusCreated, viewJSON(rec, rules))
 }
 
 func (h *handler) publish(w http.ResponseWriter, r *http.Request) {
@@ -351,7 +351,7 @@ func (h *handler) publish(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toJSON(rec))
+	h.writeRecord(w, r, rec)
 }
 
 func (h *handler) update(w http.ResponseWriter, r *http.Request) {
@@ -407,7 +407,7 @@ func (h *handler) unpublish(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toJSON(rec))
+	h.writeRecord(w, r, rec)
 }
 
 func (h *handler) discard(w http.ResponseWriter, r *http.Request) {
@@ -419,7 +419,7 @@ func (h *handler) discard(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toJSON(rec))
+	h.writeRecord(w, r, rec)
 }
 
 // revisionJSON is one entry of a record's history (ADR 0011).
@@ -440,11 +440,16 @@ func (h *handler) revisions(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
+	rules, err := h.fieldRules(r, r.PathValue("type"))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not check permissions")
+		return
+	}
 	out := make([]revisionJSON, 0, len(revs))
 	for _, rv := range revs {
 		out = append(out, revisionJSON{
 			Seq: rv.Seq, Published: rv.Published, Publication: rv.Publication,
-			CreatedAt: rv.CreatedAt.Format(time.RFC3339Nano), Data: rv.Data,
+			CreatedAt: rv.CreatedAt.Format(time.RFC3339Nano), Data: visibleData(rv.Data, rules),
 		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": out})
@@ -464,7 +469,7 @@ func (h *handler) restore(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toJSON(rec))
+	h.writeRecord(w, r, rec)
 }
 
 func decodeBody(w http.ResponseWriter, r *http.Request, v any) error {
@@ -476,13 +481,30 @@ func toJSON(rec content.Record) recordJSON {
 	return recordJSON{ID: rec.ID, Type: rec.Type, Published: rec.Published, Data: rec.Data}
 }
 
+// writeRecord answers with a record that leaves out the fields the caller's role may not see, on
+// every route that returns one (umlaut-5um). A failed rule lookup fails the request.
+func (h *handler) writeRecord(w http.ResponseWriter, r *http.Request, rec content.Record) {
+	rules, err := h.fieldRules(r, rec.Type)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not check permissions")
+		return
+	}
+	writeJSON(w, http.StatusOK, viewJSON(rec, rules))
+}
+
 // viewJSON is toJSON without the fields the caller's role may not see (ADR 0012).
 func viewJSON(rec content.Record, rules map[string]identity.FieldRule) recordJSON {
 	out := toJSON(rec)
-	out.Data = make(map[string]any, len(rec.Data))
-	for k, v := range rec.Data {
+	out.Data = visibleData(rec.Data, rules)
+	return out
+}
+
+// visibleData copies the fields that are not hidden from the caller.
+func visibleData(data map[string]any, rules map[string]identity.FieldRule) map[string]any {
+	out := make(map[string]any, len(data))
+	for k, v := range data {
 		if rules[k] != identity.FieldHidden {
-			out.Data[k] = v
+			out[k] = v
 		}
 	}
 	return out
