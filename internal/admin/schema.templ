@@ -1,0 +1,40 @@
+package admin
+
+import (
+	"strings"
+
+	"github.com/guttenbergovitz/umlaut/internal/ui"
+)
+
+templ schemaBody(v schemaView) {
+	for _, t := range v.Types {
+		@ui.Panel(ui.PanelProps{ID: "schema-" + t.Name, Title: t.Name, Meta: strings.Join(t.Flags, ", "), Body: schemaTable(t)})
+	}
+	if len(v.Types) == 0 {
+		<p>No content types are loaded.</p>
+	}
+}
+
+templ schemaTable(t schemaType) {
+	if t.Label != "" {
+		<p>Shown by: { t.Label }</p>
+	}
+	@ui.DataTable(ui.TableProps{Class: "ui-table", Headers: []string{"Field", "Type", "Required", "Detail"}, Body: schemaRows(t.Fields)})
+}
+
+templ schemaRows(fields []schemaField) {
+	for _, f := range fields {
+		<tr>
+			<td>{ f.Name }</td>
+			<td>{ f.Type }</td>
+			<td>
+				if f.Required {
+					yes
+				} else {
+					no
+				}
+			</td>
+			<td>{ f.Detail }</td>
+		</tr>
+	}
+}
