@@ -1,0 +1,37 @@
+baseURL = "https://guttenbergovitz.github.io/umlaut/"
+title = "umlaut"
+languageCode = "en-GB"
+defaultContentLanguage = "en"
+enableRobotsTXT = true
+copyright = "MIT licence. Krzysztof Krzyś."
+
+[params]
+  description = "umlaut is a headless content management system in Go. Content types are defined in YAML, served over a versioned REST API, and edited in a built-in admin panel."
+  repo = "https://github.com/guttenbergovitz/umlaut"
+
+[markup.goldmark.renderer]
+  unsafe = false
+
+[markup.highlight]
+  noClasses = true
+  style = "github"
+
+[[menus.main]]
+  name = "Getting started"
+  pageRef = "/getting-started"
+  weight = 10
+
+[[menus.main]]
+  name = "Guide"
+  pageRef = "/guide"
+  weight = 20
+
+[[menus.main]]
+  name = "Reference"
+  pageRef = "/reference"
+  weight = 30
+
+[[menus.main]]
+  name = "Developers"
+  pageRef = "/developer"
+  weight = 40

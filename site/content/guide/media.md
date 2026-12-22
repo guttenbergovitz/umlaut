@@ -1,0 +1,44 @@
+---
+title: "Media"
+description: "Upload images and files, frame them with a focal point and crop, and serve them at stable URLs."
+weight: 40
+---
+
+umlaut keeps uploaded files in a media library. A file is a record of the built-in `media` type, with a title and alt text.
+
+## Uploading
+
+Open **Media** in the panel and use **Upload**. The upload limit is 20 MiB by default. Set `UMLAUT_MEDIA_MAX_BYTES` to change it.
+
+Accepted types: JPEG, PNG, GIF, WebP, AVIF, SVG and PDF.
+
+## Framing images
+
+Each image has a **focal point** (a point in the image that stays visible when it is cropped) and an optional **crop box**. Both are stored as fractions of the image's size, so they work at any size. The crop is non-destructive: the original is kept, and the crop applies when a derivative is made (see [ADR 0028](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0028-non-destructive-crop-box.md)).
+
+## Where files are served
+
+| URL | What it is |
+| --- | --- |
+| `/media/{id}/original.{ext}` | the uploaded file, as stored |
+| `/media/{id}/{preset}.{ext}` | a derivative made from a preset |
+
+Public URLs answer for published records only. Editors see drafts through the panel.
+
+## Presets
+
+Derivatives are made from named presets. Three are built in:
+
+| Preset | Size | Fit |
+| --- | --- | --- |
+| `card` | 800 × 600 | cover |
+| `large` | 1600 wide | scale down |
+| `thumb` | 320 × 320 | cover |
+
+`UMLAUT_MEDIA_PRESETS` points at a YAML file that replaces them. Preset names are lowercase, and `fit` is one of `cover`, `contain`, `fill` or `scale-down`. A preset that is not in the file is a 404. Derivative formats are `webp`, `jpg`, `jpeg` and `png`.
+
+Derivatives are cached on disk under `UMLAUT_MEDIA_PATH`. Deleting a record removes its derivatives (see [ADR 0027](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0027-media-derivative-urls-and-presets.md)).
+
+Image delivery is built on [gorklet](https://github.com/guttenbergovitz/gorklet), a Go image library (see [ADR 0026](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0026-image-delivery-with-gorklet.md)).
+
+Next: [accounts and roles](../accounts/).
