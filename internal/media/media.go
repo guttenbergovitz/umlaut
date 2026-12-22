@@ -22,6 +22,7 @@ import (
 	_ "golang.org/x/image/webp"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
+	"github.com/guttenbergovitz/umlaut/internal/media/derive"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
 
@@ -128,11 +129,16 @@ type Service struct {
 	content  *content.Service
 	store    Store
 	maxBytes int64
+	deriver  *derive.Deriver
 }
 
 // New returns a media service. maxBytes is the upload limit (MEDIA_MAX_BYTES).
-func New(c *content.Service, store Store, maxBytes int64) *Service {
-	return &Service{content: c, store: store, maxBytes: maxBytes}
+func New(c *content.Service, store Store, maxBytes int64, opts ...Option) *Service {
+	s := &Service{content: c, store: store, maxBytes: maxBytes}
+	for _, o := range opts {
+		o(s)
+	}
+	return s
 }
 
 // MaxBytes is the upload limit.
@@ -175,14 +181,21 @@ func (s *Service) Upload(ctx context.Context, owner, title, filename string, dat
 // Handler serves GET /media/{id}/original.{ext} for published records, and nothing else.
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /media/{id}/{file}", s.serveOriginal)
+	mux.HandleFunc("GET /media/{id}/{file}", s.serveFile)
 	return mux
 }
 
-func (s *Service) serveOriginal(w http.ResponseWriter, r *http.Request) {
-	ext, ok := strings.CutPrefix(r.PathValue("file"), "original.")
+// serveFile answers /media/{id}/original.{ext} (the original) and /media/{id}/{preset}.{ext} (a derivative).
+func (s *Service) serveFile(w http.ResponseWriter, r *http.Request) {
+	file := r.PathValue("file")
+	ext, ok := strings.CutPrefix(file, "original.")
 	if !ok {
-		http.NotFound(w, r)
+		preset, format, cut := strings.Cut(file, ".")
+		if !cut {
+			http.NotFound(w, r)
+			return
+		}
+		s.serveDerivative(w, r, preset, format)
 		return
 	}
 	rec, err := s.content.Get(r.Context(), schema.MediaType, r.PathValue("id"), true)

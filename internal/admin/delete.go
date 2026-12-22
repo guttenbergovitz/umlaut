@@ -3,10 +3,12 @@ package admin
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"github.com/guttenbergovitz/umlaut/internal/ui"
 )
 
@@ -37,6 +39,13 @@ func (h *handler) deleteRecord(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.fail(w, r, typ, fmt.Errorf("delete %s/%s: %w", typ, id, err))
 		return
+	}
+	if typ == schema.MediaType && h.media != nil {
+		// The record is gone, so its variants can no longer be served. A failed purge leaves files
+		// behind but not a reachable URL, so it is logged rather than failing a delete that succeeded.
+		if perr := h.media.Purge(id); perr != nil {
+			slog.ErrorContext(r.Context(), "purge media variants", "media", id, "err", perr)
+		}
 	}
 	http.Redirect(w, r, "/admin/"+typ, http.StatusSeeOther)
 }

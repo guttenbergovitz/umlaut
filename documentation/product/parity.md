@@ -58,8 +58,8 @@ item is refined with its acceptance criteria before work starts.
 
 - [ ] Media library with uploads, original files and metadata (title, alt text, focal point)
 - [ ] Non-destructive crop box
-- [ ] Derivative images from presets, with stable URLs
-- [ ] Derivative generation safe under concurrent requests
+- [x] Derivative images from presets, with stable URLs (ADR 0027)
+- [x] Derivative generation safe under concurrent requests (ADR 0026, single flight and bounded slots)
 - [ ] Low-quality placeholder preset
 - [ ] File and image fields that reference the library
 - [ ] Inline upload and picker inside editorial fields
