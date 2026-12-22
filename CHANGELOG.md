@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.8.0
+
+Accounts can require a second factor at sign-in. Guessed bearer tokens are rate limited, and two media bugs are fixed: PDFs were not served, and deleting a record left its original file on disk.
 
 ### Added
 
