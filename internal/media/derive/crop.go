@@ -20,6 +20,13 @@ import (
 // cropSource returns the source cut to the crop, encoded as PNG so the transform reads it losslessly.
 // The rectangle is widened to whole pixels and then clipped to the image.
 func cropSource(src []byte, c Rect) ([]byte, error) {
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(src))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", gorklet.ErrUnsupportedMedia, err)
+	}
+	if err := CheckSourcePixels(cfg.Width, cfg.Height); err != nil {
+		return nil, err
+	}
 	img, _, err := image.Decode(bytes.NewReader(src))
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", gorklet.ErrUnsupportedMedia, err)

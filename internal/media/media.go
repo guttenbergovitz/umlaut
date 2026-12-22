@@ -105,6 +105,9 @@ func sniff(data []byte) (kind, error) {
 	if err != nil {
 		return kind{}, ErrUnsupportedType
 	}
+	if err := derive.CheckSourcePixels(cfg.Width, cfg.Height); err != nil {
+		return kind{}, err
+	}
 	switch format {
 	case "png":
 		return kind{"image/png", "png", cfg.Width, cfg.Height}, nil

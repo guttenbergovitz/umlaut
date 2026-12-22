@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- An upload or a crop is refused from the image header when it declares more than 25 million pixels (or
+  no size), before the image is decoded in full (`89n`). Existing originals are not changed.
 - Publish, unpublish, restore and discard run under the write lock, so a concurrent write is no longer lost
   between their read and their write (`j5p`). Version checks (`If-Match`, `412`) are not in this release.
 - The end-to-end server and the CI tools were updated to run with the new rules (token length, the
