@@ -52,7 +52,8 @@ Umlaut uses **Option B**. The standards are:
 ## Consequences
 
 - Each new endpoint changes `contracts/openapi.yaml` first, then code (contract-first).
-- Contract tests validate responses against the document. Until that test exists, the
-  standard is a rule, not a checked property.
+- Contract tests validate responses against the document with kin-openapi
+  (`internal/httpapi/contract_validation_test.go`). They cover the routes they exercise; covering
+  every route is tracked as follow-up work, so the rule is checked only where the tests reach.
 - The content-type JSON Schema export is follow-up work (tracked as an issue).
 - Clients built on the current shapes keep working. This ADR only makes the rules explicit.
