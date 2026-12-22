@@ -19,7 +19,7 @@ weight: 10
 | --- | --- |
 | `UMLAUT_ADMIN_USERNAME` | login of the first administrator, created once |
 | `UMLAUT_ADMIN_PASSWORD` | password of the first administrator |
-| `UMLAUT_ADMIN_TOKEN` | bearer token for REST writes; without it writes are disabled |
+| `UMLAUT_ADMIN_TOKEN` | bearer token for REST writes; at least 32 characters, or the server refuses to start; without it writes are disabled |
 | `UMLAUT_TRUSTED_PROXIES` | proxy addresses whose forwarded client address is trusted |
 | `UMLAUT_CATALOGUE` | `1` serves the component catalogue at `/dev/catalogue`, with `?theme=royal\|dark\|light`; off by default |
 | `UMLAUT_MEDIA_PATH` | folder for originals and derivative cache; default `media` |

@@ -27,7 +27,7 @@ export default defineConfig({
     env: {
       UMLAUT_ADMIN_USERNAME: 'tester',
       UMLAUT_ADMIN_PASSWORD: 'e2e-test-password',
-      UMLAUT_ADMIN_TOKEN: 'e2e-api-token',
+      UMLAUT_ADMIN_TOKEN: 'e2e-api-token-0123456789abcdef0123456789',
       UMLAUT_CATALOGUE: '1',
       // Uploads go to a scratch folder under test-results, not to the repository's media folder.
       UMLAUT_MEDIA_PATH: 'e2e/test-results/media',
