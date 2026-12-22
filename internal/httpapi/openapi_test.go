@@ -25,6 +25,7 @@ var servedRoutes = []struct{ method, path string }{
 	{"delete", "/api/v1/admin/session"},
 	{"get", "/api/v1/audit"},
 	{"get", "/api/v1/{type}/singleton"},
+	{"get", "/api/v1/{type}/options"},
 	{"delete", "/api/v1/{type}/{id}"},
 	{"get", "/api/v1/users/{id}/tokens"},
 	{"delete", "/api/v1/tokens/{id}"},

@@ -345,6 +345,42 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/{type}/options:
+    get:
+      summary: Picker lookup (up to 50 matches). Matches the label containing q, or the ID equal to q, and shows what the list shows to the caller. Labels never use hidden fields.
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema: {type: string}
+        - name: q
+          in: query
+          required: false
+          schema: {type: string}
+      responses:
+        '200':
+          description: Items sorted by label, each with its id and label.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, label]
+                      properties:
+                        id: {type: string}
+                        label: {type: string}
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The role has no read grant on the type.
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/audit:
     get:
       summary: The newest audit events (roles, accounts, grants, field rules, tokens, failed and rate-limited sign-ins). Needs users.manage. Never holds a password or a token.
