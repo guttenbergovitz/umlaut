@@ -16,7 +16,7 @@ func rowFor(body, typ string) string {
 	if i < 0 {
 		return ""
 	}
-	end := strings.Index(body[i:], "</tr>")
+	end := strings.Index(body[i:], "</li>")
 	return body[i : i+end]
 }
 
@@ -86,5 +86,16 @@ func TestDashboard_ShowsTotalsAndTheTypesWithDrafts(t *testing.T) {
 	}
 	if strings.Contains(body, "All collection entries are published") {
 		t.Error("the dashboard says everything is published while a draft exists")
+	}
+}
+
+func TestDashboard_HasOverviewNavAndCollections(t *testing.T) {
+	e := newEntriesEnv(t)
+	cookie := signIn(t, e, "root")
+	body := e.do(t, "GET", "/admin/", nil, cookie).Body.String()
+	for _, want := range []string{"Overview", "<h2>Collections</h2>", `class="dashboard-type-row__counts">0 / 0 published`, `class="dashboard-type-row__new"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("dashboard missing %q", want)
+		}
 	}
 }
