@@ -1,6 +1,6 @@
 # 0026 Image delivery with gorklet
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
 
 ## Context
@@ -37,24 +37,25 @@ purging that gorklet's server already has.
 
 ## Decision
 
-Proposed: Option B.
+Accepted: Option A. Deployment stays one process and one binary, which is the priority: simple
+to deploy and batteries included. Option B is rejected for now because it adds a second service, a
+shared volume and a second configuration to keep in step.
 
 1. Umlaut owns assets: uploads, validation, original storage, alt text, title and focal point, and the
    record checks for each request. Originals are served directly when no derivative is requested.
-2. A derivative request `/media/{id}/{preset}.{ext}` is answered only for a published raster record.
-   Umlaut resolves the record, builds the parameters from its preset table and proxies the request to
-   gorklet's `/load` with a signed URL. Gorklet's `ETag`, `304` and `503` with `Retry-After` pass
-   through unchanged.
-3. Gorklet reads originals only from the media folder, through a local origin with `presets_only` off.
-   Umlaut signs each request, so the proxy is not an open resize service.
-4. Replacing or deleting an original calls gorklet's cache purge with the variants' keys.
-
-Option A is kept for a single-binary deployment. It needs its own ADR before any cache is written.
+2. Umlaut imports `github.com/guttenbergovitz/gorklet/pkg/gorklet` and calls `Transform` in process.
+   Presets are umlaut's own table. Each derivative is built from explicit parameters.
+3. Umlaut builds what the library does not: a disk cache of variants under the media folder, one
+   generation per variant at a time (single flight), a bound on concurrent transforms that answers
+   `503` with `Retry-After` when full, and purge of a variant when its original is replaced or deleted.
+4. A derivative request `/media/{id}/{preset}.{ext}` is answered only for a published raster record.
+   Original files are never touched by a transform.
 
 ## Consequences
 
-- Deployments run two processes and share the media folder. Docker Compose already fits this.
-- The preset table lives in umlaut. Gorklet's configuration needs no presets for umlaut's requests.
+- One process, one binary, one storage folder. No extra service to run.
+- Umlaut owns the cache and the concurrency bound. These are new code paths with their own tests,
+  and they must not allow an unbounded decode (the library's limits apply to every call).
 - Derivative items of the media inventory wait for this decision: derivatives from presets, derivative
   generation under concurrent requests and the low-quality placeholder preset.
 - Items that do not depend on delivery can go ahead: the media library with uploads, originals,
