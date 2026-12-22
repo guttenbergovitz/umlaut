@@ -1,0 +1,46 @@
+package httpapi
+
+import "net/http"
+
+// route is one HTTP route: its ServeMux pattern ("METHOD /path") and its handler.
+type route struct {
+	Pattern string
+	Handler http.HandlerFunc
+}
+
+// routes lists every route the API serves. The router registers them from this list, and the
+// contract tests check each one against contracts/openapi.yaml (ADR 0002, ADR 0021), so a route
+// cannot be added without a contract entry.
+func (h *handler) routes() []route {
+	return []route{
+		{"GET /api/v1/{type}", h.list},
+		{"POST /api/v1/{type}", h.create},
+		{"GET /api/v1/{type}/singleton", h.singleton},
+		{"GET /api/v1/{type}/options", h.options},
+		{"GET /api/v1/{type}/{id}", h.get},
+		{"DELETE /api/v1/{type}/{id}", h.deleteRecord},
+		{"PUT /api/v1/{type}/{id}", h.update},
+		{"POST /api/v1/auth/token", h.issueToken},
+		{"POST /api/v1/{type}/{id}/publish", h.publish},
+		{"POST /api/v1/{type}/{id}/unpublish", h.unpublish},
+		{"POST /api/v1/{type}/{id}/discard", h.discard},
+		{"GET /api/v1/{type}/{id}/revisions", h.revisions},
+		{"POST /api/v1/{type}/{id}/revisions/{seq}/restore", h.restore},
+		{"POST /api/v1/admin/session", h.startSession},
+		{"GET /api/v1/admin/session", h.currentSession},
+		{"DELETE /api/v1/admin/session", h.endSession},
+		{"GET /api/v1/audit", h.listAudit},
+		{"GET /api/v1/users/{id}/tokens", h.listUserTokens},
+		{"DELETE /api/v1/tokens/{id}", h.revokeToken},
+		{"POST /api/v1/users", h.createUser},
+		{"GET /api/v1/users", h.listUsers},
+		{"PUT /api/v1/users/{id}/role", h.setUserRole},
+		{"PUT /api/v1/users/{id}/status", h.setUserStatus},
+		{"POST /api/v1/roles", h.createRole},
+		{"GET /api/v1/roles", h.listRoles},
+		{"DELETE /api/v1/roles/{role}", h.deleteRole},
+		{"GET /api/v1/roles/{role}/types/{type}", h.roleType},
+		{"PUT /api/v1/roles/{role}/types/{type}/grants/{action}", h.setGrant},
+		{"PUT /api/v1/roles/{role}/types/{type}/fields/{field}", h.setFieldRule},
+	}
+}

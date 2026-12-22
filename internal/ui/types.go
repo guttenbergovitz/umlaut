@@ -47,6 +47,18 @@ type AlertProps struct {
 }
 
 // TextFieldProps describes a labelled text input with help and errors, as the reference fields.
+// FileFieldProps is a labelled file input. Accept lists the MIME types the browser offers.
+type FileFieldProps struct {
+	ID       string
+	Caption  string
+	Accept   string
+	Classes  string
+	Help     string
+	Required bool
+	// SubmitOnChoice makes the form send as soon as a file is chosen (the media upload, ADR 0049).
+	SubmitOnChoice bool
+}
+
 type TextFieldProps struct {
 	ID       string
 	Caption  string
@@ -56,6 +68,32 @@ type TextFieldProps struct {
 	Help     string
 	Errors   []string
 	Required bool
+	ReadOnly bool
+}
+
+// StatItem is one figure of a stat grid. Note is optional.
+type StatItem struct {
+	Label string
+	Value string
+	Note  string
+}
+
+// StatGridProps describes a quiet strip of figures, labelled for assistive technology.
+type StatGridProps struct {
+	Label string
+	Items []StatItem
+}
+
+// TextAreaFieldProps describes a labelled multi-line input. Rows sets the visible height; zero
+// means the kit default of six.
+type TextAreaFieldProps struct {
+	ID       string
+	Caption  string
+	Value    string
+	Rows     int
+	Classes  string
+	Help     string
+	Errors   []string
 	ReadOnly bool
 }
 
@@ -114,6 +152,14 @@ type NavGroup struct {
 type DocumentProps struct {
 	Title string
 	Body  templ.Component
+	// Theme fixes the colour theme on the page root: royal, dark or light. Empty leaves it to the
+	// theme toggle and the stored choice.
+	Theme string
+}
+
+// CatalogueProps describes the component catalogue page. Theme is as in DocumentProps.
+type CatalogueProps struct {
+	Theme string
 }
 
 // ShellProps describes a signed-in page: sidebar navigation, top bar and content. CSRF is the
@@ -128,6 +174,21 @@ type ShellProps struct {
 
 // LoginProps describes the sign-in page. Error is shown above the form; Body is the caller's form.
 type LoginProps struct {
-	Error string
-	Body  templ.Component
+	Eyebrow string
+	Heading string
+	Intro   string
+	Error   string
+	Body    templ.Component
+	Footer  string
+}
+
+// ActionButtonProps describes a submit button that sends the form to its own action, with a name
+// and value the server reads. It does the job of an operation on one part of a form.
+type ActionButtonProps struct {
+	Label      string
+	Variant    ButtonVariant
+	Name       string
+	Value      string
+	FormAction string
+	Disabled   bool
 }

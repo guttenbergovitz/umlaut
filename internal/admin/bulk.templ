@@ -1,0 +1,21 @@
+package admin
+
+import "github.com/guttenbergovitz/umlaut/internal/ui"
+
+templ bulkBody(v bulkView) {
+	@ui.Panel(ui.PanelProps{ID: "bulk", Title: v.Heading, Body: bulkTable(v)})
+}
+
+templ bulkTable(v bulkView) {
+	@ui.DataTable(ui.TableProps{Class: "ui-table", Headers: []string{"Record", "Outcome"}, Body: bulkRows(v.Rows)})
+	@ui.Button(ui.ButtonProps{Label: "Back to the list", Variant: ui.ButtonSecondary, Href: v.Path})
+}
+
+templ bulkRows(rows []bulkRow) {
+	for _, row := range rows {
+		<tr>
+			<td>{ row.ID }</td>
+			<td>{ row.Outcome }</td>
+		</tr>
+	}
+}

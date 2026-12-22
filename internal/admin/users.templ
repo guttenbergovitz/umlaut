@@ -1,0 +1,106 @@
+package admin
+
+import (
+	"github.com/guttenbergovitz/umlaut/internal/ui"
+)
+
+templ usersBody(v usersView) {
+	@ui.Panel(ui.PanelProps{ID: "users", Title: "Users", Body: usersControls(v)})
+}
+
+templ usersControls(v usersView) {
+	if v.Alert != "" {
+		@ui.Alert(ui.AlertProps{Message: v.Alert})
+	}
+	<form method="post" action={ templ.SafeURL(v.Path) } class="user-create">
+		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		@ui.TextField(ui.TextFieldProps{ID: "login", Caption: "Login", Type: "text", Value: v.Login, Required: true})
+		@ui.TextField(ui.TextFieldProps{ID: "password", Caption: "Password", Type: "password", Required: true})
+		<label class="field-label" for="new-role">Role</label>
+		<select class="ui-select" id="new-role" name="role">
+			for _, role := range v.Roles {
+				<option value={ role.Slug }>{ role.Name }</option>
+			}
+		</select>
+		@ui.Button(ui.ButtonProps{Label: "Create user", Variant: ui.ButtonPrimary, Symbol: "plus", Submit: true})
+	</form>
+	@ui.DataTable(ui.TableProps{Class: "ui-table list", Headers: []string{"Login", "Name", "Role", "Status", "Actions"}, Body: userRows(v)})
+}
+
+templ userRows(v usersView) {
+	for _, row := range v.Rows {
+		<tr>
+			<td>{ row.Login }</td>
+			<td>{ row.Name }</td>
+			<td>
+				<form method="post" action={ templ.SafeURL("/admin/users/" + row.ID + "/role") } class="inline-form">
+					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+					<select class="ui-select" name="role" aria-label={ "Role of " + row.Login }>
+						for _, role := range v.Roles {
+							<option value={ role.Slug } selected?={ role.Slug == row.Role }>{ role.Name }</option>
+						}
+					</select>
+					@ui.Button(ui.ButtonProps{Label: "Save role", Variant: ui.ButtonSecondary, Submit: true})
+				</form>
+			</td>
+			<td>
+				if row.Active {
+					@ui.Badge(ui.BadgeProps{Label: "Active", Tone: ui.Success})
+					<form method="post" action={ templ.SafeURL("/admin/users/" + row.ID + "/status") } class="inline-form">
+						<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+						<input type="hidden" name="status" value="disabled"/>
+						@ui.Button(ui.ButtonProps{Label: "Disable", Variant: ui.ButtonSecondary, Submit: true})
+					</form>
+				} else {
+					@ui.Badge(ui.BadgeProps{Label: "Disabled", Tone: ui.Danger})
+					<form method="post" action={ templ.SafeURL("/admin/users/" + row.ID + "/status") } class="inline-form">
+						<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+						<input type="hidden" name="status" value="active"/>
+						@ui.Button(ui.ButtonProps{Label: "Enable", Variant: ui.ButtonSecondary, Submit: true})
+					</form>
+				}
+			</td>
+			<td>
+				<form method="post" action={ templ.SafeURL("/admin/users/" + row.ID + "/password") } class="inline-form">
+					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+					@ui.TextField(ui.TextFieldProps{ID: "pw-" + row.ID, Caption: "New password", Type: "password"})
+					@ui.Button(ui.ButtonProps{Label: "Set password", Variant: ui.ButtonSecondary, Submit: true})
+				</form>
+				<a href={ templ.SafeURL("/admin/users/" + row.ID + "/tokens") }>Tokens</a>
+			</td>
+		</tr>
+	}
+}
+
+templ tokensBody(v tokensView) {
+	@ui.Panel(ui.PanelProps{ID: "tokens", Title: v.Heading, Body: tokensTable(v)})
+}
+
+templ tokensTable(v tokensView) {
+	@ui.DataTable(ui.TableProps{Class: "ui-table", Headers: []string{"Token", "Issued", "State", ""}, Body: tokenRows(v)})
+	@ui.Button(ui.ButtonProps{Label: "Back to users", Variant: ui.ButtonSecondary, Href: "/admin/users"})
+}
+
+templ tokenRows(v tokensView) {
+	for _, row := range v.Rows {
+		<tr>
+			<td>{ row.ID }</td>
+			<td>{ row.Issued }</td>
+			<td>
+				if row.Revoked {
+					@ui.Badge(ui.BadgeProps{Label: "Revoked"})
+				} else {
+					@ui.Badge(ui.BadgeProps{Label: "Live", Tone: ui.Success})
+				}
+			</td>
+			<td>
+				if !row.Revoked {
+					<form method="post" action={ templ.SafeURL(row.RevokeURL) }>
+						<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+						@ui.Button(ui.ButtonProps{Label: "Revoke", Variant: ui.ButtonDanger, Submit: true})
+					</form>
+				}
+			</td>
+		</tr>
+	}
+}

@@ -9,6 +9,9 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,6 +20,8 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/httpapi"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 	"github.com/guttenbergovitz/umlaut/internal/identity/memory"
+	"github.com/guttenbergovitz/umlaut/internal/media"
+	"github.com/guttenbergovitz/umlaut/internal/media/derive"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"github.com/guttenbergovitz/umlaut/internal/store/sqlitestore"
 )
@@ -24,25 +29,45 @@ import (
 // buildServer reads the serve flags and the environment, loads the content model, opens
 // the store, and returns the listen address, the handler, and a function that releases the
 // store. It does not start listening, so the configuration can be tested.
+// app is what serve runs: the listen address, the whole handler, a cleanup for the database, and the
+// media service, so tests and the command share one assembly.
+type app struct {
+	addr    string
+	handler http.Handler
+	cleanup func()
+	media   *media.Service
+}
+
+// defaultMaxUploadBytes is the upload limit when UMLAUT_MEDIA_MAX_BYTES is not set (ADR 0049).
+const defaultMaxUploadBytes = 20 << 20
+
 func buildServer(args []string, getenv func(string) string) (string, http.Handler, func(), error) {
+	a, err := buildApp(args, getenv)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	return a.addr, a.handler, a.cleanup, nil
+}
+
+func buildApp(args []string, getenv func(string) string) (app, error) {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	schemaPath := fs.String("schema", "", "path to the content model YAML (required)")
 	addr := fs.String("addr", "127.0.0.1:3000", "address to listen on")
 	dbPath := fs.String("db", "", "SQLite file for durable storage; empty keeps records in memory")
 	accept := fs.Bool("accept-schema-change", false, "start even when the model has breaking changes (ADR 0010)")
 	if err := fs.Parse(args); err != nil {
-		return "", nil, nil, err
+		return app{}, err
 	}
 	if *schemaPath == "" {
-		return "", nil, nil, errors.New("serve: --schema is required")
+		return app{}, errors.New("serve: --schema is required")
 	}
 	data, err := os.ReadFile(*schemaPath)
 	if err != nil {
-		return "", nil, nil, fmt.Errorf("read schema: %w", err)
+		return app{}, fmt.Errorf("read schema: %w", err)
 	}
 	model, err := schema.Load(data)
 	if err != nil {
-		return "", nil, nil, fmt.Errorf("schema %s: %w", *schemaPath, err)
+		return app{}, fmt.Errorf("schema %s: %w", *schemaPath, err)
 	}
 
 	var repo content.Repository = content.NewMemoryRepository()
@@ -51,11 +76,11 @@ func buildServer(args []string, getenv func(string) string) (string, http.Handle
 	if *dbPath != "" {
 		store, openErr := sqlitestore.Open(*dbPath)
 		if openErr != nil {
-			return "", nil, nil, fmt.Errorf("open database: %w", openErr)
+			return app{}, fmt.Errorf("open database: %w", openErr)
 		}
 		if err = gateModel(store, model, data, *accept); err != nil {
 			_ = store.Close()
-			return "", nil, nil, err
+			return app{}, err
 		}
 		repo = store
 		idRepo = store.Identity()
@@ -64,19 +89,28 @@ func buildServer(args []string, getenv func(string) string) (string, http.Handle
 	ids := identity.NewService(idRepo)
 	if err = bootstrapAdmin(context.Background(), ids, getenv); err != nil {
 		cleanup()
-		return "", nil, nil, err
+		return app{}, err
 	}
 	proxies, err := trustedProxies(getenv("UMLAUT_TRUSTED_PROXIES"))
 	if err != nil {
 		cleanup()
-		return "", nil, nil, err
+		return app{}, err
 	}
 	svc := content.NewService(model, repo)
 	api := httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN"), httpapi.TrustedProxies(proxies...))
+	mediaSvc, err := newMedia(getenv, svc)
+	if err != nil {
+		cleanup()
+		return app{}, err
+	}
 	mux := http.NewServeMux()
-	mux.Handle("/admin/", admin.New(ids, svc, proxies))
+	mux.Handle("/admin/", admin.New(ids, svc, proxies, admin.WithMedia(mediaSvc)))
+	if getenv("UMLAUT_CATALOGUE") == "1" {
+		mux.Handle("GET /dev/catalogue", catalogueHandler())
+	}
 	mux.Handle("/", api)
-	return *addr, mux, cleanup, nil
+	mux.Handle("GET /media/", mediaSvc.Handler())
+	return app{addr: *addr, handler: mux, cleanup: cleanup, media: mediaSvc}, nil
 }
 
 // trustedProxies parses UMLAUT_TRUSTED_PROXIES, a comma-separated list of addresses whose
@@ -174,4 +208,40 @@ func storeDescription(args []string) string {
 		}
 	}
 	return "records are kept in memory and are lost on restart"
+}
+
+// newMedia sets up the media service from UMLAUT_MEDIA_PATH (originals go under it) and
+// UMLAUT_MEDIA_MAX_BYTES.
+func newMedia(getenv func(string) string, svc *content.Service) (*media.Service, error) {
+	dir := getenv("UMLAUT_MEDIA_PATH")
+	if dir == "" {
+		dir = "media"
+	}
+	maxBytes := int64(defaultMaxUploadBytes)
+	if raw := getenv("UMLAUT_MEDIA_MAX_BYTES"); raw != "" {
+		n, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || n <= 0 {
+			return nil, fmt.Errorf("UMLAUT_MEDIA_MAX_BYTES must be a positive number of bytes, got %q", raw)
+		}
+		maxBytes = n
+	}
+	presets := media.DefaultPresets()
+	if path := getenv("UMLAUT_MEDIA_PRESETS"); path != "" {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil, fmt.Errorf("read media presets: %w", err)
+		}
+		if presets, err = media.LoadPresets(data); err != nil {
+			return nil, fmt.Errorf("media presets %s: %w", path, err)
+		}
+	}
+	d, err := derive.New(derive.Config{
+		CacheDir:      filepath.Join(dir, "cache"),
+		Presets:       presets,
+		MaxConcurrent: runtime.NumCPU(),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("derivatives: %w", err)
+	}
+	return media.New(svc, media.DiskStore{Dir: filepath.Join(dir, "originals")}, maxBytes, media.WithDeriver(d)), nil
 }

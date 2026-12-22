@@ -1,0 +1,30 @@
+package admin
+
+import "github.com/guttenbergovitz/umlaut/internal/ui"
+
+templ auditBody(v auditView) {
+	@ui.Panel(ui.PanelProps{ID: "audit", Title: "Audit log", Body: auditControls(v)})
+}
+
+templ auditControls(v auditView) {
+	<form method="get" action={ templ.SafeURL(v.Path) } class="ui-filter-bar">
+		@ui.TextField(ui.TextFieldProps{ID: "action", Caption: "Action", Type: "text", Value: v.Action})
+		@ui.Button(ui.ButtonProps{Label: "Apply", Variant: ui.ButtonSecondary, Submit: true})
+	</form>
+	@ui.DataTable(ui.TableProps{Class: "ui-table", Headers: []string{"When", "Actor", "Action", "Target", "Detail"}, Body: auditRows(v.Rows)})
+	if len(v.Rows) == 0 {
+		<p>No events match.</p>
+	}
+}
+
+templ auditRows(rows []auditRow) {
+	for _, row := range rows {
+		<tr>
+			<td>{ row.When }</td>
+			<td>{ row.Actor }</td>
+			<td>{ row.Action }</td>
+			<td>{ row.Target }</td>
+			<td>{ row.Detail }</td>
+		</tr>
+	}
+}

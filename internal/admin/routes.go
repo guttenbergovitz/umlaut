@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"net/http"
 	"strings"
 )
@@ -18,6 +19,9 @@ import (
 //	POST /admin/{type}/{id}/unpublish   unpublish
 //	POST /admin/{type}/{id}/discard     discard changes since the last publish
 //	POST /admin/{type}/{id}/delete      delete
+//	POST /admin/{type}/bulk             one action on selected records, with a report
+//	POST /admin/{type}/{id}/edit        entry operation on a saved record's form, unsaved
+//	POST /admin/{type}/new/edit         entry operation on the new-record form, unsaved
 //	GET  /admin/{type}/{id}/revisions   revision history
 //	POST /admin/{type}/{id}/restore     restore a saved version
 func (h *handler) typeRoutes(w http.ResponseWriter, r *http.Request) {
@@ -34,6 +38,13 @@ func (h *handler) typeRoutes(w http.ResponseWriter, r *http.Request) {
 		h.requireSession(h.newRecordForm)(w, r)
 	case len(parts) == 2 && parts[1] == "new" && r.Method == http.MethodPost:
 		h.requireSession(h.createRecord)(w, r)
+	case len(parts) == 3 && parts[1] == "new" && parts[2] == "edit" && r.Method == http.MethodPost:
+		h.requireSession(h.editorOperation)(w, r)
+	case len(parts) == 3 && parts[2] == "edit" && r.Method == http.MethodPost:
+		r.SetPathValue("id", parts[1])
+		h.requireSession(h.editorOperation)(w, r)
+	case len(parts) == 2 && parts[1] == "bulk" && r.Method == http.MethodPost:
+		h.requireSession(h.bulkAction)(w, r)
 	case len(parts) == 3 && parts[2] == "publish" && r.Method == http.MethodPost:
 		r.SetPathValue("id", parts[1])
 		h.requireSession(h.publishRecord)(w, r)
@@ -58,6 +69,12 @@ func (h *handler) typeRoutes(w http.ResponseWriter, r *http.Request) {
 	case len(parts) == 2 && r.Method == http.MethodPost:
 		r.SetPathValue("id", parts[1])
 		h.requireSession(h.updateRecord)(w, r)
+	case len(parts) == 3 && parts[0] == schema.MediaType && r.Method == http.MethodGet && h.media != nil:
+		// Editor preview of a media file (ADR 0029). Registered here, not in the mux: a /admin/media/{id}/{file}
+		// pattern would conflict with /admin/{type}/drawer/new.
+		r.SetPathValue("id", parts[1])
+		r.SetPathValue("file", parts[2])
+		h.requireSession(h.mediaFile)(w, r)
 	default:
 		http.NotFound(w, r)
 	}

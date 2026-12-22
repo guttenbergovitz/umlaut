@@ -1,0 +1,28 @@
+package admin
+
+import "github.com/guttenbergovitz/umlaut/internal/ui"
+
+// uploadView is what the upload page shows: the form's action, the session's CSRF token, and what
+// the last attempt entered and why it was refused.
+type uploadView struct {
+	CSRF     string
+	Path     string
+	Title    string
+	Problems []string
+}
+
+templ uploadBody(v uploadView) {
+	@ui.Panel(ui.PanelProps{ID: "media-upload", Title: "Upload media", Body: uploadForm(v)})
+}
+
+templ uploadForm(v uploadView) {
+	if len(v.Problems) > 0 {
+		@ui.ValidationAlert(v.Problems)
+	}
+	<form method="post" action={ templ.SafeURL(v.Path) } enctype="multipart/form-data" class="media-upload">
+		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		@ui.TextField(ui.TextFieldProps{ID: "title", Caption: "Title", Type: "text", Value: v.Title, Required: true})
+		@ui.FileField(ui.FileFieldProps{ID: "file", Caption: "File", Accept: "image/jpeg,image/png,image/gif,image/webp,image/avif,image/svg+xml,application/pdf", Required: true, SubmitOnChoice: true, Help: "JPEG, PNG, GIF, WebP, AVIF, SVG or PDF. The type is read from the file's content, not its name."})
+		@ui.Button(ui.ButtonProps{Label: "Upload", Variant: ui.ButtonPrimary, Symbol: "upload", Submit: true})
+	</form>
+}

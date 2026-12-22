@@ -1,0 +1,46 @@
+package admin
+
+// mediaPreview is the file's preview with its framing controls. The admin script drives the focal
+// marker, the crop rectangle and the mode buttons (ADR 0029, ADR 0049).
+templ mediaPreview(p mediaPreviewView) {
+	<section class="media-preview" aria-label="File">
+		if p.Image {
+			<div class="media-preview__tools" role="group" aria-label="Image framing mode">
+				<button class="button button-secondary" type="button" data-media-mode="focal" aria-pressed="true">Focal point</button>
+				<button class="button button-secondary" type="button" data-media-mode="crop" aria-pressed="false">Crop box</button>
+				<button class="button button-secondary" type="button" data-crop-reset>Reset crop</button>
+			</div>
+			<div class="media-preview__frame">
+				<button class="media-focal" type="button" data-focal-picker data-mode="focal" aria-label="Set the focal point or drag a crop box">
+					<img src={ templ.SafeURL(p.ImgSrc) } alt={ p.Alt } draggable="false"/>
+					if p.HasCrop {
+						<span class="media-crop__rect" data-crop-rect style={ p.CropStyle } aria-hidden="true"></span>
+					} else {
+						<span class="media-crop__rect" data-crop-rect hidden aria-hidden="true"></span>
+					}
+					<span class="media-focal__marker" data-focal-marker style={ p.FocalStyle } aria-hidden="true"></span>
+				</button>
+			</div>
+			<p class="field-note" data-media-mode-hint>Click the image to set the focal point, or switch to Crop box to drag a non-destructive master crop.</p>
+		}
+		<dl class="media-facts">
+			<dt>File</dt>
+			<dd>{ p.Filename }</dd>
+			<dt>Type</dt>
+			<dd>{ p.Type }</dd>
+			if p.Size != "" {
+				<dt>Size</dt>
+				<dd>{ p.Size }</dd>
+			}
+			if p.Dimensions != "" {
+				<dt>Dimensions</dt>
+				<dd>{ p.Dimensions }</dd>
+			}
+			if p.PublicPath != "" {
+				<dt>Public URL</dt>
+				<dd><a href={ templ.SafeURL(p.PublicPath) } target="_blank" rel="noopener"><code>{ p.PublicPath }</code></a></dd>
+			}
+		</dl>
+		<p class="field-note">The public URL works while this item is published.</p>
+	</section>
+}

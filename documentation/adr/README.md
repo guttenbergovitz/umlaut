@@ -36,3 +36,12 @@ Routine implementation choices do not need one.
 | 0017 | Admin panel architecture | Accepted |
 | 0018 | UI kit matches the reference markup and assets | Accepted |
 | 0019 | Admin routes for content types | Accepted |
+| 0021 | API standards: OpenAPI 3.1, HTTP semantics and JSON Schema | Accepted |
+| 0022 | API versioning and deprecation | Accepted |
+| 0023 | Problem details for API errors | Accepted |
+| 0024 | Filtered relation choices | Accepted |
+| 0025 | Inline editing of related records | Accepted |
+| 0026 | Image delivery with gorklet | Accepted |
+| 0027 | Media derivative URLs and presets | Accepted |
+| 0028 | Non-destructive crop box | Accepted |
+| 0029 | Media library and editor preview | Accepted |

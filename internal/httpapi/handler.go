@@ -41,34 +41,9 @@ func NewHandlerWithIdentity(svc *content.Service, ids *identity.Service, adminTo
 		o(h)
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v1/{type}", h.list)
-	mux.HandleFunc("POST /api/v1/{type}", h.create)
-	mux.HandleFunc("GET /api/v1/{type}/singleton", h.singleton)
-	mux.HandleFunc("GET /api/v1/{type}/{id}", h.get)
-	mux.HandleFunc("DELETE /api/v1/{type}/{id}", h.deleteRecord)
-	mux.HandleFunc("PUT /api/v1/{type}/{id}", h.update)
-	mux.HandleFunc("POST /api/v1/auth/token", h.issueToken)
-	mux.HandleFunc("POST /api/v1/{type}/{id}/publish", h.publish)
-	mux.HandleFunc("POST /api/v1/{type}/{id}/unpublish", h.unpublish)
-	mux.HandleFunc("POST /api/v1/{type}/{id}/discard", h.discard)
-	mux.HandleFunc("GET /api/v1/{type}/{id}/revisions", h.revisions)
-	mux.HandleFunc("POST /api/v1/{type}/{id}/revisions/{seq}/restore", h.restore)
-	mux.HandleFunc("POST /api/v1/admin/session", h.startSession)
-	mux.HandleFunc("GET /api/v1/admin/session", h.currentSession)
-	mux.HandleFunc("DELETE /api/v1/admin/session", h.endSession)
-	mux.HandleFunc("GET /api/v1/audit", h.listAudit)
-	mux.HandleFunc("GET /api/v1/users/{id}/tokens", h.listUserTokens)
-	mux.HandleFunc("DELETE /api/v1/tokens/{id}", h.revokeToken)
-	mux.HandleFunc("POST /api/v1/users", h.createUser)
-	mux.HandleFunc("GET /api/v1/users", h.listUsers)
-	mux.HandleFunc("PUT /api/v1/users/{id}/role", h.setUserRole)
-	mux.HandleFunc("PUT /api/v1/users/{id}/status", h.setUserStatus)
-	mux.HandleFunc("POST /api/v1/roles", h.createRole)
-	mux.HandleFunc("GET /api/v1/roles", h.listRoles)
-	mux.HandleFunc("DELETE /api/v1/roles/{role}", h.deleteRole)
-	mux.HandleFunc("GET /api/v1/roles/{role}/types/{type}", h.roleType)
-	mux.HandleFunc("PUT /api/v1/roles/{role}/types/{type}/grants/{action}", h.setGrant)
-	mux.HandleFunc("PUT /api/v1/roles/{role}/types/{type}/fields/{field}", h.setFieldRule)
+	for _, r := range h.routes() {
+		mux.HandleFunc(r.Pattern, r.Handler)
+	}
 	return h.guard(mux)
 }
 
@@ -560,21 +535,6 @@ func toProblems(errs []schema.FieldError) []fieldProblem {
 		out = append(out, fieldProblem(fe))
 	}
 	return out
-}
-
-// writeProblems answers 400 with each problem with a field. The error names the kind of
-// problem: a list query or a record.
-func writeProblems(w http.ResponseWriter, problems []fieldProblem) {
-	msg := "invalid record"
-	if len(problems) > 0 && (problems[0].Field == "limit" || problems[0].Field == "sort" ||
-		problems[0].Field == "query" || strings.HasPrefix(problems[0].Field, "filter[") || problems[0].Field == "cursor") {
-		msg = "invalid query"
-	}
-	writeJSON(w, http.StatusBadRequest, map[string]any{"error": msg, "fields": problems})
-}
-
-func writeError(w http.ResponseWriter, status int, msg string) {
-	writeJSON(w, status, map[string]any{"error": msg})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

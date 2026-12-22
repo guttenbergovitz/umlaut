@@ -3,17 +3,21 @@ package admin
 import "github.com/guttenbergovitz/umlaut/internal/ui"
 
 templ loginPage(v loginView) {
-	@ui.Login(ui.LoginProps{Error: v.Error, Body: loginForm(v)})
+	@ui.Login(ui.LoginProps{
+		Eyebrow: "Editorial workspace",
+		Heading: "Welcome back.",
+		Intro:   "Sign in to manage your content.",
+		Error:   v.Error,
+		Body:    loginForm(v),
+		Footer:  "A little order, kept.",
+	})
 }
 
 templ loginForm(v loginView) {
 	<form method="post" action="/admin/login">
-		@ui.TextField(ui.TextFieldProps{ID: "login", Caption: "Login", Type: "text", Value: v.Login})
+		@ui.TextField(ui.TextFieldProps{ID: "login", Caption: "Username", Type: "text", Value: v.Login})
 		@ui.TextField(ui.TextFieldProps{ID: "password", Caption: "Password", Type: "password"})
 		@ui.Button(ui.ButtonProps{Label: "Sign in", Variant: ui.ButtonPrimary, Symbol: "chevron_right", Submit: true})
 	</form>
 }
 
-templ homeBody(s session) {
-	<p>Signed in as <strong>{ s.user.Login }</strong></p>
-}

@@ -12,6 +12,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/admin"
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/identity/identitytest"
 	"github.com/guttenbergovitz/umlaut/internal/identity/memory"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"github.com/guttenbergovitz/umlaut/internal/webauth"
@@ -30,7 +31,7 @@ type env struct {
 func newEnv(t *testing.T) env {
 	t.Helper()
 	repo := memory.New()
-	ids := identity.NewService(repo)
+	ids := identitytest.Service(repo)
 	root, err := ids.Bootstrap(context.Background(), "root", password)
 	if err != nil {
 		t.Fatal(err)

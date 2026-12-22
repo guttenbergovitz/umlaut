@@ -12,6 +12,7 @@ templ recordsControls(v recordsView) {
 		@ui.Button(ui.ButtonProps{Label: "New record", Variant: ui.ButtonPrimary, Symbol: "plus", Href: "/admin/" + v.Type + "/new"})
 	}
 	<form method="get" action={ v.Path } class="ui-filter-bar">
+		@ui.TextField(ui.TextFieldProps{ID: "q", Caption: "Search", Type: "search", Value: v.Search})
 		for _, f := range v.Filters {
 			@ui.TextField(ui.TextFieldProps{ID: "f." + f.Name, Caption: f.Name, Type: "text", Value: f.Value})
 		}
@@ -29,18 +30,67 @@ templ recordsControls(v recordsView) {
 		</select>
 		@ui.Button(ui.ButtonProps{Label: "Apply", Variant: ui.ButtonSecondary, Submit: true})
 	</form>
-	@ui.DataTable(ui.TableProps{Class: "ui-table list", Headers: []string{"Record", "Status", "ID"}, Body: recordRows(v.Rows)})
+	if v.Grid {
+		@mediaCards(v.Cards)
+	} else {
+		@ui.DataTable(ui.TableProps{Class: "ui-table list", Headers: []string{"Select", "Record", "Status", "ID"}, Body: recordRows(v.Rows)})
+	}
 	if len(v.Rows) == 0 {
 		<p>No records match.</p>
+	}
+	if len(v.Rows) > 0 && (v.CanPublish || v.CanDelete) {
+		<form id="bulk-form" method="post" action={ templ.SafeURL("/admin/" + v.Type + "/bulk") } class="bulk-form">
+			<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+			<label class="field-label" for="bulk-action">Selected records</label>
+			<select class="ui-select" id="bulk-action" name="action">
+				if v.CanPublish {
+					<option value="publish">Publish</option>
+					<option value="unpublish">Unpublish</option>
+				}
+				if v.CanDelete {
+					<option value="delete">Delete</option>
+				}
+			</select>
+			@ui.Button(ui.ButtonProps{Label: "Apply", Variant: ui.ButtonSecondary, Submit: true})
+		</form>
 	}
 	if v.Next != "" {
 		@ui.Button(ui.ButtonProps{Label: "Next page", Variant: ui.ButtonSecondary, Href: v.Next})
 	}
 }
 
+// mediaCards is the media library grid. Each card links to the record and shows its preview.
+templ mediaCards(cards []mediaCard) {
+	<div class="ui-media-grid">
+		for _, c := range cards {
+			<a class="ui-media-card" href={ templ.SafeURL(c.Href) }>
+				<div class="ui-media-card__thumb">
+					if c.Thumb != "" {
+						<img class="media-thumb" src={ templ.SafeURL(c.Thumb) } alt="" loading="lazy"/>
+					} else {
+						<span class="field-note">No preview</span>
+					}
+				</div>
+				<div class="ui-media-card__body">
+					<span class="ui-media-card__title">{ c.Title }</span>
+					<div class="ui-media-card__meta">
+						<span>{ c.Meta }</span>
+						if c.Published {
+							@ui.Badge(ui.BadgeProps{Label: "Published", Tone: ui.Success})
+						} else {
+							@ui.Badge(ui.BadgeProps{Label: "Draft"})
+						}
+					</div>
+				</div>
+			</a>
+		}
+	</div>
+}
+
 templ recordRows(rows []recordRow) {
 	for _, row := range rows {
 		<tr>
+			<td><input type="checkbox" name="id" value={ row.ID } form="bulk-form" aria-label={ "Select " + row.Label }/></td>
 			<td><a href={ templ.SafeURL(row.Href) }>{ row.Label }</a></td>
 			<td>
 				if row.Published {

@@ -11,7 +11,7 @@ import (
 func TestTypeNames_SortedAndComplete(t *testing.T) {
 	svc := singletonService(t)
 	got := svc.TypeNames()
-	want := []string{"articles", "settings"}
+	want := []string{"articles", "media", "settings"} // media is built in (ADR 0049)
 	if !slices.Equal(got, want) {
 		t.Fatalf("TypeNames() = %v, want %v", got, want)
 	}

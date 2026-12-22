@@ -14,11 +14,23 @@ templ loginBody(p LoginProps) {
 				<span class="brand-mark">@templ.Raw(brandMark)</span>
 				<span class="brand-text"><strong>Umlaut</strong><small>A little order.</small></span>
 			</a>
+			if p.Eyebrow != "" {
+				<p class="eyebrow">{ p.Eyebrow }</p>
+			}
+			if p.Heading != "" {
+				<h1>{ p.Heading }</h1>
+			}
+			if p.Intro != "" {
+				<p class="login-intro">{ p.Intro }</p>
+			}
 			if p.Error != "" {
 				@Alert(AlertProps{Message: p.Error, Classes: " login-error"})
 			}
 			if p.Body != nil {
 				@p.Body
+			}
+			if p.Footer != "" {
+				<p class="login-footer">{ p.Footer }</p>
 			}
 		</section>
 	</main>

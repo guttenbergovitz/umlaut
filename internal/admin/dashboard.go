@@ -1,0 +1,76 @@
+package admin
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+
+	"github.com/guttenbergovitz/umlaut/internal/identity"
+)
+
+// dashRow is one content type on the dashboard, counted the way its list counts for the viewer.
+type dashRow struct {
+	Type      string
+	Total     int
+	Published int
+	Draft     int
+	List      string
+	New       string
+	CanCreate bool
+}
+
+// dashboardView is the admin home: the types the viewer may read, with their counts and shortcuts.
+type dashboardView struct {
+	Login     string
+	Rows      []dashRow
+	Total     int
+	Published int
+	Draft     int
+}
+
+// dashboard shows the counts of every type the viewer may read. A count uses the viewer's own
+// scope and the same status rule as the list, so the numbers match the list pages.
+func (h *handler) dashboard(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	s := sessionFrom(ctx)
+	v := dashboardView{Login: s.user.Login}
+	for _, typ := range slices.Sorted(slices.Values(h.data.TypeNames())) {
+		row, ok, err := h.dashRow(ctx, s, typ)
+		if err != nil {
+			h.fail(w, r, "", err)
+			return
+		}
+		if ok {
+			v.Rows = append(v.Rows, row)
+			v.Total += row.Total
+			v.Published += row.Published
+			v.Draft += row.Draft
+		}
+	}
+	h.page(w, r, http.StatusOK, "Overview", "home", dashboardBody(v))
+}
+
+// dashRow counts one type for the viewer. ok is false when the viewer may not read the type.
+func (h *handler) dashRow(ctx context.Context, s session, typ string) (dashRow, bool, error) {
+	t, err := h.loadTarget(ctx, s, typ, identity.ActionRead)
+	if errors.Is(err, errNotAllowed) || errors.Is(err, errUnknownType) {
+		return dashRow{}, false, nil
+	}
+	if err != nil {
+		return dashRow{}, false, err
+	}
+	c, err := h.data.Count(ctx, typ, false, ownedBy(t))
+	if err != nil {
+		return dashRow{}, false, fmt.Errorf("count %s: %w", typ, err)
+	}
+	canCreate, err := h.canCreate(ctx, t)
+	if err != nil {
+		return dashRow{}, false, err
+	}
+	return dashRow{
+		Type: typ, Total: c.Total, Published: c.Published, Draft: c.Draft,
+		List: "/admin/" + typ, New: "/admin/" + typ + "/new", CanCreate: canCreate,
+	}, true, nil
+}

@@ -1,0 +1,316 @@
+package admin
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"net/url"
+	"slices"
+
+	"github.com/guttenbergovitz/umlaut/internal/content"
+	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/schema"
+)
+
+// pick is one choice in a relation picker.
+type pick struct {
+	ID       string
+	Label    string
+	Selected bool
+}
+
+// relationView is one relation field of the record form. A read-only relation lists its stored
+// choices as text. An editable one offers a picker, and keeps its stored choices even when the
+// search does not match them, so saving cannot drop them.
+type relationView struct {
+	Name     string
+	Caption  string
+	Multiple bool
+	ReadOnly bool
+	Search   string
+	Picks    []pick
+	Note     string
+	Errors   []string
+	// CanCreate says the viewer may create a record of the target type here; NewFields are the
+	// inputs for that record, named <field>__new.<sub>.
+	CanCreate bool
+	NewFields []editorField
+	// Target is the type a single choice names. FilterJSON is the relation's filter as the picker
+	// reads it, a JSON object (ADR 0024); empty when there is none.
+	Target     string
+	FilterJSON string
+}
+
+// selectedIDs reads the IDs a relation holds: one ID, or a list of them.
+func selectedIDs(v any) []string {
+	switch x := v.(type) {
+	case string:
+		if x != "" {
+			return []string{x}
+		}
+	case []string:
+		return x
+	case []any:
+		var out []string
+		for _, it := range x {
+			if s, ok := it.(string); ok && s != "" {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+// relationFields lists the relation fields the viewer may see, by name.
+func relationFields(coll schema.Collection, rules map[string]identity.FieldRule) map[string]schema.Field {
+	out := map[string]schema.Field{}
+	for name, f := range coll.Fields {
+		if f.Type == schema.Relation && rules[name] != identity.FieldHidden {
+			out[name] = f
+		}
+	}
+	return out
+}
+
+// hiddenFields names the fields of a type the viewer may not see.
+func hiddenFields(rules map[string]identity.FieldRule) []string {
+	var out []string
+	for name, r := range rules {
+		if r == identity.FieldHidden {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// labelsOf names records of a type for the viewer. A record the viewer may not read shows its ID,
+// so a label cannot reveal it exists.
+func (h *handler) labelsOf(ctx context.Context, s session, typ string, ids []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, id := range ids {
+		out[id] = id
+	}
+	tgt, err := h.loadTarget(ctx, s, typ, identity.ActionRead)
+	if errors.Is(err, errNotAllowed) || errors.Is(err, errUnknownType) {
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		rec, err := h.recordOf(ctx, tgt, id)
+		if errors.Is(err, errNoRecord) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[id] = label(tgt.coll, rec, tgt.rules)
+	}
+	return out, nil
+}
+
+// relationViews builds the relation fields of a form. selected holds the choices to show for each
+// field; search holds the search text typed for each field.
+func (h *handler) relationViews(ctx context.Context, s session, coll schema.Collection, rules map[string]identity.FieldRule, selected map[string][]string, search map[string]string) ([]relationView, error) {
+	fields := relationFields(coll, rules)
+	var out []relationView
+	for _, name := range slices.Sorted(maps.Keys(fields)) {
+		f := fields[name]
+		sel := selected[name]
+		rv := relationView{Name: name, Caption: name, Multiple: f.Multiple, ReadOnly: rules[name] == identity.FieldReadOnly, Search: search[name], Target: f.To}
+		if f.Filter != nil {
+			if b, err := json.Marshal(f.Filter); err == nil {
+				rv.FilterJSON = string(b)
+			}
+		}
+		if !rv.ReadOnly {
+			tgt, err := h.loadTarget(ctx, s, f.To, identity.ActionRead)
+			switch {
+			case errors.Is(err, errNotAllowed) || errors.Is(err, errUnknownType):
+				// The viewer cannot choose from this type, so the stored choices stay as they are.
+				rv.ReadOnly = true
+			case err != nil:
+				return nil, err
+			default:
+				var opts []content.Option
+				opts, err = h.data.Options(ctx, f.To, content.OptionQuery{
+					Text:    rv.Search,
+					OwnedBy: ownedBy(tgt),
+					Filter:  f.Filter,
+					Hidden:  hiddenFields(tgt.rules),
+				})
+				if err != nil {
+					return nil, fmt.Errorf("options of %s: %w", f.To, err)
+				}
+				matched := map[string]bool{}
+				for _, o := range opts {
+					matched[o.ID] = true
+					rv.Picks = append(rv.Picks, pick{ID: o.ID, Label: o.Label, Selected: slices.Contains(sel, o.ID)})
+				}
+				var missing []string
+				for _, id := range sel {
+					if !matched[id] {
+						missing = append(missing, id)
+					}
+				}
+				if len(missing) > 0 {
+					var labels map[string]string
+					labels, err = h.labelsOf(ctx, s, f.To, missing)
+					if err != nil {
+						return nil, err
+					}
+					var kept []pick
+					for _, id := range missing {
+						kept = append(kept, pick{ID: id, Label: labels[id], Selected: true})
+					}
+					rv.Picks = append(kept, rv.Picks...)
+				}
+				rv.CanCreate, rv.NewFields, err = h.newRelatedFields(ctx, s, name, f.To)
+				if err != nil {
+					return nil, err
+				}
+				if len(opts) == content.MaxOptions {
+					rv.Note = fmt.Sprintf("Showing the first %d matches. Search to narrow them.", content.MaxOptions)
+				}
+			}
+		}
+		if rv.ReadOnly {
+			labels, err := h.labelsOf(ctx, s, f.To, sel)
+			if err != nil {
+				return nil, err
+			}
+			for _, id := range sel {
+				rv.Picks = append(rv.Picks, pick{ID: id, Label: labels[id], Selected: true})
+			}
+		}
+		out = append(out, rv)
+	}
+	return out, nil
+}
+
+// ownedBy is the owner a picker of this target keeps to, under own scope. Empty means no limit.
+func ownedBy(t target) string {
+	if t.scope == identity.ScopeOwn {
+		return t.s.user.ID
+	}
+	return ""
+}
+
+// chooseRelations refuses a relation choice the viewer may not make. A choice already stored is
+// kept as it is. A new one must be a record the viewer may read, or the save is refused with the
+// same message the service gives for a missing target, so a hidden record does not show as existing.
+func (h *handler) chooseRelations(ctx context.Context, s session, coll schema.Collection, rules map[string]identity.FieldRule, posted, stored map[string]any) ([]schema.FieldError, error) {
+	var problems []schema.FieldError
+	fields := relationFields(coll, rules)
+	for _, name := range slices.Sorted(maps.Keys(fields)) {
+		f := fields[name]
+		if rules[name] == identity.FieldReadOnly {
+			continue
+		}
+		have := selectedIDs(stored[name])
+		for _, id := range selectedIDs(posted[name]) {
+			if slices.Contains(have, id) {
+				continue
+			}
+			tgt, err := h.loadTarget(ctx, s, f.To, identity.ActionRead)
+			if errors.Is(err, errNotAllowed) || errors.Is(err, errUnknownType) {
+				problems = append(problems, schema.FieldError{Field: name, Message: "must name an existing " + f.To + " record"})
+				break
+			}
+			if err != nil {
+				return nil, err
+			}
+			if _, err := h.recordOf(ctx, tgt, id); errors.Is(err, errNoRecord) {
+				problems = append(problems, schema.FieldError{Field: name, Message: "must name an existing " + f.To + " record"})
+				break
+			} else if err != nil {
+				return nil, err
+			}
+		}
+	}
+	return problems, nil
+}
+
+// relationSelection gives the choices to show for each relation: the posted ones for an editable
+// field, the stored ones for a read-only field, which a form does not post.
+func relationSelection(coll schema.Collection, rules map[string]identity.FieldRule, posted, stored map[string]any) map[string][]string {
+	out := map[string][]string{}
+	for name := range relationFields(coll, rules) {
+		if rules[name] == identity.FieldReadOnly {
+			out[name] = selectedIDs(stored[name])
+		} else {
+			out[name] = selectedIDs(posted[name])
+		}
+	}
+	return out
+}
+
+// distinctIDs reads the IDs a multiple relation posted, without repeats, in the order posted. The
+// result is never nil, so a save with nothing chosen clears the field.
+func distinctIDs(vals []string) []any {
+	out := []any{}
+	seen := map[string]bool{}
+	for _, v := range vals {
+		if v != "" && !seen[v] {
+			seen[v] = true
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// formRelations builds the relation fields of a form from what it posted and what is stored, and
+// attaches the save errors that name them.
+func (h *handler) formRelations(ctx context.Context, s session, t target, form url.Values, posted, stored map[string]any, verr *content.ValidationError) ([]relationView, error) {
+	search := map[string]string{}
+	for name := range relationFields(t.coll, t.rules) {
+		search[name] = form.Get(name + "_search")
+	}
+	rels, err := h.relationViews(ctx, s, t.coll, t.rules, relationSelection(t.coll, t.rules, posted, stored), search)
+	if err != nil {
+		return nil, err
+	}
+	if verr != nil {
+		for i := range rels {
+			for _, fe := range verr.Errors {
+				if fe.Field == rels[i].Name {
+					rels[i].Errors = append(rels[i].Errors, fe.Message)
+				}
+			}
+		}
+	}
+	return rels, nil
+}
+
+// newRelatedFields says whether the viewer may create a record of typ from this relation, and the
+// inputs for it. Only text-like fields take part; a boolean or a structured field is set on the
+// record later. A viewer without create on typ gets no inputs.
+func (h *handler) newRelatedFields(ctx context.Context, s session, relName, typ string) (bool, []editorField, error) {
+	tgt, err := h.loadTarget(ctx, s, typ, identity.ActionCreate)
+	if errors.Is(err, errNotAllowed) || errors.Is(err, errUnknownType) {
+		return false, nil, nil
+	}
+	if err != nil {
+		return false, nil, err
+	}
+	var out []editorField
+	for _, name := range slices.Sorted(maps.Keys(editableFields(tgt.coll, tgt.rules))) {
+		f := tgt.coll.Fields[name]
+		if !editorKinds[f.Type] || f.Type == schema.Boolean {
+			continue
+		}
+		out = append(out, editorField{
+			Name:      relName + "__new." + name,
+			Caption:   name,
+			Kind:      f.Type,
+			InputType: inputType(f.Type),
+			Options:   f.Options,
+		})
+	}
+	return true, out, nil
+}

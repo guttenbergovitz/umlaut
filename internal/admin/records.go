@@ -15,6 +15,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"github.com/guttenbergovitz/umlaut/internal/ui"
+	"strings"
 )
 
 // scalarTypes are the field types a list can sort or filter on. Relations, groups and blocks
@@ -41,15 +42,23 @@ type filterField struct {
 // recordsView is what the records page shows.
 type recordsView struct {
 	Type     string
+	Search   string
 	Path     string
 	Sort     string
 	Desc     bool
 	Sortable []string
 	// CanCreate shows the new-record button; the viewer's create scope decides it.
 	CanCreate bool
-	Filters   []filterField
-	Rows      []recordRow
-	Next      string
+	// CSRF protects the bulk form. CanPublish and CanDelete choose the bulk actions offered.
+	CSRF       string
+	CanPublish bool
+	CanDelete  bool
+	Filters    []filterField
+	Rows       []recordRow
+	// Grid shows the media library as cards (ADR 0029); Cards holds them. Media lists default to it.
+	Grid  bool
+	Cards []mediaCard
+	Next  string
 }
 
 // records lists the records of one content type, with filters, sort and paging. The viewer's
@@ -73,7 +82,7 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, typ, fmt.Errorf("create scope of %s: %w", typ, err))
 		return
 	}
-	q := listQuery(r, t.coll, t.scope, s.user.ID)
+	q := listQuery(r, t.coll, t.rules, t.scope, s.user.ID)
 	if problems := hiddenProblems(q, t.rules); len(problems) > 0 {
 		h.page(w, r, http.StatusBadRequest, typ, typ, ui.ValidationAlert(problems))
 		return
@@ -96,9 +105,28 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 		Desc:      q.Desc,
 		Sortable:  visibleScalars(t.coll, t.rules),
 		Filters:   filterFields(r, t.coll, t.rules),
+		Search:    q.Search,
+		CSRF:      s.csrf,
+	}
+	if v.CanPublish, err = h.typeAllowed(ctx, s, typ, identity.ActionPublish); err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	if v.CanDelete, err = h.typeAllowed(ctx, s, typ, identity.ActionDelete); err != nil {
+		h.fail(w, r, typ, err)
+		return
 	}
 	for _, rec := range page.Items {
 		v.Rows = append(v.Rows, recordRow{ID: rec.ID, Label: label(t.coll, rec, t.rules), Href: "/admin/" + typ + "/" + rec.ID, Published: rec.Published})
+	}
+	if typ == schema.MediaType {
+		v.Grid = r.URL.Query().Get("view") != "table"
+		if v.Grid {
+			if v.Cards, err = h.mediaCards(ctx, page.Items, t.coll, t.rules); err != nil {
+				h.fail(w, r, typ, err)
+				return
+			}
+		}
 	}
 	if page.NextCursor != "" {
 		next := r.URL.Query()
@@ -110,13 +138,15 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 
 // listQuery reads the list parameters from the URL. A bad limit is passed on as -1 so the
 // content service refuses it with its own message. Own scope keeps the viewer's records only.
-func listQuery(r *http.Request, coll schema.Collection, scope identity.Scope, userID string) content.ListQuery {
+func listQuery(r *http.Request, coll schema.Collection, rules map[string]identity.FieldRule, scope identity.Scope, userID string) content.ListQuery {
 	vals := r.URL.Query()
 	q := content.ListQuery{
-		Filter: map[string]string{},
-		Sort:   vals.Get("sort"),
-		Desc:   vals.Get("dir") == "desc",
-		Cursor: vals.Get("cursor"),
+		Filter:       map[string]string{},
+		Sort:         vals.Get("sort"),
+		Desc:         vals.Get("dir") == "desc",
+		Cursor:       vals.Get("cursor"),
+		Search:       vals.Get("q"),
+		SearchFields: visibleText(coll, rules),
 	}
 	if raw := vals.Get("limit"); raw != "" {
 		n, err := strconv.Atoi(raw)
@@ -125,9 +155,10 @@ func listQuery(r *http.Request, coll schema.Collection, scope identity.Scope, us
 		}
 		q.Limit = n
 	}
+	// A blank filter field is "no filter": the filter form posts every field, most of them empty.
 	for name := range coll.Fields {
-		if vals.Has("f." + name) {
-			q.Filter[name] = vals.Get("f." + name)
+		if v := vals.Get("f." + name); v != "" {
+			q.Filter[name] = v
 		}
 	}
 	if scope == identity.ScopeOwn {
@@ -224,5 +255,81 @@ func (h *handler) nav(ctx context.Context, u identity.User, active string) ([]ui
 		}
 		items = append(items, ui.NavLink{Label: name, Href: "/admin/" + url.PathEscape(name), Icon: "file", Active: name == active})
 	}
-	return []ui.NavGroup{{Heading: "Content", Icon: "file", Active: active != "", Items: items}}, nil
+	groups := []ui.NavGroup{
+		{Heading: "Workspace", Icon: "file", Active: active == "home", Items: []ui.NavLink{
+			{Label: "Overview", Href: "/admin/", Icon: "file", Active: active == "home"},
+		}},
+		{Heading: "Content", Icon: "file", Active: active != "", Items: items},
+	}
+	if admin := adminNav(u, active); len(admin.Items) > 0 {
+		groups = append(groups, admin)
+	}
+	return groups, nil
+}
+
+// visibleText lists the text fields of a type the viewer may see. A search reads only these, so a
+// hidden value cannot decide which records match.
+func visibleText(coll schema.Collection, rules map[string]identity.FieldRule) []string {
+	// Never nil: nil means every text field to the service, which would search hidden ones too.
+	out := []string{}
+	for name, f := range coll.Fields {
+		if (f.Type == schema.Text || f.Type == schema.Textarea || f.Type == schema.Slug) && rules[name] != identity.FieldHidden {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// mediaCard is one card of the media library grid.
+type mediaCard struct {
+	Href      string
+	Thumb     string
+	Title     string
+	Meta      string
+	Published bool
+}
+
+// mediaCards builds the library's cards. A thumbnail comes from the media service; a file that is
+// not an image has none, and its card says so.
+func (h *handler) mediaCards(ctx context.Context, items []content.Record, coll schema.Collection, rules map[string]identity.FieldRule) ([]mediaCard, error) {
+	cards := make([]mediaCard, 0, len(items))
+	for _, rec := range items {
+		thumb, err := h.media.ThumbnailPath(ctx, rec.ID)
+		if err != nil {
+			return nil, fmt.Errorf("thumbnail of %s: %w", rec.ID, err)
+		}
+		cards = append(cards, mediaCard{
+			Href:      "/admin/" + schema.MediaType + "/" + rec.ID,
+			Thumb:     thumb,
+			Title:     label(coll, rec, rules),
+			Meta:      mediaMeta(rec.Data),
+			Published: rec.Published,
+		})
+	}
+	return cards, nil
+}
+
+// mediaMeta is a card's second line: the short type and the size, as the reference shows them.
+func mediaMeta(data map[string]any) string {
+	mime, _ := data["mime"].(string)
+	short := mime
+	if i := strings.IndexByte(mime, '/'); i >= 0 {
+		short = strings.ToUpper(mime[i+1:])
+	}
+	if b, ok := data["bytes"].(float64); ok {
+		return fmt.Sprintf("%s · %s", short, humanBytes(int64(b)))
+	}
+	return short
+}
+
+// humanBytes renders a size in the units editors read: bytes, KB, MB.
+func humanBytes(n int64) string {
+	switch {
+	case n >= 1<<20:
+		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
+	case n >= 1<<10:
+		return fmt.Sprintf("%.0f KB", float64(n)/(1<<10))
+	}
+	return fmt.Sprintf("%d B", n)
 }

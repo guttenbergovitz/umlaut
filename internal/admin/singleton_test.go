@@ -9,7 +9,7 @@ import (
 
 	"github.com/guttenbergovitz/umlaut/internal/admin"
 	"github.com/guttenbergovitz/umlaut/internal/content"
-	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/identity/identitytest"
 	"github.com/guttenbergovitz/umlaut/internal/identity/memory"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
@@ -17,7 +17,7 @@ import (
 // newSingletonEnv builds an admin over a model with one singleton type, "settings".
 func newSingletonEnv(t *testing.T) env {
 	t.Helper()
-	ids := identity.NewService(memory.New())
+	ids := identitytest.Service(memory.New())
 	root, err := ids.Bootstrap(context.Background(), "root", password)
 	if err != nil {
 		t.Fatal(err)

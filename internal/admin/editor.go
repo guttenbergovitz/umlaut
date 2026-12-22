@@ -17,11 +17,11 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/ui"
 )
 
-// editorKinds are the field types this editor renders. Textarea, relation, group and blocks
-// fields are kept as they are when a record is saved; their editors come later.
+// editorKinds are the scalar field types this editor renders. Relation, group and blocks fields
+// have their own editors and are handled beside these.
 var editorKinds = map[schema.FieldType]bool{
-	schema.Text: true, schema.Slug: true, schema.Number: true, schema.Date: true,
-	schema.Datetime: true, schema.Select: true, schema.Boolean: true,
+	schema.Text: true, schema.Textarea: true, schema.Slug: true, schema.Number: true,
+	schema.Date: true, schema.Datetime: true, schema.Select: true, schema.Boolean: true,
 }
 
 // datetimeLocal is the layout of an HTML datetime-local input. Values are taken as UTC.
@@ -42,10 +42,19 @@ type editorField struct {
 
 // editorView is the record form.
 type editorView struct {
-	Heading  string
-	Path     string
-	CSRF     string
-	Fields   []editorField
+	Heading string
+	Path    string
+	CSRF    string
+	Fields  []editorField
+	// Structured holds the group and blocks fields; OpPath is where their entry buttons post.
+	Structured []structuredView
+	// Relations holds the relation pickers of the form.
+	Relations []relationView
+	// Drawer marks a form shown in the related-record drawer (ADR 0025).
+	Drawer bool
+	OpPath string
+	// Media is the preview of a saved media record; nil for other types (ADR 0029).
+	Media    *mediaPreviewView
 	Problems []string
 	// ShowStatus and the fields after it are set for a saved record: its status and the control that
 	// changes it, when the viewer may publish.
@@ -83,6 +92,9 @@ func (h *handler) newRecordForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var raw map[string]string
+	var entries map[string][]entry
+	var verr *content.ValidationError
+	var sourceData map[string]any
 	if from := r.URL.Query().Get("from"); from != "" {
 		source, err := h.loadTarget(r.Context(), s, typ, identity.ActionRead)
 		if err != nil {
@@ -95,8 +107,17 @@ func (h *handler) newRecordForm(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		raw = duplicateValues(t.coll, rec)
+		entries = storedEntries(t.coll, t.rules, rec.Data)
+		sourceData = rec.Data
 	}
-	v := newEditorView(t.coll, t.rules, "New "+typ, "/admin/"+typ+"/new", s.csrf, raw, nil)
+	v := newEditorView(t.coll, t.rules, "New "+typ, "/admin/"+typ+"/new", s.csrf, raw, verr)
+	v.setStructured(t.coll, t.rules, entries, verr, "/admin/"+typ+"/new/edit")
+	rels, relErr := h.formRelations(r.Context(), s, t, nil, sourceData, nil, verr)
+	if relErr != nil {
+		h.fail(w, r, typ, relErr)
+		return
+	}
+	v.Relations = rels
 	h.page(w, r, http.StatusOK, typ, typ, editorBody(v))
 }
 
@@ -114,6 +135,12 @@ func duplicateValues(coll schema.Collection, rec content.Record) map[string]stri
 
 // createRecord saves a new record owned by the viewer, or shows the form again with the errors.
 func (h *handler) createRecord(w http.ResponseWriter, r *http.Request) {
+	h.saveNew(w, r, false)
+}
+
+// saveNew creates a record from the full form or from the related-record drawer (ADR 0025). The
+// drawer answers with the record's id, label and status, or with the form and its errors.
+func (h *handler) saveNew(w http.ResponseWriter, r *http.Request, fragment bool) {
 	s := sessionFrom(r.Context())
 	typ := r.PathValue("type")
 	if err := h.writeForm(r, s); err != nil {
@@ -126,11 +153,41 @@ func (h *handler) createRecord(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data, raw := formValues(r.PostForm, t.coll, t.rules)
-	rec, err := h.data.CreateOwned(r.Context(), typ, data, s.user.ID)
+	var rec content.Record
+	problems, err := h.chooseRelations(r.Context(), s, t.coll, t.rules, data, nil)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	if len(problems) > 0 {
+		err = &content.ValidationError{Errors: problems}
+	} else {
+		rec, err = h.data.CreateOwned(r.Context(), typ, data, s.user.ID)
+	}
 	var verr *content.ValidationError
 	if errors.As(err, &verr) {
-		v := newEditorView(t.coll, t.rules, "New "+typ, "/admin/"+typ+"/new", s.csrf, raw, verr)
+		newPath := "/admin/" + typ + "/new"
+		if fragment {
+			newPath = "/admin/" + typ + "/drawer/new"
+		}
+		v := newEditorView(t.coll, t.rules, "New "+typ, newPath, s.csrf, raw, verr)
+		v.setStructured(t.coll, t.rules, formEntries(r.PostForm, t.coll, t.rules, nil), verr, "/admin/"+typ+"/new/edit")
+		rels, relErr := h.formRelations(r.Context(), s, t, r.PostForm, data, nil, verr)
+		if relErr != nil {
+			h.fail(w, r, typ, relErr)
+			return
+		}
+		v.Relations = rels
+		if fragment {
+			v.Drawer = true
+			render(w, r, http.StatusUnprocessableEntity, editorBody(v))
+			return
+		}
 		h.page(w, r, http.StatusUnprocessableEntity, typ, typ, editorBody(v))
+		return
+	}
+	if fragment && err == nil {
+		writeSummary(w, rec, t)
 		return
 	}
 	if errors.Is(err, content.ErrSingletonExists) {
@@ -159,38 +216,17 @@ func (h *handler) recordForm(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, typ, err)
 		return
 	}
-	canEdit, err := h.canAct(r.Context(), t, rec, identity.ActionUpdate)
-	if err != nil {
-		h.fail(w, r, typ, err)
-		return
-	}
-	canPublish, err := h.canAct(r.Context(), t, rec, identity.ActionPublish)
-	if err != nil {
-		h.fail(w, r, typ, err)
-		return
-	}
 	v := newEditorView(t.coll, t.rules, label(t.coll, rec, t.rules), "/admin/"+typ+"/"+id, s.csrf, recordValues(t.coll, rec), nil)
-	v.setStatus("/admin/"+typ+"/"+id, rec.Published, canPublish)
-	canDelete, err := h.canAct(r.Context(), t, rec, identity.ActionDelete)
-	if err != nil {
-		h.fail(w, r, typ, err)
+	v.setStructured(t.coll, t.rules, storedEntries(t.coll, t.rules, rec.Data), nil, "/admin/"+typ+"/"+id+"/edit")
+	rels, relErr := h.formRelations(r.Context(), s, t, nil, rec.Data, rec.Data, nil)
+	if relErr != nil {
+		h.fail(w, r, typ, relErr)
 		return
 	}
-	canDuplicate, err := h.canCreate(r.Context(), t)
-	if err != nil {
+	v.Relations = rels
+	if err := h.decorate(r.Context(), t, typ, id, rec, &v); err != nil {
 		h.fail(w, r, typ, err)
 		return
-	}
-	if t.coll.Singleton {
-		// A singleton has exactly one record: it cannot be removed or copied.
-		canDelete, canDuplicate = false, false
-	}
-	v.setActions(typ, id, canEdit, canDelete, canDuplicate)
-	if !canEdit {
-		v.Saveable = false
-		for i := range v.Fields {
-			v.Fields[i].ReadOnly = true
-		}
 	}
 	h.page(w, r, http.StatusOK, typ, typ, editorBody(v))
 }
@@ -198,8 +234,13 @@ func (h *handler) recordForm(w http.ResponseWriter, r *http.Request) {
 // updateRecord saves the editable fields of a record. Hidden and read-only fields keep their stored
 // values, so a form cannot change what the viewer may not see or edit.
 func (h *handler) updateRecord(w http.ResponseWriter, r *http.Request) {
+	h.saveRecord(w, r, r.PathValue("type"), r.PathValue("id"), false)
+}
+
+// saveRecord saves the editable fields of a record, either from the full editor (a redirect back to
+// the record) or from the drawer (a summary, or the form fragment again).
+func (h *handler) saveRecord(w http.ResponseWriter, r *http.Request, typ, id string, fragment bool) {
 	s := sessionFrom(r.Context())
-	typ, id := r.PathValue("type"), r.PathValue("id")
 	if err := h.writeForm(r, s); err != nil {
 		h.fail(w, r, typ, err)
 		return
@@ -226,15 +267,45 @@ func (h *handler) updateRecord(w http.ResponseWriter, r *http.Request) {
 			delete(merged, name)
 		}
 	}
-	_, err = h.data.Update(r.Context(), typ, id, merged)
+	problems, err := h.chooseRelations(r.Context(), s, t.coll, t.rules, submitted, rec.Data)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	var saved content.Record
+	if len(problems) > 0 {
+		err = &content.ValidationError{Errors: problems}
+	} else {
+		saved, err = h.data.Update(r.Context(), typ, id, merged)
+	}
 	var verr *content.ValidationError
 	if errors.As(err, &verr) {
-		v := newEditorView(t.coll, t.rules, label(t.coll, rec, t.rules), "/admin/"+typ+"/"+id, s.csrf, raw, verr)
+		formPath := "/admin/" + typ + "/" + id
+		if fragment {
+			formPath = drawerPath(id)
+		}
+		v := newEditorView(t.coll, t.rules, label(t.coll, rec, t.rules), formPath, s.csrf, raw, verr)
+		v.setStructured(t.coll, t.rules, formEntries(r.PostForm, t.coll, t.rules, &rec), verr, "/admin/"+typ+"/"+id+"/edit")
+		rels, relErr := h.formRelations(r.Context(), s, t, r.PostForm, submitted, rec.Data, verr)
+		if relErr != nil {
+			h.fail(w, r, typ, relErr)
+			return
+		}
+		v.Relations = rels
+		if fragment {
+			v.Drawer = true
+			render(w, r, http.StatusUnprocessableEntity, editorBody(v))
+			return
+		}
 		h.page(w, r, http.StatusUnprocessableEntity, typ, typ, editorBody(v))
 		return
 	}
 	if err != nil {
 		h.fail(w, r, typ, fmt.Errorf("update %s/%s: %w", typ, id, err))
+		return
+	}
+	if fragment {
+		writeSummary(w, saved, t)
 		return
 	}
 	http.Redirect(w, r, "/admin/"+typ+"/"+id, http.StatusSeeOther)
@@ -244,7 +315,8 @@ func (h *handler) updateRecord(w http.ResponseWriter, r *http.Request) {
 func editableFields(coll schema.Collection, rules map[string]identity.FieldRule) map[string]schema.Field {
 	out := map[string]schema.Field{}
 	for name, f := range coll.Fields {
-		if editorKinds[f.Type] && rules[name] != identity.FieldReadOnly && rules[name] != identity.FieldHidden {
+		editable := editorKinds[f.Type] || structuredKinds[f.Type] || f.Type == schema.Relation
+		if editable && rules[name] != identity.FieldReadOnly && rules[name] != identity.FieldHidden {
 			out[name] = f
 		}
 	}
@@ -257,6 +329,21 @@ func formValues(form url.Values, coll schema.Collection, rules map[string]identi
 	data := map[string]any{}
 	raw := map[string]string{}
 	for name, f := range editableFields(coll, rules) {
+		if f.Type == schema.Relation {
+			// A multiple relation always posts a list, so an empty list clears it.
+			if f.Multiple {
+				data[name] = distinctIDs(form[name])
+			} else if id := form.Get(name); id != "" {
+				data[name] = id
+			}
+			continue
+		}
+		if structuredKinds[f.Type] {
+			if v := entriesData(f, parseEntries(form, name, f)); v != nil {
+				data[name] = v
+			}
+			continue
+		}
 		if f.Type == schema.Boolean {
 			if form.Has(name + "_present") {
 				data[name] = form.Has(name)
@@ -296,29 +383,15 @@ func typedValue(kind schema.FieldType, s string) any {
 func recordValues(coll schema.Collection, rec content.Record) map[string]string {
 	out := map[string]string{}
 	for name, f := range coll.Fields {
+		if structuredKinds[f.Type] {
+			continue
+		}
 		v, ok := rec.Data[name]
 		if !ok {
 			continue
 		}
-		switch f.Type {
-		case schema.Boolean:
-			if b, _ := v.(bool); b {
-				out[name] = "on"
-			}
-		case schema.Number:
-			if n, ok := v.(float64); ok {
-				out[name] = strconv.FormatFloat(n, 'f', -1, 64)
-			}
-		case schema.Datetime:
-			if s, ok := v.(string); ok {
-				if t, err := time.Parse(time.RFC3339, s); err == nil {
-					out[name] = t.UTC().Format(datetimeLocal)
-				}
-			}
-		default:
-			if s, ok := v.(string); ok {
-				out[name] = s
-			}
+		if raw := rawValue(f.Type, v); raw != "" {
+			out[name] = raw
 		}
 	}
 	return out

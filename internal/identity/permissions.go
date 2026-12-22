@@ -58,6 +58,16 @@ var builtinDefaults = map[string]map[Action]Scope{
 	"viewer": {ActionRead: ScopeAll},
 }
 
+// BuiltinRoles lists the roles the service always provides. They are not stored, and they cannot be
+// deleted.
+func BuiltinRoles() []Role {
+	return []Role{
+		{Slug: "admin", Name: "Administrator", Description: "Full access, including users and roles."},
+		{Slug: "editor", Name: "Editor", Description: "Creates, edits and publishes content."},
+		{Slug: "viewer", Name: "Viewer", Description: "Reads content."},
+	}
+}
+
 func isBuiltin(role string) bool {
 	return role == "admin" || role == "editor" || role == "viewer"
 }

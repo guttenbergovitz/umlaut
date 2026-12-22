@@ -73,6 +73,52 @@ templ TextField(p TextFieldProps) {
 	</div>
 }
 
+// FileField renders a labelled file input. Help is linked to it, as for TextField.
+templ FileField(p FileFieldProps) {
+	<div class={ "field" + p.Classes }>
+		<label class="field-label" for={ p.ID }>{ p.Caption }</label>
+		<input type="file" id={ p.ID } name={ p.ID } accept={ p.Accept } class="ui-input" required?={ p.Required } data-media-file?={ p.SubmitOnChoice } aria-describedby={ describedBy(p.ID, p.Help, nil) }/>
+		if p.Help != "" {
+			<p class="field-note field-help" id={ p.ID + "-help" }>{ p.Help }</p>
+		}
+	</div>
+}
+
+// StatGrid renders a strip of read-only figures, as the reference's KPI strip does.
+templ StatGrid(p StatGridProps) {
+	<section class="ui-stat-grid" aria-label={ p.Label }>
+		for _, it := range p.Items {
+			<div class="ui-stat">
+				<span class="ui-stat__label">{ it.Label }</span>
+				<strong class="ui-stat__value">{ it.Value }</strong>
+				if it.Note != "" {
+					<span class="ui-stat__note">{ it.Note }</span>
+				}
+			</div>
+		}
+	</section>
+}
+
+// TextAreaField renders a labelled textarea. Errors and help are linked to it, as for TextField.
+templ TextAreaField(p TextAreaFieldProps) {
+	<div class={ "field" + p.Classes }>
+		<label class="field-label" for={ p.ID }>{ p.Caption }</label>
+		if len(p.Errors) > 0 {
+			<textarea id={ p.ID } name={ p.ID } class="ui-input" rows={ rowsOf(p.Rows) } aria-invalid="true" aria-describedby={ describedBy(p.ID, p.Help, p.Errors) } readonly?={ p.ReadOnly }>{ p.Value }</textarea>
+			<ul class="field__errors" id={ p.ID + "-error" }>
+				for _, e := range p.Errors {
+					<li>{ e }</li>
+				}
+			</ul>
+		} else {
+			<textarea id={ p.ID } name={ p.ID } class="ui-input" rows={ rowsOf(p.Rows) } aria-describedby={ describedBy(p.ID, p.Help, nil) } readonly?={ p.ReadOnly }>{ p.Value }</textarea>
+		}
+		if p.Help != "" {
+			<p class="field-note field-help" id={ p.ID + "-help" }>{ p.Help }</p>
+		}
+	</div>
+}
+
 // SelectField renders a labelled select, with an empty first option.
 templ SelectField(p SelectFieldProps) {
 	<div class="field">
@@ -159,7 +205,7 @@ templ table(p TableProps) {
 // Document renders the bare page: head, stylesheets, the theme script and scripts.
 templ Document(p DocumentProps) {
 	@templ.Raw("<!doctype html>")
-	<html lang="en" data-theme-key="umlaut-theme">
+	<html lang="en" data-theme-key="umlaut-theme" { themeAttrs(p.Theme)... }>
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
@@ -178,4 +224,21 @@ templ Document(p DocumentProps) {
 			}
 		</body>
 	</html>
+}
+
+// ActionButton renders a submit button that posts the whole form to FormAction with Name=Value.
+templ ActionButton(p ActionButtonProps) {
+	if p.Disabled {
+		<button class={ buttonClass(p.Variant) } type="submit" name={ p.Name } value={ p.Value } formaction={ p.FormAction } formnovalidate disabled><span>{ p.Label }</span></button>
+	} else {
+		<button class={ buttonClass(p.Variant) } type="submit" name={ p.Name } value={ p.Value } formaction={ p.FormAction } formnovalidate><span>{ p.Label }</span></button>
+	}
+}
+
+// themeAttrs sets the root theme only when one is fixed.
+func themeAttrs(theme string) templ.Attributes {
+	if theme == "" {
+		return templ.Attributes{}
+	}
+	return templ.Attributes{"data-theme": theme}
 }

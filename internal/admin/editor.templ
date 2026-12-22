@@ -7,6 +7,7 @@ import (
 
 // editorBody is the record form inside its panel.
 templ editorBody(v editorView) {
+	@templ.Raw(v.labelsScript())
 	@ui.Panel(ui.PanelProps{ID: "editor", Title: v.Heading, Body: editorPanel(v)})
 }
 
@@ -43,17 +44,29 @@ templ editorPanel(v editorView) {
 			}
 		</div>
 	}
+	if v.Media != nil {
+		@mediaPreview(*v.Media)
+	}
 	@editorForm(v)
 }
 
 templ editorForm(v editorView) {
-	<form method="post" action={ templ.SafeURL(v.Path) } class="editor-form">
+	<form method="post" action={ templ.SafeURL(v.Path) } class="editor-form" data-editor-form data-drawer-form?={ v.Drawer }>
 		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		if v.Saveable && v.OpPath != "" {
+			<button type="submit" name="op" value="refresh" formaction={ templ.SafeURL(v.OpPath) } formnovalidate hidden></button>
+		}
 		if len(v.Problems) > 0 {
 			@ui.ValidationAlert(v.Problems)
 		}
 		for _, f := range v.Fields {
 			@editorInput(f)
+		}
+		for _, sv := range v.Structured {
+			@structuredInput(sv, v.OpPath)
+		}
+		for _, rv := range v.Relations {
+			@relationInput(rv, v.OpPath)
 		}
 		if v.Saveable {
 			@ui.Button(ui.ButtonProps{Label: "Save", Variant: ui.ButtonPrimary, Submit: true})
@@ -66,6 +79,8 @@ templ editorInput(f editorField) {
 		@ui.CheckboxField(ui.CheckboxFieldProps{ID: f.Name, Caption: f.Caption, Checked: f.Checked, Disabled: f.ReadOnly})
 	} else if f.Kind == schema.Select {
 		@ui.SelectField(ui.SelectFieldProps{ID: f.Name, Caption: f.Caption, Value: f.Value, Options: f.Options, Errors: f.Errors})
+	} else if f.Kind == schema.Textarea {
+		@ui.TextAreaField(ui.TextAreaFieldProps{ID: f.Name, Caption: f.Caption, Value: f.Value, Errors: f.Errors, ReadOnly: f.ReadOnly})
 	} else {
 		@ui.TextField(ui.TextFieldProps{ID: f.Name, Caption: f.Caption, Type: f.InputType, Value: f.Value, Errors: f.Errors, ReadOnly: f.ReadOnly})
 	}

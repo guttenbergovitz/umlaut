@@ -6,6 +6,7 @@ package admin
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"math"
 	"net/http"
 	"net/netip"
@@ -40,10 +41,46 @@ type Permissions interface {
 }
 
 // Accounts is everything the admin panel asks of identity.
+// Users is what the users page needs from the identity service. Each call is checked there
+// against the viewer's users.manage right.
+type Users interface {
+	ListUsers(ctx context.Context, actor identity.User) ([]identity.User, error)
+	CreateUser(ctx context.Context, actor identity.User, login, pw, role string) (identity.User, error)
+	SetRole(ctx context.Context, actor identity.User, userID, role string) error
+	SetStatus(ctx context.Context, actor identity.User, userID string, status identity.Status) error
+	SetPassword(ctx context.Context, actor identity.User, userID, pw string) error
+	ListRoles(ctx context.Context, actor identity.User) ([]identity.Role, error)
+	ListTokens(ctx context.Context, actor identity.User, userID string) ([]identity.Token, error)
+	RevokeToken(ctx context.Context, actor identity.User, id string) error
+}
+
+// Roles is what the roles page needs from the identity service. The identity service checks each
+// call against users.manage.
+type Roles interface {
+	CreateRole(ctx context.Context, actor identity.User, slug, name, description string) (identity.Role, error)
+	DeleteRole(ctx context.Context, actor identity.User, slug string) error
+	SetGrant(ctx context.Context, actor identity.User, role, typ string, act identity.Action, scope identity.Scope) error
+	SetFieldRule(ctx context.Context, actor identity.User, role, typ, field string, rule identity.FieldRule) error
+	RoleType(ctx context.Context, actor identity.User, role, typ string) (map[identity.Action]identity.Scope, map[string]identity.FieldRule, error)
+}
+
+// Own is what an account page needs: the caller's password and tokens. The identity service only
+// ever acts on the caller's own account.
+type Own interface {
+	OwnTokens(ctx context.Context, actor identity.User) ([]identity.Token, error)
+	ChangeOwnPassword(ctx context.Context, actor identity.User, current, next string) error
+	RevokeOwnTokenByID(ctx context.Context, actor identity.User, id string) error
+	IssueOwnToken(ctx context.Context, actor identity.User) (string, error)
+}
+
 type Accounts interface {
 	Sessions
 	Permissions
+	Own
+	Users
+	Roles
 	Record(ctx context.Context, ev identity.AuditEvent) error
+	Audit(ctx context.Context, actor identity.User, limit int) ([]identity.AuditEvent, error)
 }
 
 // Content is what the admin panel reads from the content service.
@@ -60,6 +97,8 @@ type Content interface {
 	Discard(ctx context.Context, typ, id string) (content.Record, error)
 	Singleton(ctx context.Context, typ string) (content.Record, error)
 	Revisions(ctx context.Context, typ, id string) ([]content.Revision, error)
+	Options(ctx context.Context, typ string, q content.OptionQuery) ([]content.Option, error)
+	Count(ctx context.Context, typ string, publicOnly bool, ownedBy string) (content.Counts, error)
 }
 
 // session is the signed-in state a page needs, carried in the request context.
@@ -81,18 +120,60 @@ type handler struct {
 	data     Content
 	trusted  []netip.Addr
 	limiter  *identity.Limiter
+	media    Media
 }
 
 // New returns the admin panel's HTTP handler, mounted under /admin/. trusted lists the proxy
 // addresses whose forwarded client address is believed.
-func New(accounts Accounts, data Content, trusted []netip.Addr) http.Handler {
+func New(accounts Accounts, data Content, trusted []netip.Addr, opts ...Option) http.Handler {
 	h := &handler{accounts: accounts, data: data, trusted: trusted, limiter: webauth.NewSignInLimiter()}
+	for _, o := range opts {
+		o(h)
+	}
 	mux := http.NewServeMux()
-	mux.Handle("GET /admin/assets/", http.StripPrefix("/admin/assets/", http.FileServerFS(ui.Assets())))
+	// Each kit file is its own route, so no asset path can shadow a type's routes such as /admin/{type}/options.
+	assets := ui.Assets()
+	files, err := fs.ReadDir(assets, ".")
+	if err != nil {
+		panic(err)
+	}
+	serveAssets := http.StripPrefix("/admin/assets/", http.FileServerFS(assets))
+	for _, f := range files {
+		mux.Handle("GET /admin/assets/"+f.Name(), serveAssets)
+	}
 	mux.HandleFunc("GET /admin/login", h.loginForm)
 	mux.HandleFunc("POST /admin/login", h.signIn)
 	mux.HandleFunc("POST /admin/logout", h.requireSession(h.logout))
 	mux.HandleFunc("GET /admin/{$}", h.requireSession(h.home))
+	mux.HandleFunc("GET /admin/audit", h.requireSession(h.auditPage))
+	mux.HandleFunc("GET /admin/schema", h.requireSession(h.schemaPage))
+	mux.HandleFunc("GET /admin/search", h.requireSession(h.paletteSearch))
+	mux.HandleFunc("GET /admin/records/{id}/edit", h.requireSession(h.byRecordID(h.redirectToRecord)))
+	mux.HandleFunc("GET /admin/records/{id}/drawer/edit", h.requireSession(h.byRecordID(h.showDrawer)))
+	mux.HandleFunc("POST /admin/records/{id}/drawer/edit", h.requireSession(h.byRecordID(h.saveDrawerFor)))
+	mux.HandleFunc("GET /admin/{type}/options", h.requireSession(h.pickerOptions))
+	mux.HandleFunc("GET /admin/{type}/drawer/new", h.requireSession(h.newDrawer))
+	mux.HandleFunc("POST /admin/{type}/drawer/new", h.requireSession(h.createDrawer))
+	mux.HandleFunc("GET /admin/users", h.requireSession(h.usersPage))
+	mux.HandleFunc("POST /admin/users", h.requireSession(h.createUser))
+	mux.HandleFunc("POST /admin/users/{id}/role", h.requireSession(h.setUserRole))
+	mux.HandleFunc("POST /admin/users/{id}/status", h.requireSession(h.setUserStatus))
+	mux.HandleFunc("POST /admin/users/{id}/password", h.requireSession(h.setUserPassword))
+	mux.HandleFunc("GET /admin/account", h.requireSession(h.accountPage))
+	mux.HandleFunc("POST /admin/account/password", h.requireSession(h.changePassword))
+	mux.HandleFunc("POST /admin/account/tokens", h.requireSession(h.issueOwnToken))
+	mux.HandleFunc("POST /admin/account/tokens/{id}/revoke", h.requireSession(h.revokeOwnToken))
+	mux.HandleFunc("GET /admin/roles", h.requireSession(h.rolesPage))
+	mux.HandleFunc("POST /admin/roles", h.requireSession(h.createRole))
+	mux.HandleFunc("POST /admin/roles/{slug}/delete", h.requireSession(h.deleteRole))
+	mux.HandleFunc("GET /admin/roles/{slug}/types/{type}", h.requireSession(h.roleTypePage))
+	mux.HandleFunc("POST /admin/roles/{slug}/types/{type}", h.requireSession(h.saveRoleType))
+	mux.HandleFunc("GET /admin/users/{id}/tokens", h.requireSession(h.tokensPage))
+	mux.HandleFunc("POST /admin/users/{id}/tokens/{token}/revoke", h.requireSession(h.revokeToken))
+	if h.media != nil {
+		mux.HandleFunc("GET /admin/media/upload", h.requireSession(h.uploadForm))
+		mux.HandleFunc("POST /admin/media/upload", h.requireSession(h.uploadMedia))
+	}
 	mux.Handle("/admin/", http.HandlerFunc(h.typeRoutes))
 	return mux
 }
@@ -156,7 +237,7 @@ func (h *handler) signIn(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) home(w http.ResponseWriter, r *http.Request) {
-	h.page(w, r, http.StatusOK, "Admin", "", homeBody(sessionFrom(r.Context())))
+	h.dashboard(w, r)
 }
 
 // logout ends the session. The CSRF token from the page must match, so another site cannot sign

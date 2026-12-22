@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/identity/identitytest"
 	"github.com/guttenbergovitz/umlaut/internal/identity/memory"
 )
 
@@ -14,7 +15,7 @@ const strong = "a sufficiently long passphrase"
 func newService(t *testing.T) (*identity.Service, *memory.Repo) {
 	t.Helper()
 	repo := memory.New()
-	return identity.NewService(repo), repo
+	return identitytest.Service(repo), repo
 }
 
 func TestBootstrapCreatesTheFirstAdminOnce(t *testing.T) {

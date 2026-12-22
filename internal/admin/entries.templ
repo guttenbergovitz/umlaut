@@ -1,0 +1,49 @@
+package admin
+
+import (
+	"github.com/guttenbergovitz/umlaut/internal/schema"
+	"github.com/guttenbergovitz/umlaut/internal/ui"
+)
+
+// structuredInput renders a group or blocks field: its entries in order, each with its controls.
+// The entry buttons post the whole form to the operation route with op set, so the entries are
+// kept while they change, without any script.
+templ structuredInput(s structuredView, opPath string) {
+	<fieldset class="structured" data-field={ s.Name }>
+		<legend>{ s.Caption }</legend>
+		if len(s.Errors) > 0 {
+			@ui.ValidationAlert(s.Errors)
+		}
+		for _, e := range s.Entries {
+			<div class="entry">
+				<input type="hidden" name={ e.Prefix + ".__present" } value="1"/>
+				if s.Kind == schema.Blocks {
+					<label class="field-label" for={ e.Prefix + ".type" }>Block</label>
+					<select class="ui-select" id={ e.Prefix + ".type" } name={ e.Prefix + ".type" } disabled?={ s.ReadOnly }>
+						for _, b := range e.Blocks {
+							<option value={ b } selected?={ b == e.Type }>{ b }</option>
+						}
+					</select>
+					if !s.ReadOnly {
+						@ui.ActionButton(ui.ActionButtonProps{Label: "Change block", Variant: ui.ButtonSecondary, Name: "op", Value: e.Retype, FormAction: opPath})
+					}
+				}
+				for _, f := range e.Fields {
+					@editorInput(f)
+				}
+				if s.Repeatable && !s.ReadOnly {
+					if !e.First {
+						@ui.ActionButton(ui.ActionButtonProps{Label: "Up", Variant: ui.ButtonSecondary, Name: "op", Value: e.Up, FormAction: opPath})
+					}
+					if !e.Last {
+						@ui.ActionButton(ui.ActionButtonProps{Label: "Down", Variant: ui.ButtonSecondary, Name: "op", Value: e.Down, FormAction: opPath})
+					}
+					@ui.ActionButton(ui.ActionButtonProps{Label: "Remove", Variant: ui.ButtonDanger, Name: "op", Value: e.Remove, FormAction: opPath})
+				}
+			</div>
+		}
+		if s.Repeatable && !s.ReadOnly {
+			@ui.ActionButton(ui.ActionButtonProps{Label: "Add entry", Variant: ui.ButtonPrimary, Name: "op", Value: "add:" + s.Name, FormAction: opPath, Disabled: !s.CanAdd})
+		}
+	</fieldset>
+}

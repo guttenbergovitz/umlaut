@@ -2,42 +2,22 @@ package httpapi
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
 )
 
-// The routes the handler serves. The test fails when one is missing from the
-// OpenAPI contract, so the contract cannot fall behind the code (ADR 0002).
-var servedRoutes = []struct{ method, path string }{
-	{"get", "/api/v1/{type}"},
-	{"post", "/api/v1/{type}"},
-	{"get", "/api/v1/{type}/{id}"},
-	{"put", "/api/v1/{type}/{id}"},
-	{"post", "/api/v1/{type}/{id}/publish"},
-	{"post", "/api/v1/{type}/{id}/unpublish"},
-	{"post", "/api/v1/{type}/{id}/discard"},
-	{"get", "/api/v1/{type}/{id}/revisions"},
-	{"post", "/api/v1/{type}/{id}/revisions/{seq}/restore"},
-	{"post", "/api/v1/auth/token"},
-	{"post", "/api/v1/admin/session"},
-	{"get", "/api/v1/admin/session"},
-	{"delete", "/api/v1/admin/session"},
-	{"get", "/api/v1/audit"},
-	{"get", "/api/v1/{type}/singleton"},
-	{"delete", "/api/v1/{type}/{id}"},
-	{"get", "/api/v1/users/{id}/tokens"},
-	{"delete", "/api/v1/tokens/{id}"},
-	{"post", "/api/v1/users"},
-	{"get", "/api/v1/users"},
-	{"put", "/api/v1/users/{id}/role"},
-	{"put", "/api/v1/users/{id}/status"},
-	{"post", "/api/v1/roles"},
-	{"get", "/api/v1/roles"},
-	{"delete", "/api/v1/roles/{role}"},
-	{"get", "/api/v1/roles/{role}/types/{type}"},
-	{"put", "/api/v1/roles/{role}/types/{type}/grants/{action}"},
-	{"put", "/api/v1/roles/{role}/types/{type}/fields/{field}"},
+// servedRoutes is every route the handler registers, read from the same table the router uses,
+// so the contract check cannot drift from the router (ADR 0002).
+func servedRoutes() []struct{ method, path string } {
+	h := &handler{}
+	var out []struct{ method, path string }
+	for _, r := range h.routes() {
+		method, path, _ := strings.Cut(r.Pattern, " ")
+		out = append(out, struct{ method, path string }{strings.ToLower(method), path})
+	}
+	return out
 }
 
 func TestOpenAPIContract_DocumentsEveryServedRoute(t *testing.T) {
@@ -55,7 +35,7 @@ func TestOpenAPIContract_DocumentsEveryServedRoute(t *testing.T) {
 	if doc.OpenAPI == "" {
 		t.Fatal("openapi.yaml has no openapi version field")
 	}
-	for _, r := range servedRoutes {
+	for _, r := range servedRoutes() {
 		ops, ok := doc.Paths[r.path]
 		if !ok {
 			t.Errorf("path %s is served but not documented", r.path)

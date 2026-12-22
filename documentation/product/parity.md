@@ -17,13 +17,13 @@ item is refined with its acceptance criteria before work starts.
 - [x] Repeatable collection fields with ordered nested entries (one level, objects), with max_items
 - [x] Typed block fields (ordered blocks, each with its own fields; one level, no nested blocks)
 - [x] Relation fields with declared target types (single or multiple references, checked on write)
-- [ ] Filtered choices in relation pickers
-- [ ] Inline creation and editing of related records
+- [x] Filtered choices in relation pickers (equality filter on a relation, checked on save and in pickers; ADR 0024)
+- [x] Inline creation and editing of related records for single choices, in the drawer (ADR 0025); multiple choices still create inside the form
 - [x] Refuse deletion of a record that is referenced (409, names the first blocker)
 - [x] Singleton records (for example site settings): at most one record, atomic create, GET /api/v1/{type}/singleton
 - [x] Taxonomies and optional hierarchical vocabularies, assigned through relations (flat and hierarchical; loops refused)
 - [x] Record labels: collection label as a field or {field} pattern, then title, name, ID
-- [ ] Reference pickers and list labels over an options route (up to 50 matches, by label or ID)
+- [x] Reference pickers and list labels over an options route (up to 50 matches, by label or ID)
 - [ ] Field labels, help text and editor visibility
 - [ ] Field placement and derived defaults
 - [x] Slug generation from a source field (ASCII words; suffix -2, -3 on collision; explicit slugs kept)
@@ -56,10 +56,13 @@ item is refined with its acceptance criteria before work starts.
 
 ## 4. Media
 
-- [ ] Media library with uploads, original files and metadata (title, alt text, focal point)
-- [ ] Non-destructive crop box
-- [ ] Derivative images from presets, with stable URLs
-- [ ] Derivative generation safe under concurrent requests
+- [x] Media library with uploads, original files and metadata (title, alt text, focal point, validated to [0, 1])
+- [x] Non-destructive crop box (ADR 0028)
+- [x] Derivative images from presets, with stable URLs (ADR 0027)
+- [x] Derivative generation safe under concurrent requests (ADR 0026, single flight and bounded slots)
+- [x] Media library as a card grid with thumbnails, status and size, table on request (ADR 0029)
+- [x] Editor preview with focal point and crop controls, file facts and public URL (ADR 0029)
+- [x] Read-only file fields in the media editor, and submit-on-choice upload (ADR 0029)
 - [ ] Low-quality placeholder preset
 - [ ] File and image fields that reference the library
 - [ ] Inline upload and picker inside editorial fields

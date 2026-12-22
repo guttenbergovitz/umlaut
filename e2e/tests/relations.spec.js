@@ -1,0 +1,59 @@
+import { test, expect } from '@playwright/test';
+import { signIn, uniqueTitle } from './helpers.js';
+
+test('an article picks an author and keeps the choice after saving', async ({ page }) => {
+  await signIn(page);
+  const author = uniqueTitle('Author');
+  await page.goto('/admin/authors/new');
+  await page.locator('input[name="name"]').fill(author);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/authors\/[^/]+$/);
+
+  await page.goto('/admin/articles/new');
+  await page.locator('input[name="title"]').fill(uniqueTitle('Picked'));
+  const picker = page.locator('[data-reference-picker][data-reference-type="authors"]');
+  await picker.locator('.reference-search').fill(author);
+  await picker.locator('[role=option]', { hasText: author }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/articles\/[^/]+$/);
+  await expect(page.locator('[data-reference-picker][data-reference-type="authors"] .reference-search')).toHaveValue(author);
+});
+
+test('an author can be created in the drawer and selected while the article keeps its unsaved title', async ({ page }) => {
+  await signIn(page);
+  const author = uniqueTitle('Inline');
+  await page.goto('/admin/articles/new');
+  const title = uniqueTitle('Draft with inline author');
+  await page.locator('input[name="title"]').fill(title);
+  await page.locator('[data-reference-picker][data-reference-type="authors"] .reference-inline-action', { hasText: 'New' }).click();
+  const drawer = page.locator('dialog[data-record-drawer]');
+  await expect(drawer).toBeVisible();
+  await drawer.locator('input[name="name"]').fill(author);
+  await drawer.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page.locator('input[name="title"]')).toHaveValue(title);
+  await expect(page.locator('[data-reference-picker][data-reference-type="authors"] .reference-search')).toHaveValue(author);
+});
+
+test('a chosen author is edited in the drawer and the picker shows the new name', async ({ page }) => {
+  await signIn(page);
+  const author = uniqueTitle('Editable');
+  const renamed = uniqueTitle('Renamed');
+  await page.goto('/admin/authors/new');
+  await page.locator('input[name="name"]').fill(author);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/authors\/[^/]+$/);
+
+  await page.goto('/admin/articles/new');
+  const picker = page.locator('[data-reference-picker][data-reference-type="authors"]');
+  await picker.locator('.reference-search').fill(author);
+  await picker.locator('[role=option]', { hasText: author }).click();
+  await picker.locator('.reference-inline-action', { hasText: 'Edit' }).click();
+  const drawer = page.locator('dialog[data-record-drawer]');
+  await expect(drawer).toBeVisible();
+  await expect(drawer.locator('input[name="name"]')).toHaveValue(author);
+  await drawer.locator('input[name="name"]').fill(renamed);
+  await drawer.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(drawer).toBeHidden();
+  await expect(picker.locator('.reference-search')).toHaveValue(renamed);
+});

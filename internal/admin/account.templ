@@ -1,0 +1,35 @@
+package admin
+
+import "github.com/guttenbergovitz/umlaut/internal/ui"
+
+templ accountBody(v accountView) {
+	@ui.Panel(ui.PanelProps{ID: "account-password", Title: "Change password", Body: accountPasswordForm(v)})
+	@ui.Panel(ui.PanelProps{ID: "account-tokens", Title: "My tokens", Body: accountTokens(v)})
+}
+
+templ accountPasswordForm(v accountView) {
+	if v.Alert != "" {
+		@ui.Alert(ui.AlertProps{Message: v.Alert})
+	}
+	<form method="post" action="/admin/account/password" class="account-password">
+		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		@ui.TextField(ui.TextFieldProps{ID: "current", Caption: "Current password", Type: "password", Required: true})
+		@ui.TextField(ui.TextFieldProps{ID: "new", Caption: "New password", Type: "password", Required: true})
+		@ui.Button(ui.ButtonProps{Label: "Change password", Variant: ui.ButtonPrimary, Submit: true})
+	</form>
+	<p>Changing the password signs you out everywhere.</p>
+}
+
+templ accountTokens(v accountView) {
+	if v.NewToken != "" {
+		<div class="new-token" role="status">
+			<p>Copy this token now. It is shown once and cannot be retrieved later.</p>
+			<code data-token={ v.NewToken }>{ v.NewToken }</code>
+		</div>
+	}
+	<form method="post" action="/admin/account/tokens" class="account-issue">
+		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		@ui.Button(ui.ButtonProps{Label: "Issue token", Variant: ui.ButtonPrimary, Symbol: "plus", Submit: true})
+	</form>
+	@ui.DataTable(ui.TableProps{Class: "ui-table", Headers: []string{"Token", "Issued", "State", ""}, Body: tokenRows(tokensView{CSRF: v.CSRF, Rows: v.Rows})})
+}
