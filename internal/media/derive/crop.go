@@ -24,7 +24,7 @@ func cropSource(src []byte, c Rect) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", gorklet.ErrUnsupportedMedia, err)
 	}
-	if err := CheckSourcePixels(cfg.Width, cfg.Height); err != nil {
+	if err = CheckSourcePixels(cfg.Width, cfg.Height); err != nil {
 		return nil, err
 	}
 	img, _, err := image.Decode(bytes.NewReader(src))
