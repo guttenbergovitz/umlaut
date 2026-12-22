@@ -73,6 +73,17 @@ templ TextField(p TextFieldProps) {
 	</div>
 }
 
+// FileField renders a labelled file input. Help is linked to it, as for TextField.
+templ FileField(p FileFieldProps) {
+	<div class={ "field" + p.Classes }>
+		<label class="field-label" for={ p.ID }>{ p.Caption }</label>
+		<input type="file" id={ p.ID } name={ p.ID } accept={ p.Accept } class="ui-input" required?={ p.Required } aria-describedby={ describedBy(p.ID, p.Help, nil) }/>
+		if p.Help != "" {
+			<p class="field-note field-help" id={ p.ID + "-help" }>{ p.Help }</p>
+		}
+	</div>
+}
+
 // StatGrid renders a strip of read-only figures, as the reference's KPI strip does.
 templ StatGrid(p StatGridProps) {
 	<section class="ui-stat-grid" aria-label={ p.Label }>

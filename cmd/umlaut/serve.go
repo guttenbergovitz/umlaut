@@ -96,17 +96,17 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	}
 	svc := content.NewService(model, repo)
 	api := httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN"), httpapi.TrustedProxies(proxies...))
-	mux := http.NewServeMux()
-	mux.Handle("/admin/", admin.New(ids, svc, proxies))
-	if getenv("UMLAUT_CATALOGUE") == "1" {
-		mux.Handle("GET /dev/catalogue", catalogueHandler())
-	}
-	mux.Handle("/", api)
 	mediaSvc, err := newMedia(getenv, svc)
 	if err != nil {
 		cleanup()
 		return app{}, err
 	}
+	mux := http.NewServeMux()
+	mux.Handle("/admin/", admin.New(ids, svc, proxies, admin.WithMedia(mediaSvc)))
+	if getenv("UMLAUT_CATALOGUE") == "1" {
+		mux.Handle("GET /dev/catalogue", catalogueHandler())
+	}
+	mux.Handle("/", api)
 	mux.Handle("GET /media/", mediaSvc.Handler())
 	return app{addr: *addr, handler: mux, cleanup: cleanup, media: mediaSvc}, nil
 }

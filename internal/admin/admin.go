@@ -120,12 +120,16 @@ type handler struct {
 	data     Content
 	trusted  []netip.Addr
 	limiter  *identity.Limiter
+	media    Media
 }
 
 // New returns the admin panel's HTTP handler, mounted under /admin/. trusted lists the proxy
 // addresses whose forwarded client address is believed.
-func New(accounts Accounts, data Content, trusted []netip.Addr) http.Handler {
+func New(accounts Accounts, data Content, trusted []netip.Addr, opts ...Option) http.Handler {
 	h := &handler{accounts: accounts, data: data, trusted: trusted, limiter: webauth.NewSignInLimiter()}
+	for _, o := range opts {
+		o(h)
+	}
 	mux := http.NewServeMux()
 	// Each kit file is its own route, so no asset path can shadow a type's routes such as /admin/{type}/options.
 	assets := ui.Assets()
@@ -166,6 +170,10 @@ func New(accounts Accounts, data Content, trusted []netip.Addr) http.Handler {
 	mux.HandleFunc("POST /admin/roles/{slug}/types/{type}", h.requireSession(h.saveRoleType))
 	mux.HandleFunc("GET /admin/users/{id}/tokens", h.requireSession(h.tokensPage))
 	mux.HandleFunc("POST /admin/users/{id}/tokens/{token}/revoke", h.requireSession(h.revokeToken))
+	if h.media != nil {
+		mux.HandleFunc("GET /admin/media/upload", h.requireSession(h.uploadForm))
+		mux.HandleFunc("POST /admin/media/upload", h.requireSession(h.uploadMedia))
+	}
 	mux.Handle("/admin/", http.HandlerFunc(h.typeRoutes))
 	return mux
 }
