@@ -20,6 +20,9 @@ func serveFrom(t *testing.T, env func(string) string, path string) *httptest.Res
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := app.media.Publish(context.Background(), rec.ID); err != nil {
+		t.Fatal(err)
+	}
 	got := httptest.NewRecorder()
 	app.handler.ServeHTTP(got, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/media/"+rec.ID+path, nil))
 	return got

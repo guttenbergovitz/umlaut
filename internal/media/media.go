@@ -105,6 +105,9 @@ func sniff(data []byte) (kind, error) {
 	if err != nil {
 		return kind{}, ErrUnsupportedType
 	}
+	if err := derive.CheckSourcePixels(cfg.Width, cfg.Height); err != nil {
+		return kind{}, err
+	}
 	switch format {
 	case "png":
 		return kind{"image/png", "png", cfg.Width, cfg.Height}, nil
@@ -170,12 +173,12 @@ func (s *Service) Upload(ctx context.Context, owner, title, filename string, dat
 		_ = s.content.Delete(ctx, schema.MediaType, rec.ID)
 		return content.Record{}, fmt.Errorf("store original: %w", perr)
 	}
-	published, err := s.content.Publish(ctx, schema.MediaType, rec.ID)
-	if err != nil {
-		_ = s.content.Delete(ctx, schema.MediaType, rec.ID)
-		return content.Record{}, err
-	}
-	return published, nil
+	return rec, nil
+}
+
+// Publish makes an uploaded media record public, so its original and derivatives are served to everyone.
+func (s *Service) Publish(ctx context.Context, id string) (content.Record, error) {
+	return s.content.Publish(ctx, schema.MediaType, id)
 }
 
 // Handler serves GET /media/{id}/original.{ext} for published records, and nothing else.

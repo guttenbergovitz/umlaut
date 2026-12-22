@@ -50,6 +50,9 @@ func buildServer(args []string, getenv func(string) string) (string, http.Handle
 }
 
 func buildApp(args []string, getenv func(string) string) (app, error) {
+	if err := checkAdminToken(getenv("UMLAUT_ADMIN_TOKEN")); err != nil {
+		return app{}, err
+	}
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	schemaPath := fs.String("schema", "", "path to the content model YAML (required)")
 	addr := fs.String("addr", "127.0.0.1:3000", "address to listen on")
@@ -173,6 +176,19 @@ func gateModel(store *sqlitestore.Store, model *schema.Model, data []byte, accep
 		}
 	}
 	return store.SaveAppliedModel(ctx, data)
+}
+
+// minAdminTokenLength is the shortest administrator token the server accepts. A shorter token can be
+// guessed with bearer requests, so the server refuses to start with one.
+const minAdminTokenLength = 32
+
+// checkAdminToken refuses an administrator token shorter than minAdminTokenLength. An empty token is
+// allowed: it disables writes.
+func checkAdminToken(token string) error {
+	if token != "" && len(token) < minAdminTokenLength {
+		return fmt.Errorf("UMLAUT_ADMIN_TOKEN must be at least %d characters, or unset to disable writes", minAdminTokenLength)
+	}
+	return nil
 }
 
 // runServe starts the HTTP server and blocks until it stops.

@@ -91,7 +91,7 @@ func TestUploadPage_RendersAMultipartFormWithCSRF(t *testing.T) {
 	}
 }
 
-func TestUpload_StoresAPublishedRecordAndRedirectsToIt(t *testing.T) {
+func TestUpload_StoresADraftAndRedirectsToIt(t *testing.T) {
 	e := newMediaEnv(t)
 	cookie := signIn(t, e, "root")
 	csrf := csrfOf(t, e, cookie)
@@ -104,9 +104,12 @@ func TestUpload_StoresAPublishedRecordAndRedirectsToIt(t *testing.T) {
 		t.Fatalf("redirect = %q, want the new record's page", loc)
 	}
 	id := strings.TrimPrefix(loc, "/admin/media/")
-	got, err := e.svc.Get(context.Background(), "media", id, true)
+	got, err := e.svc.Get(context.Background(), "media", id, false)
 	if err != nil {
-		t.Fatalf("published record missing: %v", err)
+		t.Fatalf("draft record missing: %v", err)
+	}
+	if got.Published {
+		t.Error("uploaded record is published, want a draft")
 	}
 	if got.Data["mime"] != "image/png" {
 		t.Errorf("mime = %v, want image/png", got.Data["mime"])
