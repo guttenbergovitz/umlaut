@@ -1,6 +1,6 @@
 # 0025 Inline editing of related records
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
 
 ## Context
@@ -34,14 +34,21 @@ revisions and publication lifecycles, and validation errors from both share one 
 
 ## Decision
 
-Proposed: Option B. A reference picker offers "Create new" and "Edit" for a selected record when the
+Accepted: Option B. A reference picker offers "Create new" and "Edit" for a selected record when the
 viewer may create or change the target type. The action loads the target's editor form into a drawer.
 A successful save closes the drawer and updates the picker's label, without touching the host form's
 unsaved values. In-form creation (Option A, as it is today) is retired once the drawer ships, and its
 tests move with it.
 
-This decision needs the owner's confirmation before implementation, because it replaces a working,
-tested interaction.
+Rollout, in this order:
+
+1. Edit an existing related record in the drawer. Nothing exists for this today.
+2. Move creation into the drawer. The in-form creation stays until the drawer passes the same tests,
+   then its code and tests are removed.
+
+The drawer must show what a save did to the host: after a related save the message reads that the
+related record is saved and the host is not. Closing a drawer with unsaved changes asks first. The
+drawer traps focus, closes on Escape and returns focus to the picker.
 
 ## Consequences
 
