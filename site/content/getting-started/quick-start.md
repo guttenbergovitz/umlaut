@@ -27,5 +27,3 @@ curl localhost:3000/api/v1/articles/00000001
 ```
 
 Without `--db`, records live in memory and are lost when the process stops. Without `UMLAUT_ADMIN_TOKEN`, REST writes are disabled. The admin panel does not use the token.
-
-Next: [the content model](../../guide/content-model/).

@@ -1,21 +1,11 @@
 <!doctype html>
-<html lang="{{ .Site.Language.Lang }}">
+<html lang="en-GB">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ if .IsHome }}{{ .Site.Title }}{{ else }}{{ .Title }} · {{ .Site.Title }}{{ end }}</title>
-  <meta name="description" content="{{ with .Description }}{{ . }}{{ else }}{{ .Site.Params.description }}{{ end }}">
-  <link rel="stylesheet" href="{{ "css/site.css" | relURL }}">
+  {{- partial "head.html" . -}}
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="{{ .Site.Home.RelPermalink }}">{{ .Site.Title }}</a>
-    <nav aria-label="Main">
-      {{ range .Site.Menus.main }}<a href="{{ .URL | relURL }}">{{ .Name }}</a>{{ end }}
-      <a href="{{ .Site.Params.repo }}">Source</a>
-    </nav>
-  </header>
-  <main>{{ block "main" . }}{{ end }}</main>
-  <footer class="site-footer">{{ .Site.Copyright }}</footer>
+  {{- partial "header.html" . -}}
+  {{- block "layout" . }}{{ end -}}
+  {{- partial "footer.html" . -}}
 </body>
 </html>

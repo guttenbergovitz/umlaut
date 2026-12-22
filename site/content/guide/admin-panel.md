@@ -26,5 +26,3 @@ The panel shows only the types and records your role allows. A field can be hidd
 - **Dashboard**: counts per type, with a list of records that need attention.
 - **Schema**: the content model, read-only.
 - **Command palette**: type to jump to a type or record.
-
-Next: [relations](../relations/).

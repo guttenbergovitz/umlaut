@@ -14,5 +14,3 @@ bin/umlaut --version
 ```
 
 `task build` writes `bin/umlaut`. `bin/umlaut --version` prints the release version.
-
-Next: [quick start](../quick-start/).
