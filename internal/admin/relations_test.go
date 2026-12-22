@@ -91,22 +91,22 @@ func TestRelation_DeletedTargetIsRefused(t *testing.T) {
 	}
 }
 
-func TestRelation_SearchFiltersButKeepsTheSelection(t *testing.T) {
+// A single choice is the reference picker (ADR 0025): the stored record is its hidden value and its
+// label is in the labels block, so it stays chosen without a search. Search runs in the picker.
+func TestRelation_SingleChoiceKeepsTheStoredRecordWithoutASearch(t *testing.T) {
 	e := newRelationsEnv(t)
 	ana := makeAuthor(t, e, "Ana")
-	makeAuthor(t, e, "Ben")
 	rec, err := e.svc.Create(context.Background(), "articles", map[string]any{"title": "T", "author": ana})
 	if err != nil {
 		t.Fatal(err)
 	}
 	cookie := signIn(t, e, "root")
-	csrf := csrfFrom(t, e.do(t, "GET", "/admin/articles/"+rec.ID, nil, cookie).Body.String())
-	got := e.do(t, "POST", "/admin/articles/"+rec.ID+"/edit", url.Values{"csrf_token": {csrf}, "op": {"search:author"}, "author_search": {"Ben"}, "author": {ana}}, cookie).Body.String()
-	if !strings.Contains(optionOf(got, ana), "selected") {
-		t.Errorf("the stored author must stay selected even when search does not match it")
+	page := e.do(t, "GET", "/admin/articles/"+rec.ID, nil, cookie).Body.String()
+	if !strings.Contains(page, `data-reference-picker`) || !strings.Contains(page, `name="author" value="`+ana+`"`) {
+		t.Errorf("single choice is not the reference picker holding the stored author")
 	}
-	if !strings.Contains(got, ">Ben<") {
-		t.Errorf("search for Ben should offer Ben")
+	if !strings.Contains(page, `data-reference-labels>{"`+ana+`":"Ana"}`) {
+		t.Errorf("labels block does not name the stored author: %s", page)
 	}
 }
 
@@ -169,32 +169,14 @@ func TestRelation_UnreadableTargetKeepsItsStoredChoice(t *testing.T) {
 	}
 }
 
-func TestRelation_InlineCreateSelectsTheNewRecord(t *testing.T) {
+// Creating a related record from a single choice is the drawer's New action (ADR 0025), not a block
+// inside the form; the drawer's create is tested in drawer_test.go.
+func TestRelation_SingleChoiceHasNoInFormCreation(t *testing.T) {
 	e := newRelationsEnv(t)
-	ctx := context.Background()
 	cookie := signIn(t, e, "root")
-	csrf := csrfFrom(t, e.do(t, "GET", "/admin/articles/new", nil, cookie).Body.String())
-	before, _ := e.svc.Options(ctx, "authors", content.OptionQuery{})
-	form := url.Values{"csrf_token": {csrf}, "title": {"Unsaved draft"}, "author__new.name": {"Cara"}, "op": {"create:author"}}
-	got := e.do(t, "POST", "/admin/articles/new/edit", form, cookie)
-	if got.Code != http.StatusOK {
-		t.Fatalf("inline create = %d, want 200 unsaved: %s", got.Code, got.Body.String())
-	}
-	after, _ := e.svc.Options(ctx, "authors", content.OptionQuery{})
-	if len(after) != len(before)+1 {
-		t.Fatalf("authors = %d, want one more than %d", len(after), len(before))
-	}
-	var cara string
-	for _, o := range after {
-		if o.Label == "Cara" {
-			cara = o.ID
-		}
-	}
-	if opt := optionOf(got.Body.String(), cara); !strings.Contains(opt, "selected") {
-		t.Errorf("new author %q not selected: %q", cara, opt)
-	}
-	if !strings.Contains(got.Body.String(), `value="Unsaved draft"`) {
-		t.Errorf("unsaved title lost when the new author was created")
+	page := e.do(t, "GET", "/admin/articles/new", nil, cookie).Body.String()
+	if strings.Contains(page, `author__new.`) {
+		t.Error("single choice still creates inside the form; it moves to the drawer")
 	}
 }
 

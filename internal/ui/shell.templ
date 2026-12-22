@@ -61,6 +61,13 @@ templ shellBody(p ShellProps) {
 		</div>
 	</div>
 	@templ.Raw(commandPaletteHTML)
+	<dialog class="record-drawer" data-record-drawer aria-labelledby="record-drawer-title">
+		<header class="record-drawer-head">
+			<h2 id="record-drawer-title" class="record-drawer-title">Related record</h2>
+			<form method="dialog"><button class="ui-button ui-button-secondary" value="close">Close</button></form>
+		</header>
+		<div class="record-drawer-body" data-record-drawer-content></div>
+	</dialog>
 }
 
 templ navLink(l NavLink) {

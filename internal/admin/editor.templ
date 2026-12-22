@@ -7,6 +7,7 @@ import (
 
 // editorBody is the record form inside its panel.
 templ editorBody(v editorView) {
+	@templ.Raw(v.labelsScript())
 	@ui.Panel(ui.PanelProps{ID: "editor", Title: v.Heading, Body: editorPanel(v)})
 }
 
@@ -47,7 +48,7 @@ templ editorPanel(v editorView) {
 }
 
 templ editorForm(v editorView) {
-	<form method="post" action={ templ.SafeURL(v.Path) } class="editor-form">
+	<form method="post" action={ templ.SafeURL(v.Path) } class="editor-form" data-drawer-form?={ v.Drawer }>
 		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
 		if v.Saveable && v.OpPath != "" {
 			<button type="submit" name="op" value="refresh" formaction={ templ.SafeURL(v.OpPath) } formnovalidate hidden></button>
