@@ -52,3 +52,4 @@ Routine implementation choices do not need one.
 | 0034 | GraphQL alongside REST | Accepted |
 | 0035 | Webhooks and delivery history | Accepted |
 | 0036 | Full-text search | Accepted |
+| 0037 | Content export and projections | Accepted |
