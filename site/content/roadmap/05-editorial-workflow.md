@@ -1,6 +1,6 @@
 ---
 title: "Editorial workflow"
-description: "6 of 17 done."
+description: "7 of 17 done."
 weight: 50
 stage: "2"
 ---
@@ -9,7 +9,7 @@ stage: "2"
 
 
 - [x] Draft and published states; publish and unpublish
-- [ ] Changes made after publication stay as draft until published (not yet: an edit changes the live record at once)
+- [x] Changes made after publication stay as draft until published
 - [x] Revision history on every write
 - [x] Restore an earlier revision (recorded as a new revision)
 - [x] Discard changes made after the last publication

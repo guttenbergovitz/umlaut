@@ -43,8 +43,17 @@ type Record struct {
 	Type      string
 	Data      map[string]any
 	Published bool
+	// Live is the data a public reader sees: the draft as it was at the last publish (ADR 0050).
+	// It is nil when the record is not published.
+	Live map[string]any
 	// CreatedBy is the ID of the user who created the record; empty when no user did.
 	CreatedBy string
+}
+
+// public is the record as a public reader sees it: its live version in place of the draft.
+func (r Record) public() Record {
+	r.Data = r.Live
+	return r
 }
 
 // Repository stores records. Implementations must be safe for concurrent use and

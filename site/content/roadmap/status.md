@@ -12,7 +12,7 @@ weight: 5
 | Rich content | 4 | 0 | 8 | 0% |
 | Localisation | 3 | 0 | 5 | 0% |
 | Media | 2 | 7 | 12 | 58% |
-| Editorial workflow | 2 | 6 | 17 | 35% |
+| Editorial workflow | 2 | 7 | 17 | 41% |
 | Access and administration | 1 | 13 | 22 | 59% |
 | Delivery | 3 | 1 | 14 | 7% |
 | Integrations and operations | 5 | 0 | 16 | 0% |
@@ -48,9 +48,9 @@ The first open items of every area, in the order of the parity list. Items that 
 
 ### Editorial workflow
 
-- Changes made after publication stay as draft until published (not yet: an edit changes the live record at once)
 - First and last publication times on each record, as RFC 3339 timestamps
 - Optimistic concurrency: refuse a save over a newer version
+- Scheduled publication and expiry
 
 ### Access and administration
 
