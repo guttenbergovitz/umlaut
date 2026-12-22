@@ -44,11 +44,14 @@ templ editorPanel(v editorView) {
 			}
 		</div>
 	}
+	if v.Media != nil {
+		@mediaPreview(*v.Media)
+	}
 	@editorForm(v)
 }
 
 templ editorForm(v editorView) {
-	<form method="post" action={ templ.SafeURL(v.Path) } class="editor-form" data-drawer-form?={ v.Drawer }>
+	<form method="post" action={ templ.SafeURL(v.Path) } class="editor-form" data-editor-form data-drawer-form?={ v.Drawer }>
 		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
 		if v.Saveable && v.OpPath != "" {
 			<button type="submit" name="op" value="refresh" formaction={ templ.SafeURL(v.OpPath) } formnovalidate hidden></button>

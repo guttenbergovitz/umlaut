@@ -22,6 +22,8 @@ type Media interface {
 	Purge(mediaID string) error
 	// ServeAdmin serves an original or a preset of a record to an editor who may read it (ADR 0029).
 	ServeAdmin(w http.ResponseWriter, r *http.Request, id, file string)
+	// ThumbnailPath is where the lists show a record's thumbnail, or empty for a file that is not an image.
+	ThumbnailPath(ctx context.Context, id string) (string, error)
 }
 
 // Option configures the panel.

@@ -55,6 +55,8 @@ type FileFieldProps struct {
 	Classes  string
 	Help     string
 	Required bool
+	// SubmitOnChoice makes the form send as soon as a file is chosen (the media upload, ADR 0049).
+	SubmitOnChoice bool
 }
 
 type TextFieldProps struct {

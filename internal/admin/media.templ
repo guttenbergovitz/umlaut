@@ -22,7 +22,7 @@ templ uploadForm(v uploadView) {
 	<form method="post" action={ templ.SafeURL(v.Path) } enctype="multipart/form-data" class="media-upload">
 		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
 		@ui.TextField(ui.TextFieldProps{ID: "title", Caption: "Title", Type: "text", Value: v.Title, Required: true})
-		@ui.FileField(ui.FileFieldProps{ID: "file", Caption: "File", Accept: "image/jpeg,image/png,image/gif,image/webp,image/avif,image/svg+xml,application/pdf", Required: true, Help: "JPEG, PNG, GIF, WebP, AVIF, SVG or PDF. The type is read from the file's content, not its name."})
+		@ui.FileField(ui.FileFieldProps{ID: "file", Caption: "File", Accept: "image/jpeg,image/png,image/gif,image/webp,image/avif,image/svg+xml,application/pdf", Required: true, SubmitOnChoice: true, Help: "JPEG, PNG, GIF, WebP, AVIF, SVG or PDF. The type is read from the file's content, not its name."})
 		@ui.Button(ui.ButtonProps{Label: "Upload", Variant: ui.ButtonPrimary, Symbol: "upload", Submit: true})
 	</form>
 }

@@ -39,9 +39,6 @@ var derivativeFormats = map[string]string{"webp": "image/webp", "jpg": "image/jp
 // have derivatives.
 var originalExt = map[string]string{"image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp"}
 
-// variantCache is the public caching of a derivative: an hour, like an original.
-const variantCache = "public, max-age=3600"
-
 // serveDerivative answers /media/{id}/{preset}.{ext} for a published raster. The variant is built by
 // the deriver, which caches it on disk; the response carries an ETag so a repeat request can get 304.
 func (s *Service) serveDerivative(w http.ResponseWriter, r *http.Request, id, preset, format string, a access) {

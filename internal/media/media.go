@@ -202,7 +202,50 @@ func (s *Service) publicFile(w http.ResponseWriter, r *http.Request) {
 // ServeAdmin answers the same files for an editor, drafts included. The caller checks that the editor
 // may read the record (ADR 0029).
 func (s *Service) ServeAdmin(w http.ResponseWriter, r *http.Request, id, file string) {
+	if file == "original" {
+		// The editor's preview asks for the bare name; the stored format decides the extension.
+		rec, err := s.content.Get(r.Context(), schema.MediaType, id, false)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		mime, _ := rec.Data["mime"].(string)
+		ext, ok := storedExt[mime]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		file = "original." + ext
+	}
 	s.serveFile(w, r, id, file, access{publicOnly: false, cache: "private, no-store"})
+}
+
+// storedExt is the extension each accepted type is served under.
+var storedExt = map[string]string{
+	"image/jpeg":      "jpg",
+	"image/png":       "png",
+	"image/gif":       "gif",
+	"image/webp":      "webp",
+	"image/avif":      "avif",
+	"image/svg+xml":   "svg",
+	"application/pdf": "pdf",
+}
+
+// ThumbnailPath is where the media lists show a record: its thumb preset when the deployment has one
+// and the file is not an SVG, otherwise its original. Files that are not images have none.
+func (s *Service) ThumbnailPath(ctx context.Context, id string) (string, error) {
+	rec, err := s.content.Get(ctx, schema.MediaType, id, false)
+	if err != nil {
+		return "", err
+	}
+	mime, _ := rec.Data["mime"].(string)
+	if !strings.HasPrefix(mime, "image/") {
+		return "", nil
+	}
+	if mime != "image/svg+xml" && s.deriver != nil && s.deriver.HasPreset("thumb") {
+		return "/admin/media/" + id + "/thumb.webp", nil
+	}
+	return "/admin/media/" + id + "/original", nil
 }
 
 // serveFile serves an original or a derivative of the record id, as the access allows.
@@ -254,4 +297,14 @@ func matches(mime, ext string) bool {
 		return ext == "svg"
 	}
 	return false
+}
+
+// PublicPath is the URL of a record's original, as the public route serves it, or empty for a type
+// the uploads do not accept.
+func PublicPath(id, mime string) string {
+	ext, ok := storedExt[mime]
+	if !ok {
+		return ""
+	}
+	return "/media/" + id + "/original." + ext
 }

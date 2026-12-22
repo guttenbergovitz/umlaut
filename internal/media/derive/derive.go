@@ -210,6 +210,11 @@ func (d *Deriver) query(req Request, format string) string {
 }
 
 // Purge removes every cached variant of a media record, after its original changed or was deleted.
+func (d *Deriver) HasPreset(name string) bool {
+	_, ok := d.presets[name]
+	return ok
+}
+
 func (d *Deriver) Purge(mediaID string) error {
 	if err := checkID(mediaID); err != nil {
 		return err

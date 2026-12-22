@@ -131,6 +131,11 @@ func (v *editorView) setStructured(coll schema.Collection, rules map[string]iden
 // decorate adds what a saved record's page shows besides its fields: the status, the publish,
 // discard, delete and duplicate controls. A record the viewer may not change is shown read-only.
 func (h *handler) decorate(ctx context.Context, t target, typ, id string, rec content.Record, v *editorView) error {
+	if typ == schema.MediaType {
+		// Every editor of a saved media record shows its preview, including the one after a refused save (ADR 0029).
+		p := previewOf(rec)
+		v.Media = &p
+	}
 	canEdit, err := h.canAct(ctx, t, rec, identity.ActionUpdate)
 	if err != nil {
 		return err
