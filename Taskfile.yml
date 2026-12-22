@@ -66,6 +66,10 @@ tasks:
     dir: site
     cmds: [hugo --gc --minify]
 
+  docs:roadmap:
+    desc: Regenerate the roadmap pages of the documentation site from documentation/product/parity.md
+    cmds: [sh scripts/roadmap.sh]
+
   docs:serve:
     desc: Serve the documentation site locally with live reload
     dir: site
