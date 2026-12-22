@@ -41,3 +41,4 @@ Routine implementation choices do not need one.
 | 0023 | Problem details for API errors | Accepted |
 | 0024 | Filtered relation choices | Accepted |
 | 0025 | Inline editing of related records | Proposed |
+| 0026 | Image delivery with gorklet | Proposed |
