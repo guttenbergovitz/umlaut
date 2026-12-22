@@ -179,3 +179,28 @@ func TestPurge_RemovesTheRecordsVariants(t *testing.T) {
 		t.Errorf("variants still cached after purge: %v", err)
 	}
 }
+
+// The record's crop reaches the transform: the served variant has the cropped size.
+func TestDerivative_ServesTheCroppedSizeFromTheRecordsCrop(t *testing.T) {
+	passthrough := func(src []byte, _ string, _ gorklet.Limits) (gorklet.Result, error) {
+		return gorklet.Result{Bytes: src, Format: "png"}, nil
+	}
+	e := newDerivEnv(t, 2, passthrough)
+	id := uploadPNG(t, e)
+	if _, err := e.content.Update(context.Background(), schema.MediaType, id, map[string]any{
+		"title": "Logo", "crop_x": 0.5, "crop_y": 0.0, "crop_w": 0.5, "crop_h": 1.0,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got := getWith(e, "/media/"+id+"/thumb.png", nil)
+	if got.Code != http.StatusOK {
+		t.Fatalf("thumb.png = %d", got.Code)
+	}
+	img, _, err := image.Decode(bytes.NewReader(got.Body.Bytes()))
+	if err != nil {
+		t.Fatalf("variant is not an image: %v", err)
+	}
+	if b := img.Bounds(); b.Dx() != 2 || b.Dy() != 4 {
+		t.Errorf("variant is %dx%d, want the 2x4 crop of a 4x4 image", b.Dx(), b.Dy())
+	}
+}

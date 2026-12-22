@@ -56,8 +56,8 @@ item is refined with its acceptance criteria before work starts.
 
 ## 4. Media
 
-- [ ] Media library with uploads, original files and metadata (title, alt text, focal point)
-- [ ] Non-destructive crop box
+- [x] Media library with uploads, original files and metadata (title, alt text, focal point, validated to [0, 1])
+- [x] Non-destructive crop box (ADR 0028)
 - [x] Derivative images from presets, with stable URLs (ADR 0027)
 - [x] Derivative generation safe under concurrent requests (ADR 0026, single flight and bounded slots)
 - [ ] Low-quality placeholder preset

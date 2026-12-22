@@ -43,3 +43,4 @@ Routine implementation choices do not need one.
 | 0025 | Inline editing of related records | Accepted |
 | 0026 | Image delivery with gorklet | Accepted |
 | 0027 | Media derivative URLs and presets | Accepted |
+| 0028 | Non-destructive crop box | Accepted |

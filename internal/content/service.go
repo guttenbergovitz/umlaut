@@ -235,6 +235,10 @@ func (s *Service) validate(ctx context.Context, typ, self string, coll schema.Co
 		return err
 	}
 	var problems []schema.FieldError
+	if typ == schema.MediaType {
+		problems = append(problems, focalProblems(data)...)
+		problems = append(problems, cropProblems(data)...)
+	}
 	taken, err := s.takenSlugs(ctx, typ, self, coll)
 	if err != nil {
 		return err
@@ -475,4 +479,74 @@ func (s *Service) keepMediaFiles(ctx context.Context, id string, data map[string
 		}
 	}
 	return out, nil
+}
+
+// cropProblems checks a crop rectangle (ADR 0028): all four values or none, each origin in [0, 1),
+// each size in (0, 1], and the rectangle inside the image. Each axis is a fraction of the image.
+func cropProblems(data map[string]any) []schema.FieldError {
+	names := []string{"crop_x", "crop_y", "crop_w", "crop_h"}
+	vals := map[string]float64{}
+	var out []schema.FieldError
+	for _, n := range names {
+		v, ok := data[n]
+		if !ok || v == nil {
+			continue
+		}
+		f, isNum := v.(float64)
+		if !isNum {
+			out = append(out, schema.FieldError{Field: n, Message: "must be a number"})
+			continue
+		}
+		vals[n] = f
+	}
+	if len(vals) == 0 && len(out) == 0 {
+		return nil
+	}
+	if len(out) > 0 {
+		return out
+	}
+	if len(vals) < len(names) {
+		for _, n := range names {
+			if _, ok := vals[n]; !ok {
+				out = append(out, schema.FieldError{Field: n, Message: "is required when the other crop values are set"})
+			}
+		}
+		return out
+	}
+	x, y, w, h := vals["crop_x"], vals["crop_y"], vals["crop_w"], vals["crop_h"]
+	const eps = 1e-9
+	if x < 0 || x >= 1 {
+		out = append(out, schema.FieldError{Field: "crop_x", Message: "must be at least 0 and below 1"})
+	}
+	if y < 0 || y >= 1 {
+		out = append(out, schema.FieldError{Field: "crop_y", Message: "must be at least 0 and below 1"})
+	}
+	if w <= 0 || w > 1 {
+		out = append(out, schema.FieldError{Field: "crop_w", Message: "must be above 0 and at most 1"})
+	} else if x+w > 1+eps {
+		out = append(out, schema.FieldError{Field: "crop_w", Message: "must keep the crop inside the image"})
+	}
+	if h <= 0 || h > 1 {
+		out = append(out, schema.FieldError{Field: "crop_h", Message: "must be above 0 and at most 1"})
+	} else if y+h > 1+eps {
+		out = append(out, schema.FieldError{Field: "crop_h", Message: "must keep the crop inside the image"})
+	}
+	return out
+}
+
+// focalProblems refuses a focal point outside the image: each axis is a fraction in [0, 1] (ADR 0049).
+// An axis left out is not checked; the focal point is optional.
+func focalProblems(data map[string]any) []schema.FieldError {
+	var out []schema.FieldError
+	for _, axis := range []string{"focal_x", "focal_y"} {
+		v, ok := data[axis]
+		if !ok || v == nil {
+			continue
+		}
+		f, isNum := v.(float64)
+		if !isNum || f < 0 || f > 1 {
+			out = append(out, schema.FieldError{Field: axis, Message: "must be between 0 and 1"})
+		}
+	}
+	return out
 }

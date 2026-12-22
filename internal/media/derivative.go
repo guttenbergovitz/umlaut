@@ -74,6 +74,7 @@ func (s *Service) serveDerivative(w http.ResponseWriter, r *http.Request, preset
 		Preset:  preset,
 		Format:  format,
 		Focal:   focalOf(rec),
+		Crop:    cropOf(rec),
 	})
 	switch {
 	case errors.Is(err, derive.ErrUnknownPreset), errors.Is(err, derive.ErrUnknownFormat), errors.Is(err, gorklet.ErrUnsupportedMedia):
@@ -100,6 +101,24 @@ func (s *Service) serveDerivative(w http.ResponseWriter, r *http.Request, preset
 		return
 	}
 	_, _ = w.Write(variant)
+}
+
+// cropOf is the record's crop rectangle, or nil when no crop is set. Content validation makes the four
+// values all-or-none, so a partial crop is treated as no crop.
+func cropOf(rec content.Record) *derive.Rect {
+	x, okx := numberOf(rec.Data["crop_x"])
+	y, oky := numberOf(rec.Data["crop_y"])
+	w, okw := numberOf(rec.Data["crop_w"])
+	h, okh := numberOf(rec.Data["crop_h"])
+	if !okx || !oky || !okw || !okh {
+		return nil
+	}
+	return &derive.Rect{X: x, Y: y, W: w, H: h}
+}
+
+func numberOf(v any) (float64, bool) {
+	f, ok := v.(float64)
+	return f, ok
 }
 
 // focalOf is the record's focal point as the anchor the deriver expects, or empty when unset.
