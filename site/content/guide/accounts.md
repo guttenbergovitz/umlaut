@@ -37,5 +37,3 @@ read -s NEW_PASSWORD && printf '%s\n' "$NEW_PASSWORD" | bin/umlaut admin reset-p
 ```
 
 The reset ends that account's sessions and tokens.
-
-Next: [the API](../api/).

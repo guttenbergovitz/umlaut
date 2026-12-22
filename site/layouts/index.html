@@ -1,7 +1,22 @@
-{{ define "main" }}
-<section class="hero">
-  <h1>{{ .Site.Title }}</h1>
-  <p class="lede">{{ .Site.Params.description }}</p>
-  <p><a class="button" href="{{ "getting-started/quick-start/" | relURL }}">Quick start</a></p>
-</section>
+{{ define "layout" }}
+<main class="docs-main docs-main--home">
+  <article class="docs-prose ui-stack">
+    <p class="eyebrow">Headless CMS · Go · SQLite</p>
+    <h1>Model your content, edit it, serve it.</h1>
+    <p class="docs-lead">{{ .Site.Params.description }}</p>
+    <p class="ui-cluster u-gap-small">
+      <a class="button button-primary" href="{{ "getting-started/quick-start/" | relURL }}">Quick start</a>
+      <a class="button button-secondary" href="{{ "guide/api/" | relURL }}">REST API</a>
+    </p>
+    <div class="docs-card-grid docs-card-grid--two">
+      {{- range .Site.Sections.ByWeight }}
+      <a class="docs-card" href="{{ .RelPermalink }}">
+        <h3>{{ .Title }}</h3>
+        {{ with .Description }}<p>{{ . }}</p>{{ end }}
+        <span class="docs-card__cta">Read →</span>
+      </a>
+      {{- end }}
+    </div>
+  </article>
+</main>
 {{ end }}

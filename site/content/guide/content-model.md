@@ -54,5 +54,3 @@ Any field can be `required: true`.
 ## Changing the model
 
 A change that would break stored records stops the server at start. Pass `--accept-schema-change` to start anyway (see [ADR 0010](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0010-schema-change-gate.md)).
-
-Next: [admin panel](../admin-panel/).
