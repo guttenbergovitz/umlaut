@@ -14,7 +14,7 @@ copyright = "MIT licence. Krzysztof Krzyś."
   unsafe = false
 
 [markup.highlight]
-  noClasses = true
+  noClasses = false
   style = "github"
 
 [[menus.main]]
