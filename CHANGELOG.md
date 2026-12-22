@@ -1,5 +1,32 @@
 # Changelog
 
+## v0.7.0
+
+Writes can be pinned to the draft revision, slugs are unique in storage, and the schema gate covers every
+breaking change it can see. A start that fails no longer changes the stored model baseline.
+
+### Added
+
+- Records carry their draft revision as an ETag. A write can send `If-Match` with it; if the draft has moved on,
+  the write is refused with `412` and nothing changes (ADR 0040, `j5p`). Update, publish, unpublish, discard and
+  restore accept it. A malformed `If-Match` is a `400`.
+
+### Changed
+
+- The schema gate also refuses, without `--accept-schema-change`: a relation whose target or filter changes,
+  a single value that becomes a list (or the reverse), a list that becomes repeatable (or the reverse), a tighter
+  `max_items`, a collection that becomes a singleton, a removed block type, and a new required field inside a
+  group or block (`875`).
+
+### Fixed
+
+- The model baseline is saved only once the server is built. A start that fails keeps the old baseline, so the
+  next start still sees the change (`875`).
+- Slug values are unique in storage. A `slug_claims` table holds one row per value, so two processes on one
+  database cannot both keep a slug (ADR 0039, `10w`). A create that loses the race is removed again.
+- At start-up the server claims the slugs of existing records. Records that already share a slug are logged
+  and keep no claim on it until an editor changes it.
+
 ## v0.6.0
 
 Editors now see each change in the draft until they publish it, uploads are drafts, and records in
@@ -19,7 +46,7 @@ every response leave out the fields the caller's role may not see.
 - An upload or a crop is refused from the image header when it declares more than 25 million pixels (or
   no size), before the image is decoded in full. Existing originals are not changed.
 - Publish, unpublish, restore and discard run under the write lock, so a concurrent write is no longer lost
-  between their read and their write. Version checks (`If-Match`, `412`) are not in this release.
+  between their read and their write.
 - CI: the task installer authenticates against the GitHub API, and govulncheck is pinned to v1.11.0 for
   Go 1.27 code.
 

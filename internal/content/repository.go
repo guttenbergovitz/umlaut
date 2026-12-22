@@ -13,6 +13,17 @@ var ErrNotFound = errors.New("record not found")
 // ErrSingletonExists is returned when a singleton type already has its record.
 var ErrSingletonExists = errors.New("the singleton already has a record")
 
+// ErrSlugClaimed is returned by SetSlugClaims when another record of the type holds the value.
+var ErrSlugClaimed = errors.New("slug is already claimed")
+
+// SlugClaimedError names the field whose value another record holds.
+type SlugClaimedError struct{ Field string }
+
+func (e *SlugClaimedError) Error() string { return ErrSlugClaimed.Error() + ": " + e.Field }
+
+// Is makes errors.Is(err, ErrSlugClaimed) true for a SlugClaimedError.
+func (e *SlugClaimedError) Is(target error) bool { return target == ErrSlugClaimed }
+
 // ErrNotSingleton is returned when a singleton read names an ordinary type.
 var ErrNotSingleton = errors.New("the type is not a singleton")
 
@@ -73,6 +84,10 @@ type Repository interface {
 	Get(ctx context.Context, typ, id string) (Record, error)
 	// List returns every record of the given type, ordered by ID.
 	List(ctx context.Context, typ string) ([]Record, error)
+	// SetSlugClaims replaces the slug claims of one record with claims (field -> value). A value
+	// that another record of the type holds is refused with a SlugClaimedError, and then no
+	// claim changes. Delete releases a record's claims.
+	SetSlugClaims(ctx context.Context, typ, id string, claims map[string]string) error
 	// Revisions returns the kept revisions of one record, oldest first. Every Insert and
 	// Update appends one. It returns ErrNotFound if the record does not exist.
 	Revisions(ctx context.Context, typ, id string) ([]Revision, error)

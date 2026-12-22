@@ -54,4 +54,4 @@ its length. A relation with `multiple: true` holds a list of records, and `filte
 
 ## Changing the model
 
-A change that would break stored records stops the server at start. Pass `--accept-schema-change` to start anyway (see [ADR 0010](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0010-schema-change-gate.md)).
+A change that would break stored records stops the server at start. Breaking changes include: removing a collection or a field; changing a field's type; a new required field; a tighter length limit or item cap; changing a relation's target, filter or `multiple`; changing `repeatable`; making a collection a singleton; removing a block type; and a new required field inside a group or block. Pass `--accept-schema-change` to start anyway (see [ADR 0010](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0010-schema-change-gate.md)).
