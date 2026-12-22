@@ -2,8 +2,17 @@
 
 ## Unreleased
 
+### Changed
+
+- The schema gate also refuses, without `--accept-schema-change`: a relation whose target or filter changes,
+  a single value that becomes a list (or the reverse), a list that becomes repeatable (or the reverse), a tighter
+  `max_items`, a collection that becomes a singleton, a removed block type, and a new required field inside a
+  group or block (`875`).
+
 ### Fixed
 
+- The model baseline is saved only once the server is built. A start that fails keeps the old baseline, so the
+  next start still sees the change (`875`).
 - Slug values are unique in storage. A `slug_claims` table holds one row per value, so two processes on one
   database cannot both keep a slug (ADR 0039, `10w`). A create that loses the race is removed again.
 - At start-up the server claims the slugs of existing records. Records that already share a slug are logged

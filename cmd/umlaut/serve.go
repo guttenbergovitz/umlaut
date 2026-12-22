@@ -73,6 +73,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		return app{}, fmt.Errorf("schema %s: %w", *schemaPath, err)
 	}
 
+	var saveBaseline func() error
 	var repo content.Repository = content.NewMemoryRepository()
 	var idRepo identity.Repository = memory.New()
 	cleanup := func() {}
@@ -81,10 +82,12 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		if openErr != nil {
 			return app{}, fmt.Errorf("open database: %w", openErr)
 		}
-		if err = gateModel(store, model, data, *accept); err != nil {
+		commit, gateErr := gateModel(store, model, data, *accept)
+		if gateErr != nil {
 			_ = store.Close()
-			return app{}, err
+			return app{}, gateErr
 		}
+		saveBaseline = commit
 		repo = store
 		idRepo = store.Identity()
 		cleanup = func() { _ = store.Close() }
@@ -121,6 +124,12 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	}
 	mux.Handle("/", api)
 	mux.Handle("GET /media/", mediaSvc.Handler())
+	if saveBaseline != nil {
+		if err := saveBaseline(); err != nil {
+			cleanup()
+			return app{}, fmt.Errorf("save the content model: %w", err)
+		}
+	}
 	return app{addr: *addr, handler: mux, cleanup: cleanup, media: mediaSvc}, nil
 }
 
@@ -160,17 +169,20 @@ func bootstrapAdmin(ctx context.Context, ids *identity.Service, getenv func(stri
 }
 
 // gateModel refuses to start when the model has breaking changes since the last start,
-// unless accept is set (ADR 0010). The model is then saved as the new baseline.
-func gateModel(store *sqlitestore.Store, model *schema.Model, data []byte, accept bool) error {
+// unless accept is set (ADR 0010). It returns the save of the model as the new baseline. The
+// caller runs that save only once the server is built, so a start that fails keeps the old
+// baseline and the next start still sees the change.
+func gateModel(store *sqlitestore.Store, model *schema.Model, data []byte, accept bool) (func() error, error) {
 	ctx := context.Background()
+	save := func() error { return store.SaveAppliedModel(ctx, data) }
 	stored, ok, err := store.AppliedModel(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if ok {
 		prev, err := schema.Load(stored)
 		if err != nil {
-			return fmt.Errorf("the stored content model cannot be read: %w", err)
+			return nil, fmt.Errorf("the stored content model cannot be read: %w", err)
 		}
 		var breaking []string
 		for _, c := range schema.Diff(prev, model) {
@@ -179,11 +191,11 @@ func gateModel(store *sqlitestore.Store, model *schema.Model, data []byte, accep
 			}
 		}
 		if len(breaking) > 0 && !accept {
-			return fmt.Errorf("schema change refused: %s; check the data, then start again with --accept-schema-change",
+			return nil, fmt.Errorf("schema change refused: %s; check the data, then start again with --accept-schema-change",
 				strings.Join(breaking, "; "))
 		}
 	}
-	return store.SaveAppliedModel(ctx, data)
+	return save, nil
 }
 
 // minAdminTokenLength is the shortest administrator token the server accepts. A shorter token can be
