@@ -47,6 +47,16 @@ type AlertProps struct {
 }
 
 // TextFieldProps describes a labelled text input with help and errors, as the reference fields.
+// FileFieldProps is a labelled file input. Accept lists the MIME types the browser offers.
+type FileFieldProps struct {
+	ID       string
+	Caption  string
+	Accept   string
+	Classes  string
+	Help     string
+	Required bool
+}
+
 type TextFieldProps struct {
 	ID       string
 	Caption  string

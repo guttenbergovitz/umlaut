@@ -135,6 +135,9 @@ func New(c *content.Service, store Store, maxBytes int64) *Service {
 	return &Service{content: c, store: store, maxBytes: maxBytes}
 }
 
+// MaxBytes is the upload limit.
+func (s *Service) MaxBytes() int64 { return s.maxBytes }
+
 // Upload stores a file and publishes its media record. The record and the file are created together:
 // if the file cannot be written, the record is removed again.
 func (s *Service) Upload(ctx context.Context, owner, title, filename string, data []byte) (content.Record, error) {
