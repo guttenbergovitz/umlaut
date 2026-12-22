@@ -179,3 +179,12 @@ templ Document(p DocumentProps) {
 		</body>
 	</html>
 }
+
+// ActionButton renders a submit button that posts the whole form to FormAction with Name=Value.
+templ ActionButton(p ActionButtonProps) {
+	if p.Disabled {
+		<button class={ buttonClass(p.Variant) } type="submit" name={ p.Name } value={ p.Value } formaction={ p.FormAction } formnovalidate disabled><span>{ p.Label }</span></button>
+	} else {
+		<button class={ buttonClass(p.Variant) } type="submit" name={ p.Name } value={ p.Value } formaction={ p.FormAction } formnovalidate><span>{ p.Label }</span></button>
+	}
+}

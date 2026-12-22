@@ -55,6 +55,9 @@ templ editorForm(v editorView) {
 		for _, f := range v.Fields {
 			@editorInput(f)
 		}
+		for _, sv := range v.Structured {
+			@structuredInput(sv, v.OpPath)
+		}
 		if v.Saveable {
 			@ui.Button(ui.ButtonProps{Label: "Save", Variant: ui.ButtonPrimary, Submit: true})
 		}

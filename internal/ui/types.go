@@ -131,3 +131,14 @@ type LoginProps struct {
 	Error string
 	Body  templ.Component
 }
+
+// ActionButtonProps describes a submit button that sends the form to its own action, with a name
+// and value the server reads. It does the job of an operation on one part of a form.
+type ActionButtonProps struct {
+	Label      string
+	Variant    ButtonVariant
+	Name       string
+	Value      string
+	FormAction string
+	Disabled   bool
+}

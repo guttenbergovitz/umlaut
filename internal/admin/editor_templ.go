@@ -289,6 +289,12 @@ func editorForm(v editorView) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		for _, sv := range v.Structured {
+			templ_7745c5c3_Err = structuredInput(sv, v.OpPath).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		if v.Saveable {
 			templ_7745c5c3_Err = ui.Button(ui.ButtonProps{Label: "Save", Variant: ui.ButtonPrimary, Submit: true}).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {

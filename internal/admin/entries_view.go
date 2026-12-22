@@ -1,0 +1,259 @@
+package admin
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/guttenbergovitz/umlaut/internal/content"
+	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/schema"
+)
+
+// structuredView is one group or blocks field of the record form.
+type structuredView struct {
+	Name       string
+	Caption    string
+	Kind       schema.FieldType
+	Repeatable bool
+	CanAdd     bool
+	MaxItems   int
+	ReadOnly   bool
+	Blocks     []string
+	Entries    []entryView
+	Errors     []string
+}
+
+// entryView is one entry on the form. Its sub-fields are named <field>.<index>.<sub>.
+type entryView struct {
+	Index  int
+	Type   string
+	Blocks []string
+	First  bool
+	Last   bool
+	// Prefix names the entry's inputs: <field>.<index>. The operation values post to the operation route.
+	Prefix string
+	Up     string
+	Down   string
+	Remove string
+	Retype string
+	Fields []editorField
+}
+
+// storedEntries reads the entries of every group and blocks field of a record that the viewer may
+// see, so the form can show them.
+func storedEntries(coll schema.Collection, rules map[string]identity.FieldRule, data map[string]any) map[string][]entry {
+	out := map[string][]entry{}
+	for name, f := range coll.Fields {
+		if !structuredKinds[f.Type] || rules[name] == identity.FieldHidden {
+			continue
+		}
+		out[name] = entriesFrom(f, data[name])
+	}
+	return out
+}
+
+// formEntries reads the entries a form posted. A read-only field is not posted, so it keeps its
+// stored entries; without a stored record it has none.
+func formEntries(form url.Values, coll schema.Collection, rules map[string]identity.FieldRule, rec *content.Record) map[string][]entry {
+	out := map[string][]entry{}
+	for name, f := range structuredNames(coll, rules) {
+		if rules[name] == identity.FieldReadOnly {
+			if rec != nil {
+				out[name] = entriesFrom(f, rec.Data[name])
+			}
+			continue
+		}
+		out[name] = parseEntries(form, name, f)
+	}
+	return out
+}
+
+// setStructured builds the group and blocks fields of the form from their entries. A validation
+// error on one of those fields is shown on it. opPath is where the entry buttons post.
+func (v *editorView) setStructured(coll schema.Collection, rules map[string]identity.FieldRule, entries map[string][]entry, verr *content.ValidationError, opPath string) {
+	v.OpPath = opPath
+	errs := map[string][]string{}
+	if verr != nil {
+		for _, fe := range verr.Errors {
+			errs[fe.Field] = append(errs[fe.Field], fe.Message)
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(structuredNames(coll, rules))) {
+		f := coll.Fields[name]
+		sv := structuredView{
+			Name: name, Caption: name, Kind: f.Type, Repeatable: f.Repeatable, MaxItems: f.MaxItems,
+			ReadOnly: rules[name] == identity.FieldReadOnly, Errors: errs[name],
+		}
+		if f.Type == schema.Blocks {
+			sv.Blocks = blockNames(f)
+		}
+		list := entries[name]
+		sv.CanAdd = f.Repeatable && !sv.ReadOnly && (f.MaxItems == 0 || len(list) < f.MaxItems)
+		if !f.Repeatable && len(list) == 0 {
+			list = []entry{{Values: map[string]string{}}}
+		}
+		for i, e := range list {
+			idx := strconv.Itoa(i)
+			ev := entryView{
+				Index: i, Type: e.Type, Blocks: sv.Blocks, First: i == 0, Last: i == len(list)-1,
+				Prefix: name + "." + idx,
+				Up:     "up:" + name + ":" + idx,
+				Down:   "down:" + name + ":" + idx,
+				Remove: "remove:" + name + ":" + idx,
+				Retype: "retype:" + name + ":" + idx,
+			}
+			for _, sub := range slices.Sorted(maps.Keys(subFields(f, e.Type))) {
+				sf := subFields(f, e.Type)[sub]
+				ev.Fields = append(ev.Fields, editorField{
+					Name:      name + "." + strconv.Itoa(i) + "." + sub,
+					Caption:   sub,
+					Kind:      sf.Type,
+					InputType: inputType(sf.Type),
+					Value:     e.Values[sub],
+					Checked:   e.Values[sub] == "on",
+					Options:   sf.Options,
+					ReadOnly:  sv.ReadOnly,
+				})
+			}
+			sv.Entries = append(sv.Entries, ev)
+		}
+		v.Structured = append(v.Structured, sv)
+	}
+}
+
+// decorate adds what a saved record's page shows besides its fields: the status, the publish,
+// discard, delete and duplicate controls. A record the viewer may not change is shown read-only.
+func (h *handler) decorate(ctx context.Context, t target, typ, id string, rec content.Record, v *editorView) error {
+	canEdit, err := h.canAct(ctx, t, rec, identity.ActionUpdate)
+	if err != nil {
+		return err
+	}
+	canPublish, err := h.canAct(ctx, t, rec, identity.ActionPublish)
+	if err != nil {
+		return err
+	}
+	canDelete, err := h.canAct(ctx, t, rec, identity.ActionDelete)
+	if err != nil {
+		return err
+	}
+	canDuplicate, err := h.canCreate(ctx, t)
+	if err != nil {
+		return err
+	}
+	if t.coll.Singleton {
+		// A singleton has exactly one record: it cannot be removed or copied.
+		canDelete, canDuplicate = false, false
+	}
+	v.setStatus("/admin/"+typ+"/"+id, rec.Published, canPublish)
+	v.setActions(typ, id, canEdit, canDelete, canDuplicate)
+	if !canEdit {
+		v.Saveable = false
+		v.OpPath = ""
+		for i := range v.Fields {
+			v.Fields[i].ReadOnly = true
+		}
+		for i := range v.Structured {
+			v.Structured[i].ReadOnly = true
+			v.Structured[i].CanAdd = false
+		}
+	}
+	return nil
+}
+
+// editorOperation applies one entry operation to the form and shows the form again, unsaved. It
+// serves both a new record (no record ID) and a saved one. A refused operation keeps the entries
+// and says why.
+func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	s := sessionFrom(ctx)
+	typ, id := r.PathValue("type"), r.PathValue("id")
+	if err := h.writeForm(r, s); err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	kind, field, idx, ok := parseOperation(r.PostForm.Get("op"))
+	if !ok {
+		h.fail(w, r, typ, errMalformed)
+		return
+	}
+	act := identity.ActionCreate
+	if id != "" {
+		act = identity.ActionUpdate
+	}
+	t, err := h.loadTarget(ctx, s, typ, act)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	var rec *content.Record
+	var stored content.Record
+	if id != "" {
+		stored, err = h.recordOf(ctx, t, id)
+		if err != nil {
+			h.fail(w, r, typ, err)
+			return
+		}
+		rec = &stored
+	}
+	f, ok := structuredNames(t.coll, t.rules)[field]
+	if !ok {
+		h.fail(w, r, typ, errMalformed)
+		return
+	}
+	_, raw := formValues(r.PostForm, t.coll, t.rules)
+	entries := formEntries(r.PostForm, t.coll, t.rules, rec)
+	var refusal string
+	next, err := applyOperation(f, entries[field], kind, idx)
+	switch {
+	case errors.Is(err, errAtMaximum):
+		refusal = fmt.Sprintf("%s already has the maximum of %d entries.", field, f.MaxItems)
+	case errors.Is(err, errOnlyOne):
+		refusal = fmt.Sprintf("%s holds one entry.", field)
+	case err != nil:
+		h.fail(w, r, typ, err)
+		return
+	}
+	entries[field] = next
+
+	heading, path, opPath := "New "+typ, "/admin/"+typ+"/new", "/admin/"+typ+"/new/edit"
+	if rec != nil {
+		heading, path, opPath = label(t.coll, stored, t.rules), "/admin/"+typ+"/"+id, "/admin/"+typ+"/"+id+"/edit"
+	}
+	v := newEditorView(t.coll, t.rules, heading, path, s.csrf, raw, nil)
+	v.setStructured(t.coll, t.rules, entries, nil, opPath)
+	if rec != nil {
+		if err := h.decorate(ctx, t, typ, id, stored, &v); err != nil {
+			h.fail(w, r, typ, err)
+			return
+		}
+	}
+	status := http.StatusOK
+	if refusal != "" {
+		v.Problems = append(v.Problems, refusal)
+		status = http.StatusUnprocessableEntity
+	}
+	h.page(w, r, status, typ, typ, editorBody(v))
+}
+
+// parseOperation reads "kind:field" or "kind:field:index".
+func parseOperation(op string) (kind, field string, idx int, ok bool) {
+	parts := strings.Split(op, ":")
+	switch len(parts) {
+	case 2:
+		return parts[0], parts[1], -1, parts[1] != ""
+	case 3:
+		n, err := strconv.Atoi(parts[2])
+		if err != nil {
+			return "", "", 0, false
+		}
+		return parts[0], parts[1], n, parts[1] != ""
+	}
+	return "", "", 0, false
+}
