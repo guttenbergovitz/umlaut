@@ -71,7 +71,8 @@ task check    # formatting, vet, golangci-lint, tests with -race, govulncheck
 
 ## Documentation
 
-- `site/`: the user and developer documentation, built with Hugo (`task docs:build`, `task docs:serve`).
+- Published: <https://guttenbergovitz.github.io/umlaut/>, the user and developer documentation.
+- `site/`: the source of that site, built with Hugo (`task docs:build`, `task docs:serve`).
 - `documentation/`: decisions (ADRs), architecture and product notes.
 - `contracts/`: the content model format and the API response shape. Tests read them.
 - `AGENTS.md`: the workflow for contributors and agents: contract first, test first,
