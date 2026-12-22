@@ -20,7 +20,7 @@ Stages give the order of work. A stage starts once the one before it is usable. 
 run in parallel.
 
 1. **Foundations.** Content model, validation, storage, the admin panel, users, roles and sessions. Most
-   of this is done; the open items are schema tooling (ADR 0042, 0043 are decided).
+   of this is done; the open items are repeatable collections and typed blocks (ADR 0042, 0043, decided).
 2. **Editorial and media.** Media library and its delivery, the editorial workflow: scheduling (ADR 0046),
    approval and revisions. Media is well along; the workflow is at the start.
 3. **Delivery.** Stable public reads: GraphQL alongside REST (ADR 0034), lookup by slug (ADR 0038),
@@ -37,4 +37,4 @@ run in parallel.
 ## What is not planned
 
 The product scope excludes a built-in site theme and public template rendering. Consumers render their
-own pages (ADR 0057 in the decisions of the product line; umlaut follows the same split).
+own pages; the API and the admin panel are the only interfaces umlaut serves (see ADR 0034).
