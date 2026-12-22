@@ -22,7 +22,7 @@ without a new major version. Clients must ignore unknown fields.
 | Timestamps | RFC 3339, UTC | In place |
 | Lists | Cursor paging, `next_cursor` empty on the last page | In place |
 | Errors | RFC 9457 `application/problem+json` | In place (ADR 0023) |
-| Contract tests | Responses checked against `contracts/openapi.yaml` (kin-openapi) for the routes the tests exercise | Partial |
+| Contract tests | Every route checked against `contracts/openapi.yaml` (kin-openapi), with and without a token | In place |
 | Deprecation | `Deprecation` and `Sunset` headers | Planned (ADR 0022) |
 
 JSON:API is not used (ADR 0021).
