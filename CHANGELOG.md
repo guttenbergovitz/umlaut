@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.7.0
+
+Writes can be pinned to the draft revision, slugs are unique in storage, and the schema gate covers every
+breaking change it can see. A start that fails no longer changes the stored model baseline.
 
 ### Added
 

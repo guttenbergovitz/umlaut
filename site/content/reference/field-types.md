@@ -16,7 +16,7 @@ These are the types the schema accepts today. The full description of each optio
 | `select` | one of a fixed list | `options`, `repeatable`, `max_items` |
 | `date` | a calendar date | `required`, `repeatable`, `max_items` |
 | `datetime` | a date and time, RFC 3339 in UTC | `required`, `repeatable`, `max_items` |
-| `slug` | a URL name | `required`, `max_length`, `from` (the text field it is generated from) |
+| `slug` | a URL name, unique among the records of its type | `required`, `max_length`, `from` (the text field it is generated from) |
 | `relation` | a record of another type | `to`, `multiple`, `filter` |
 | `group` | a fixed set of fields kept together | `fields` |
 | `blocks` | an ordered list of typed entries | `blocks` (each with its own `fields`), `max_items` |
