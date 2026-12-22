@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"net/http"
 	"strings"
 )
@@ -68,6 +69,12 @@ func (h *handler) typeRoutes(w http.ResponseWriter, r *http.Request) {
 	case len(parts) == 2 && r.Method == http.MethodPost:
 		r.SetPathValue("id", parts[1])
 		h.requireSession(h.updateRecord)(w, r)
+	case len(parts) == 3 && parts[0] == schema.MediaType && r.Method == http.MethodGet && h.media != nil:
+		// Editor preview of a media file (ADR 0029). Registered here, not in the mux: a /admin/media/{id}/{file}
+		// pattern would conflict with /admin/{type}/drawer/new.
+		r.SetPathValue("id", parts[1])
+		r.SetPathValue("file", parts[2])
+		h.requireSession(h.mediaFile)(w, r)
 	default:
 		http.NotFound(w, r)
 	}

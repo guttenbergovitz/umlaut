@@ -20,6 +20,8 @@ type Media interface {
 	MaxBytes() int64
 	// Purge removes the cached derivatives of a record that has been deleted.
 	Purge(mediaID string) error
+	// ServeAdmin serves an original or a preset of a record to an editor who may read it (ADR 0029).
+	ServeAdmin(w http.ResponseWriter, r *http.Request, id, file string)
 }
 
 // Option configures the panel.
@@ -118,4 +120,24 @@ func (h *handler) uploadRefused(w http.ResponseWriter, r *http.Request, s sessio
 
 func (h *handler) showUpload(w http.ResponseWriter, r *http.Request, s session, title string, status int, problems []string) {
 	h.page(w, r, status, "Upload media", "media", uploadBody(uploadView{CSRF: s.csrf, Path: "/admin/media/upload", Title: title, Problems: problems}))
+}
+
+// mediaFile serves a media original or preset to an editor who may read that record, drafts included
+// (ADR 0029). Refusals are plain status codes, since the caller is an image request.
+func (h *handler) mediaFile(w http.ResponseWriter, r *http.Request) {
+	s := sessionFrom(r.Context())
+	t, err := h.loadTarget(r.Context(), s, schema.MediaType, identity.ActionRead)
+	if err != nil {
+		if errors.Is(err, errNotAllowed) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		http.NotFound(w, r)
+		return
+	}
+	if _, err := h.recordOf(r.Context(), t, r.PathValue("id")); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	h.media.ServeAdmin(w, r, r.PathValue("id"), r.PathValue("file"))
 }

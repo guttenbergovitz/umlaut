@@ -38,6 +38,7 @@ type derivEnv struct {
 	svc      *media.Service
 	content  *content.Service
 	deriver  *derive.Deriver
+	files    media.Store
 	cacheDir string
 }
 
@@ -55,8 +56,9 @@ func newDerivEnv(t *testing.T, maxConcurrent int, transform derive.TransformFunc
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := media.New(cs, media.DiskStore{Dir: t.TempDir()}, 1<<20, media.WithDeriver(d))
-	return derivEnv{svc: svc, content: cs, deriver: d, cacheDir: cache}
+	files := media.DiskStore{Dir: t.TempDir()}
+	svc := media.New(cs, files, 1<<20, media.WithDeriver(d))
+	return derivEnv{svc: svc, content: cs, deriver: d, files: files, cacheDir: cache}
 }
 
 func getWith(e derivEnv, path string, hdr map[string]string) *httptest.ResponseRecorder {
