@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
@@ -52,7 +53,35 @@ func (h *handler) loadTarget(ctx context.Context, s session, typ string, act ide
 	if err != nil {
 		return target{}, fmt.Errorf("field rules of %s: %w", typ, err)
 	}
+	rules, err = h.lockUnreadableRelations(ctx, s, coll, rules)
+	if err != nil {
+		return target{}, err
+	}
 	return target{s: s, typ: typ, coll: coll, rules: rules, scope: scope}, nil
+}
+
+// lockUnreadableRelations makes a relation read-only when the viewer may not read its target type.
+// The stored choices then stay as they are: an editable field would be cleared by a save that posts
+// nothing for it.
+func (h *handler) lockUnreadableRelations(ctx context.Context, s session, coll schema.Collection, rules map[string]identity.FieldRule) (map[string]identity.FieldRule, error) {
+	out, cloned := rules, false
+	for name, f := range coll.Fields {
+		if f.Type != schema.Relation || rules[name] == identity.FieldHidden {
+			continue
+		}
+		scope, err := h.accounts.Scope(ctx, s.user, f.To, identity.ActionRead)
+		if err != nil {
+			return nil, fmt.Errorf("scope of %s: %w", f.To, err)
+		}
+		if scope != identity.ScopeNone {
+			continue
+		}
+		if !cloned {
+			out, cloned = maps.Clone(rules), true
+		}
+		out[name] = identity.FieldReadOnly
+	}
+	return out, nil
 }
 
 // recordOf loads a record the viewer may act on. Under own scope, other people's records count as
