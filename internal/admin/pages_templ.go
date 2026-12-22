@@ -28,7 +28,14 @@ func loginPage(v loginView) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = ui.Login(ui.LoginProps{Error: v.Error, Body: loginForm(v)}).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = ui.Login(ui.LoginProps{
+			Eyebrow: "Editorial workspace",
+			Heading: "Welcome back.",
+			Intro:   "Sign in to manage your content.",
+			Error:   v.Error,
+			Body:    loginForm(v),
+			Footer:  "A little order, kept.",
+		}).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -57,7 +64,7 @@ func loginForm(v loginView) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.TextField(ui.TextFieldProps{ID: "login", Caption: "Login", Type: "text", Value: v.Login}).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = ui.TextField(ui.TextFieldProps{ID: "login", Caption: "Username", Type: "text", Value: v.Login}).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

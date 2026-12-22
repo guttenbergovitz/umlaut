@@ -162,8 +162,12 @@ type ShellProps struct {
 
 // LoginProps describes the sign-in page. Error is shown above the form; Body is the caller's form.
 type LoginProps struct {
-	Error string
-	Body  templ.Component
+	Eyebrow string
+	Heading string
+	Intro   string
+	Error   string
+	Body    templ.Component
+	Footer  string
 }
 
 // ActionButtonProps describes a submit button that sends the form to its own action, with a name
