@@ -57,5 +57,6 @@ Umlaut uses **Option B**. The standards are:
   and without the admin token, and each answer must match its operation. The route list comes from
   the same table the router registers (`internal/httpapi/routes.go`), so a new route cannot skip
   the check.
-- The content-type JSON Schema export is follow-up work (tracked as an issue).
+- The content-type JSON Schema is served at `GET /api/v1/{type}/schema` (2020-12, closed objects,
+  hidden fields left out). It is generated from the content model, so it cannot drift from the model.
 - Clients built on the current shapes keep working. This ADR only makes the rules explicit.
