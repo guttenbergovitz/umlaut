@@ -15,6 +15,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"github.com/guttenbergovitz/umlaut/internal/ui"
+	"strings"
 )
 
 // scalarTypes are the field types a list can sort or filter on. Relations, groups and blocks
@@ -54,7 +55,10 @@ type recordsView struct {
 	CanDelete  bool
 	Filters    []filterField
 	Rows       []recordRow
-	Next       string
+	// Grid shows the media library as cards (ADR 0029); Cards holds them. Media lists default to it.
+	Grid  bool
+	Cards []mediaCard
+	Next  string
 }
 
 // records lists the records of one content type, with filters, sort and paging. The viewer's
@@ -114,6 +118,15 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, rec := range page.Items {
 		v.Rows = append(v.Rows, recordRow{ID: rec.ID, Label: label(t.coll, rec, t.rules), Href: "/admin/" + typ + "/" + rec.ID, Published: rec.Published})
+	}
+	if typ == schema.MediaType {
+		v.Grid = r.URL.Query().Get("view") != "table"
+		if v.Grid {
+			if v.Cards, err = h.mediaCards(ctx, page.Items, t.coll, t.rules); err != nil {
+				h.fail(w, r, typ, err)
+				return
+			}
+		}
 	}
 	if page.NextCursor != "" {
 		next := r.URL.Query()
@@ -266,4 +279,57 @@ func visibleText(coll schema.Collection, rules map[string]identity.FieldRule) []
 	}
 	slices.Sort(out)
 	return out
+}
+
+// mediaCard is one card of the media library grid.
+type mediaCard struct {
+	Href      string
+	Thumb     string
+	Title     string
+	Meta      string
+	Published bool
+}
+
+// mediaCards builds the library's cards. A thumbnail comes from the media service; a file that is
+// not an image has none, and its card says so.
+func (h *handler) mediaCards(ctx context.Context, items []content.Record, coll schema.Collection, rules map[string]identity.FieldRule) ([]mediaCard, error) {
+	cards := make([]mediaCard, 0, len(items))
+	for _, rec := range items {
+		thumb, err := h.media.ThumbnailPath(ctx, rec.ID)
+		if err != nil {
+			return nil, fmt.Errorf("thumbnail of %s: %w", rec.ID, err)
+		}
+		cards = append(cards, mediaCard{
+			Href:      "/admin/" + schema.MediaType + "/" + rec.ID,
+			Thumb:     thumb,
+			Title:     label(coll, rec, rules),
+			Meta:      mediaMeta(rec.Data),
+			Published: rec.Published,
+		})
+	}
+	return cards, nil
+}
+
+// mediaMeta is a card's second line: the short type and the size, as the reference shows them.
+func mediaMeta(data map[string]any) string {
+	mime, _ := data["mime"].(string)
+	short := mime
+	if i := strings.IndexByte(mime, '/'); i >= 0 {
+		short = strings.ToUpper(mime[i+1:])
+	}
+	if b, ok := data["bytes"].(float64); ok {
+		return fmt.Sprintf("%s · %s", short, humanBytes(int64(b)))
+	}
+	return short
+}
+
+// humanBytes renders a size in the units editors read: bytes, KB, MB.
+func humanBytes(n int64) string {
+	switch {
+	case n >= 1<<20:
+		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
+	case n >= 1<<10:
+		return fmt.Sprintf("%.0f KB", float64(n)/(1<<10))
+	}
+	return fmt.Sprintf("%d B", n)
 }

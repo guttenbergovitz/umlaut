@@ -102,7 +102,7 @@ func uploadForm(v uploadView) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.FileField(ui.FileFieldProps{ID: "file", Caption: "File", Accept: "image/jpeg,image/png,image/gif,image/webp,image/avif,image/svg+xml,application/pdf", Required: true, Help: "JPEG, PNG, GIF, WebP, AVIF, SVG or PDF. The type is read from the file's content, not its name."}).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = ui.FileField(ui.FileFieldProps{ID: "file", Caption: "File", Accept: "image/jpeg,image/png,image/gif,image/webp,image/avif,image/svg+xml,application/pdf", Required: true, SubmitOnChoice: true, Help: "JPEG, PNG, GIF, WebP, AVIF, SVG or PDF. The type is read from the file's content, not its name."}).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

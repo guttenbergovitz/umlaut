@@ -57,6 +57,7 @@ func (h *handler) loadTarget(ctx context.Context, s session, typ string, act ide
 	if err != nil {
 		return target{}, err
 	}
+	rules = markMediaFilesReadOnly(typ, rules)
 	return target{s: s, typ: typ, coll: coll, rules: rules, scope: scope}, nil
 }
 
@@ -138,4 +139,26 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, typ string, err e
 		slog.ErrorContext(r.Context(), "admin request failed", "method", r.Method, "path", r.URL.Path, "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 	}
+}
+
+// mediaFileFields are the fields the upload sets. The editor shows them read-only; a save keeps the
+// stored values (ADR 0049).
+var mediaFileFields = []string{"filename", "mime", "bytes", "width", "height"}
+
+// markMediaFilesReadOnly makes the upload's fields read-only for the media type. A hidden field stays
+// hidden.
+func markMediaFilesReadOnly(typ string, rules map[string]identity.FieldRule) map[string]identity.FieldRule {
+	if typ != schema.MediaType {
+		return rules
+	}
+	out := maps.Clone(rules)
+	if out == nil {
+		out = map[string]identity.FieldRule{}
+	}
+	for _, name := range mediaFileFields {
+		if out[name] != identity.FieldHidden {
+			out[name] = identity.FieldReadOnly
+		}
+	}
+	return out
 }

@@ -77,7 +77,7 @@ templ TextField(p TextFieldProps) {
 templ FileField(p FileFieldProps) {
 	<div class={ "field" + p.Classes }>
 		<label class="field-label" for={ p.ID }>{ p.Caption }</label>
-		<input type="file" id={ p.ID } name={ p.ID } accept={ p.Accept } class="ui-input" required?={ p.Required } aria-describedby={ describedBy(p.ID, p.Help, nil) }/>
+		<input type="file" id={ p.ID } name={ p.ID } accept={ p.Accept } class="ui-input" required?={ p.Required } data-media-file?={ p.SubmitOnChoice } aria-describedby={ describedBy(p.ID, p.Help, nil) }/>
 		if p.Help != "" {
 			<p class="field-note field-help" id={ p.ID + "-help" }>{ p.Help }</p>
 		}

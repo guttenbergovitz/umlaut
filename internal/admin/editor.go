@@ -51,8 +51,10 @@ type editorView struct {
 	// Relations holds the relation pickers of the form.
 	Relations []relationView
 	// Drawer marks a form shown in the related-record drawer (ADR 0025).
-	Drawer   bool
-	OpPath   string
+	Drawer bool
+	OpPath string
+	// Media is the preview of a saved media record; nil for other types (ADR 0029).
+	Media    *mediaPreviewView
 	Problems []string
 	// ShowStatus and the fields after it are set for a saved record: its status and the control that
 	// changes it, when the viewer may publish.

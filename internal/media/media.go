@@ -181,13 +181,75 @@ func (s *Service) Upload(ctx context.Context, owner, title, filename string, dat
 // Handler serves GET /media/{id}/original.{ext} for published records, and nothing else.
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /media/{id}/{file}", s.serveFile)
+	mux.HandleFunc("GET /media/{id}/{file}", s.publicFile)
 	return mux
 }
 
-// serveFile answers /media/{id}/original.{ext} (the original) and /media/{id}/{preset}.{ext} (a derivative).
-func (s *Service) serveFile(w http.ResponseWriter, r *http.Request) {
-	file := r.PathValue("file")
+// access says which records a file request may read and how the answer may be cached. Public
+// requests see published records only; editor requests see drafts too and are never cached.
+type access struct {
+	publicOnly bool
+	cache      string
+}
+
+var publicAccess = access{publicOnly: true, cache: "public, max-age=3600"}
+
+// publicFile answers /media/{id}/original.{ext} and /media/{id}/{preset}.{ext} for published records.
+func (s *Service) publicFile(w http.ResponseWriter, r *http.Request) {
+	s.serveFile(w, r, r.PathValue("id"), r.PathValue("file"), publicAccess)
+}
+
+// ServeAdmin answers the same files for an editor, drafts included. The caller checks that the editor
+// may read the record (ADR 0029).
+func (s *Service) ServeAdmin(w http.ResponseWriter, r *http.Request, id, file string) {
+	if file == "original" {
+		// The editor's preview asks for the bare name; the stored format decides the extension.
+		rec, err := s.content.Get(r.Context(), schema.MediaType, id, false)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		mime, _ := rec.Data["mime"].(string)
+		ext, ok := storedExt[mime]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		file = "original." + ext
+	}
+	s.serveFile(w, r, id, file, access{publicOnly: false, cache: "private, no-store"})
+}
+
+// storedExt is the extension each accepted type is served under.
+var storedExt = map[string]string{
+	"image/jpeg":      "jpg",
+	"image/png":       "png",
+	"image/gif":       "gif",
+	"image/webp":      "webp",
+	"image/avif":      "avif",
+	"image/svg+xml":   "svg",
+	"application/pdf": "pdf",
+}
+
+// ThumbnailPath is where the media lists show a record: its thumb preset when the deployment has one
+// and the file is not an SVG, otherwise its original. Files that are not images have none.
+func (s *Service) ThumbnailPath(ctx context.Context, id string) (string, error) {
+	rec, err := s.content.Get(ctx, schema.MediaType, id, false)
+	if err != nil {
+		return "", err
+	}
+	mime, _ := rec.Data["mime"].(string)
+	if !strings.HasPrefix(mime, "image/") {
+		return "", nil
+	}
+	if mime != "image/svg+xml" && s.deriver != nil && s.deriver.HasPreset("thumb") {
+		return "/admin/media/" + id + "/thumb.webp", nil
+	}
+	return "/admin/media/" + id + "/original", nil
+}
+
+// serveFile serves an original or a derivative of the record id, as the access allows.
+func (s *Service) serveFile(w http.ResponseWriter, r *http.Request, id, file string, a access) {
 	ext, ok := strings.CutPrefix(file, "original.")
 	if !ok {
 		preset, format, cut := strings.Cut(file, ".")
@@ -195,10 +257,10 @@ func (s *Service) serveFile(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		s.serveDerivative(w, r, preset, format)
+		s.serveDerivative(w, r, id, preset, format, a)
 		return
 	}
-	rec, err := s.content.Get(r.Context(), schema.MediaType, r.PathValue("id"), true)
+	rec, err := s.content.Get(r.Context(), schema.MediaType, id, a.publicOnly)
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -216,7 +278,7 @@ func (s *Service) serveFile(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("Content-Type", mime)
 	h.Set("X-Content-Type-Options", "nosniff")
-	h.Set("Cache-Control", "public, max-age=3600")
+	h.Set("Cache-Control", a.cache)
 	if mime == "image/svg+xml" {
 		// An SVG can run script when opened directly, so it is sandboxed (ADR 0049).
 		h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
@@ -235,4 +297,14 @@ func matches(mime, ext string) bool {
 		return ext == "svg"
 	}
 	return false
+}
+
+// PublicPath is the URL of a record's original, as the public route serves it, or empty for a type
+// the uploads do not accept.
+func PublicPath(id, mime string) string {
+	ext, ok := storedExt[mime]
+	if !ok {
+		return ""
+	}
+	return "/media/" + id + "/original." + ext
 }

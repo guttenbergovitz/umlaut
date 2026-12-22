@@ -39,18 +39,15 @@ var derivativeFormats = map[string]string{"webp": "image/webp", "jpg": "image/jp
 // have derivatives.
 var originalExt = map[string]string{"image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp"}
 
-// variantCache is the public caching of a derivative: an hour, like an original.
-const variantCache = "public, max-age=3600"
-
 // serveDerivative answers /media/{id}/{preset}.{ext} for a published raster. The variant is built by
 // the deriver, which caches it on disk; the response carries an ETag so a repeat request can get 304.
-func (s *Service) serveDerivative(w http.ResponseWriter, r *http.Request, preset, format string) {
+func (s *Service) serveDerivative(w http.ResponseWriter, r *http.Request, id, preset, format string, a access) {
 	mimeOut, ok := derivativeFormats[format]
 	if s.deriver == nil || !ok {
 		http.NotFound(w, r)
 		return
 	}
-	rec, err := s.content.Get(r.Context(), schema.MediaType, r.PathValue("id"), true)
+	rec, err := s.content.Get(r.Context(), schema.MediaType, id, a.publicOnly)
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -93,7 +90,7 @@ func (s *Service) serveDerivative(w http.ResponseWriter, r *http.Request, preset
 	etag := `"` + hex.EncodeToString(sum[:16]) + `"`
 	h := w.Header()
 	h.Set("ETag", etag)
-	h.Set("Cache-Control", variantCache)
+	h.Set("Cache-Control", a.cache)
 	h.Set("Content-Type", mimeOut)
 	h.Set("X-Content-Type-Options", "nosniff")
 	if r.Header.Get("If-None-Match") == etag {

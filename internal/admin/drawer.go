@@ -8,6 +8,7 @@ import (
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
 
 // The related-record drawer (ADR 0025). The vendored admin script opens a record by its ID alone, so
@@ -143,7 +144,18 @@ func (h *handler) pickerOptions(w http.ResponseWriter, r *http.Request) {
 	}
 	items := make([]map[string]string, 0, len(opts))
 	for _, o := range opts {
-		items = append(items, map[string]string{"id": o.ID, "label": o.Label})
+		item := map[string]string{"id": o.ID, "label": o.Label}
+		if typ == schema.MediaType && h.media != nil {
+			thumb, err := h.media.ThumbnailPath(r.Context(), o.ID)
+			if err != nil {
+				h.fail(w, r, typ, err)
+				return
+			}
+			if thumb != "" {
+				item["thumbnail"] = thumb
+			}
+		}
+		items = append(items, item)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(items)
