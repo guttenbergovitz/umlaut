@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.4.1
+
+Documentation site: user and developer documentation in `site/`, built with Hugo and published to GitHub Pages. No code changes.
+
+### Documentation
+
+- Hugo documentation site with getting started, guide, reference and developer pages, and a decision index generated from the ADRs (`44ae313`)
+- README points at the site; stale "media not built" entry removed (`44ae313`)
+
 ## v0.4.0
 
 Admin panel reaches the parity list: media library with derivatives and a crop box, relation pickers and drawer editing, roles and permissions, users and audit, account tokens, dashboard, command palette and search. API answers errors as RFC 9457 problem details and is checked against its OpenAPI contract. Pre-1.0: the API and the content model may still change.
