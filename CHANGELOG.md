@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- Second-factor backend in the identity service: TOTP enrolment, confirmation and verification, with reused
+  codes refused and single-use recovery codes. Secrets are sealed under `UMLAUT_TOTP_KEY`. Sign-in does not
+  use it yet; that wiring follows (ADR 0048, `y57.10`).
+
 ### Fixed
 
 - Deleting a media record removes its original file as well as its cached presets. Before, the original stayed on disk (`4vp`).

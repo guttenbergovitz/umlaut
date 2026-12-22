@@ -16,6 +16,8 @@ import (
 // Repo is an in-memory identity.Repository.
 type Repo struct {
 	mu       sync.Mutex
+	totp     map[string]identity.TOTPCredential
+	codes    map[string]map[string]bool // user ID -> recovery digest -> used
 	users    map[string]identity.User
 	logins   map[string]string // lower-case login -> user ID
 	tokens   map[string]identity.Token
@@ -31,6 +33,8 @@ type Repo struct {
 func New() *Repo {
 	return &Repo{
 		users:    map[string]identity.User{},
+		totp:     map[string]identity.TOTPCredential{},
+		codes:    map[string]map[string]bool{},
 		logins:   map[string]string{},
 		tokens:   map[string]identity.Token{},
 		byHash:   map[string]string{},
@@ -315,4 +319,72 @@ func (r *Repo) ListUserTokens(_ context.Context, userID string) ([]identity.Toke
 		}
 	}
 	return out, nil
+}
+
+// PutTOTP stores a pending second factor, or refuses when the user's factor is confirmed.
+func (r *Repo) PutTOTP(_ context.Context, userID string, c identity.TOTPCredential) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.users[userID]; !ok {
+		return identity.ErrNotFound
+	}
+	if prev, ok := r.totp[userID]; ok && prev.Confirmed {
+		return identity.ErrTOTPAlreadyOn
+	}
+	r.totp[userID] = c
+	return nil
+}
+
+// GetTOTP returns the second factor of a user.
+func (r *Repo) GetTOTP(_ context.Context, userID string) (identity.TOTPCredential, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	c, ok := r.totp[userID]
+	if !ok {
+		return identity.TOTPCredential{}, identity.ErrNotFound
+	}
+	return c, nil
+}
+
+// RecordTOTPUse accepts a step later than the last one used and confirms the factor.
+func (r *Repo) RecordTOTPUse(_ context.Context, userID string, step int64) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	c, ok := r.totp[userID]
+	if !ok {
+		return false, identity.ErrNotFound
+	}
+	if step <= c.LastStep {
+		return false, nil
+	}
+	c.LastStep, c.Confirmed = step, true
+	r.totp[userID] = c
+	return true, nil
+}
+
+// ReplaceRecoveryCodes replaces the recovery codes of a user with unused ones.
+func (r *Repo) ReplaceRecoveryCodes(_ context.Context, userID string, digests []string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.users[userID]; !ok {
+		return identity.ErrNotFound
+	}
+	set := make(map[string]bool, len(digests))
+	for _, d := range digests {
+		set[d] = false
+	}
+	r.codes[userID] = set
+	return nil
+}
+
+// UseRecoveryCode spends an unused recovery code.
+func (r *Repo) UseRecoveryCode(_ context.Context, userID, digest string) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	used, ok := r.codes[userID][digest]
+	if !ok || used {
+		return false, nil
+	}
+	r.codes[userID][digest] = true
+	return true, nil
 }

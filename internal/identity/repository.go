@@ -133,4 +133,18 @@ type Repository interface {
 	SetFieldRule(ctx context.Context, role, typ, field string, rule FieldRule) error
 	// FieldRules returns the rules of a role on one content type. Fields without a rule are editable.
 	FieldRules(ctx context.Context, role, typ string) (map[string]FieldRule, error)
+	// PutTOTP stores a second factor for a user, replacing a pending one. It returns ErrNotFound for an
+	// unknown user and ErrTOTPAlreadyOn if the factor is already confirmed.
+	PutTOTP(ctx context.Context, userID string, c TOTPCredential) error
+	// GetTOTP returns the second factor of a user, or ErrNotFound.
+	GetTOTP(ctx context.Context, userID string) (TOTPCredential, error)
+	// RecordTOTPUse records that a code of this time step was accepted. It returns false when that step
+	// or a later one was already used. The first accepted code confirms the factor. It returns
+	// ErrNotFound if the user has no factor.
+	RecordTOTPUse(ctx context.Context, userID string, step int64) (bool, error)
+	// ReplaceRecoveryCodes replaces every recovery code of a user with these digests, all unused.
+	ReplaceRecoveryCodes(ctx context.Context, userID string, digests []string) error
+	// UseRecoveryCode marks an unused recovery code as used. It returns false if the digest is unknown
+	// or already used.
+	UseRecoveryCode(ctx context.Context, userID, digest string) (bool, error)
 }
