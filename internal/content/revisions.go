@@ -13,6 +13,8 @@ func (s *Service) Revisions(ctx context.Context, typ, id string) ([]Revision, er
 // Restore copies the data of revision seq into the record. The published state is kept,
 // and the restore is recorded as a new revision.
 func (s *Service) Restore(ctx context.Context, typ, id string, seq int) (Record, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 	revs, err := s.Revisions(ctx, typ, id)
 	if err != nil {
 		return Record{}, err
@@ -29,6 +31,8 @@ func (s *Service) Restore(ctx context.Context, typ, id string, seq int) (Record,
 // publication revision into the record. A record that was never published has nothing to
 // discard to.
 func (s *Service) Discard(ctx context.Context, typ, id string) (Record, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 	revs, err := s.Revisions(ctx, typ, id)
 	if err != nil {
 		return Record{}, err

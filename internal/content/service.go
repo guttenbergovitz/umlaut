@@ -160,6 +160,8 @@ func (s *Service) Update(ctx context.Context, typ, id string, data map[string]an
 
 // Unpublish returns a record to draft. Admins can still read it.
 func (s *Service) Unpublish(ctx context.Context, typ, id string) (Record, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 	if _, err := s.collection(typ); err != nil {
 		return Record{}, err
 	}
@@ -210,6 +212,8 @@ func (s *Service) Get(ctx context.Context, typ, id string, publicOnly bool) (Rec
 
 // Publish marks a record as published.
 func (s *Service) Publish(ctx context.Context, typ, id string) (Record, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 	if _, err := s.collection(typ); err != nil {
 		return Record{}, err
 	}
