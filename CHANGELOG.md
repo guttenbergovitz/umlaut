@@ -1,5 +1,57 @@
 # Changelog
 
+## v0.4.0
+
+Admin panel reaches the parity list: media library with derivatives and a crop box, relation pickers and drawer editing, roles and permissions, users and audit, account tokens, dashboard, command palette and search. API answers errors as RFC 9457 problem details and is checked against its OpenAPI contract. Pre-1.0: the API and the content model may still change.
+
+### Features
+
+- media library grid, editor preview with focal point and crop controls, read-only file fields (`6e054a7`)
+- serve media files to editors, drafts included (`402ed38`)
+- focal point validation and non-destructive crop box (`2047faa`)
+- named presets serve derivatives with stable URLs (`77b6f99`)
+- upload media from the panel (`41efe11`)
+- mount media originals and read upload settings (`ddb660f`)
+- media library with uploads and original delivery (`68ee60b`)
+- image variants built with the gorklet library (`5ecb707`)
+- edit and create related records in the drawer (`a3d7e9c`, `bc34802`)
+- filter relation choices by equality on the target (`e804b25`)
+- answer errors as RFC 9457 problem details (`7785f8b`)
+- options lookup and picker route for relation pickers (`d6071b5`, `52f3c8f`)
+- relation pickers with search and inline creation (`b444209`, `2fd2e47`)
+- edit groups and typed blocks on the record form (`723c197`)
+- free-text search in list queries and the records list (`652c7ae`, `a94684a`)
+- component catalogue page behind `UMLAUT_CATALOGUE` (`2346c1b`, `4ff2a45`)
+- dashboard with counts per type, totals and a needs-attention list (`069bf77`, `d25e7d9`, `d09596b`, `ac1bcde`)
+- read-only schema page (`d25e7d9`)
+- command palette search (`f70f74f`)
+- sign-in page intro, footer and username label (`68eff23`)
+- roles page with per-type permission matrix (`ca77c65`)
+- users page: create, role, status, password and tokens (`3d29064`, `e8a3398`)
+- account page for own password and API tokens (`165141c`, `7639d4b`)
+- audit log page for users with `users.manage` (`3daa48b`)
+- bulk publish, unpublish and delete from the list (`c7568ef`)
+
+### Fixes
+
+- ignore blank filter fields and edit textarea fields (`c281d32`)
+- keep a theme set by the server and add a textarea control (`14219c2`)
+
+### Performance
+
+- minimal password work factor in tests (`4cc84a4`)
+
+### Documentation
+
+- ADRs for image delivery, drawer editing, API standards, versioning and errors (`e997c91`, `8ff5704`, `9cea23c`)
+- parity list updated as items land (`e7a574d`)
+
+### Tests
+
+- routes checked against the OpenAPI contract (`dee04a1`, `8e648e4`)
+- vendored admin assets checked against the reference (`a900921`)
+- browser tests for the admin flows and media controls (`7ab063c`)
+
 ## v0.3.0
 
 Admin panel: singleton types, revision history and restore. README rewritten for the current commands and storage. Pre-1.0: the API and the content model may still change between minor versions.
