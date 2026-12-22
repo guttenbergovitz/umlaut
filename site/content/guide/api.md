@@ -1,0 +1,41 @@
+---
+title: "API"
+description: "Read and write records over the versioned REST API."
+weight: 60
+---
+
+The API is at `/api/v1`. Its contract is [`contracts/openapi.yaml`](https://github.com/guttenbergovitz/umlaut/blob/main/contracts/openapi.yaml), OpenAPI 3.1, and a test fails when a route and the contract differ.
+
+## Authentication
+
+- **Reads** of published records need no token.
+- **Writes** need `Authorization: Bearer <token>`. The administrator token comes from `UMLAUT_ADMIN_TOKEN`; tokens created on the Account page work too, within their role.
+
+## Records
+
+| Method and path | Does |
+| --- | --- |
+| `GET /api/v1/{type}` | lists records, cursor-paged |
+| `POST /api/v1/{type}` | creates a draft; `201` with `Location` |
+| `GET /api/v1/{type}/{id}` | reads a record |
+| `PUT /api/v1/{type}/{id}` | replaces the draft's fields |
+| `DELETE /api/v1/{type}/{id}` | deletes; `204` |
+| `POST /api/v1/{type}/{id}/publish` | publishes the draft |
+| `POST /api/v1/{type}/{id}/unpublish` | hides the record |
+| `POST /api/v1/{type}/{id}/discard` | drops the draft |
+| `GET /api/v1/{type}/{id}/revisions` | lists revisions |
+| `POST /api/v1/{type}/{id}/revisions/{seq}/restore` | restores a revision |
+| `GET /api/v1/{type}/options` | picker choices for relations |
+
+Singletons have `GET /api/v1/{type}/singleton`. Users, roles, tokens and the audit log have their own paths under `/api/v1`; see the contract for each.
+
+## Conventions
+
+- Timestamps are RFC 3339 in UTC.
+- Every list is cursor-paged. Offset paging is not offered (see [ADR 0021](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0021-api-standards.md)).
+- `400` means an invalid record or query, `401` and `403` are for authentication and permission, and `409` is a conflict.
+- Errors are [RFC 9457 problem details](../../reference/api-errors/).
+
+## Versions
+
+The version is in the path. A breaking change needs a new version, and a deprecated one is announced before it goes (see [ADR 0022](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0022-api-versioning-and-deprecation.md)).

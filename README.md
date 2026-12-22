@@ -55,7 +55,7 @@ read -s NEW_PASSWORD && printf '%s\n' "$NEW_PASSWORD" | bin/umlaut admin reset-p
 ## Not yet built
 
 GraphQL, OpenID Connect sign-in, two-factor authentication, AI assistant, MCP server, forms,
-media, localisation, rich text, scheduling and the review workflow. See `documentation/product/parity.md`.
+localisation, rich text, scheduling and the review workflow. See `documentation/product/parity.md`.
 
 ## Quality gates
 
@@ -71,7 +71,8 @@ task check    # formatting, vet, golangci-lint, tests with -race, govulncheck
 
 ## Documentation
 
-- `documentation/`: decisions (ADRs), architecture, guides and reference.
+- `site/`: the user and developer documentation, built with Hugo (`task docs:build`, `task docs:serve`).
+- `documentation/`: decisions (ADRs), architecture and product notes.
 - `contracts/`: the content model format and the API response shape. Tests read them.
 - `AGENTS.md`: the workflow for contributors and agents: contract first, test first,
   branches, commits.

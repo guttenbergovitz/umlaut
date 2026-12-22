@@ -61,6 +61,16 @@ tasks:
     desc: Run every quality gate
     deps: [fmt, vet, lint, test, vuln]
 
+  docs:build:
+    desc: Build the documentation site (site/) with Hugo, as the Pages workflow does
+    dir: site
+    cmds: [hugo --gc --minify]
+
+  docs:serve:
+    desc: Serve the documentation site locally with live reload
+    dir: site
+    cmds: [hugo server]
+
   ui:assets:
     desc: Copy the reference admin stylesheets, scripts and icon into the kit, renaming the product name
     preconditions:
