@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.5.1
+
+Licence and a notice in the media editor. No API changes.
+
+### Added
+
+- MIT licence file, the same licence as gorklet (`LICENSE`). The site footer already named it.
+
+### Changed
+
+- The media preview says that a change to the crop or focal point reaches the public image when the
+  item is published (`79cea0f`).
+
 ## v0.5.0
 
 Public readers now see the version published last. An edit changes the draft only, so a change
