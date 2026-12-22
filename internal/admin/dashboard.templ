@@ -17,8 +17,32 @@ templ dashboardBody(v dashboardView) {
 		<div class="dashboard-main ui-stack">
 			@dashboardAttention(v.Rows)
 		</div>
+		<div class="dashboard-aside">
+			@dashboardCollections(v.Rows)
+		</div>
 	</div>
-	@ui.Panel(ui.PanelProps{ID: "dashboard", Title: "Content", Body: dashboardTable(v)})
+}
+
+// dashboardCollections lists the types the viewer reads, with published counts and a New link
+// where they may create.
+templ dashboardCollections(rows []dashRow) {
+	<section class="ui-box dashboard-panel" id="dashboard">
+		<div class="dashboard-panel__header"><h2>Collections</h2></div>
+		if len(rows) == 0 {
+			<p class="field-note">No content types are open to you.</p>
+		} else {
+			<ul class="dashboard-type-list">
+				for _, row := range rows {
+					<li class="dashboard-type-row" data-type={ row.Type } data-total={ strconv.Itoa(row.Total) } data-published={ strconv.Itoa(row.Published) } data-draft={ strconv.Itoa(row.Draft) }>
+						<a class="dashboard-type-row__link" href={ templ.SafeURL(row.List) }><strong>{ row.Type }</strong><span class="dashboard-type-row__counts">{ strconv.Itoa(row.Published) } / { strconv.Itoa(row.Total) } published</span></a>
+						if row.CanCreate {
+							<a class="dashboard-type-row__new" href={ templ.SafeURL(row.New) }>New</a>
+						}
+					</li>
+				}
+			</ul>
+		}
+	</section>
 }
 
 // dashboardAttention lists the types with drafts, so a draft is found from the first screen.
@@ -39,30 +63,6 @@ templ dashboardAttention(rows []dashRow) {
 			<p class="field-note">All collection entries are published and up to date.</p>
 		}
 	</section>
-}
-
-templ dashboardTable(v dashboardView) {
-	@ui.DataTable(ui.TableProps{Class: "ui-table", Headers: []string{"Type", "Records", "Published", "Draft", "Next"}, Body: dashboardRows(v.Rows)})
-	if len(v.Rows) == 0 {
-		<p>No content types are open to you.</p>
-	}
-}
-
-templ dashboardRows(rows []dashRow) {
-	for _, row := range rows {
-		<tr data-type={ row.Type } data-total={ strconv.Itoa(row.Total) } data-published={ strconv.Itoa(row.Published) } data-draft={ strconv.Itoa(row.Draft) }>
-			<td>{ row.Type }</td>
-			<td>{ strconv.Itoa(row.Total) }</td>
-			<td>{ strconv.Itoa(row.Published) }</td>
-			<td>{ strconv.Itoa(row.Draft) }</td>
-			<td>
-				<a href={ templ.SafeURL(row.List) }>Open</a>
-				if row.CanCreate {
-					<a href={ templ.SafeURL(row.New) }>New</a>
-				}
-			</td>
-		</tr>
-	}
 }
 
 func dashboardHasDrafts(rows []dashRow) bool {

@@ -49,7 +49,7 @@ func (h *handler) dashboard(w http.ResponseWriter, r *http.Request) {
 			v.Draft += row.Draft
 		}
 	}
-	h.page(w, r, http.StatusOK, "Admin", "", dashboardBody(v))
+	h.page(w, r, http.StatusOK, "Overview", "home", dashboardBody(v))
 }
 
 // dashRow counts one type for the viewer. ok is false when the viewer may not read the type.
