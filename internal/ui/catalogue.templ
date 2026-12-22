@@ -1,0 +1,71 @@
+package ui
+
+// Catalogue renders the component catalogue: every kit component in its states, with the icons.
+// It is a development page; the server serves it only when enabled.
+templ Catalogue(p CatalogueProps) {
+	@Document(DocumentProps{Title: "Component catalogue", Theme: p.Theme, Body: catalogueBody()})
+}
+
+templ catalogueBody() {
+	<main class="catalogue">
+		<h1>Component catalogue</h1>
+		<section id="theme">
+			<h2>Theme</h2>
+			@ThemeToggle()
+		</section>
+		<section id="icons">
+			<h2>Icons</h2>
+			for _, name := range IconNames() {
+				<span class="catalogue-icon" title={ name }>@Icon(name) { name }</span>
+			}
+		</section>
+		<section id="buttons">
+			<h2>Buttons</h2>
+			@Button(ButtonProps{Label: "Primary", Variant: ButtonPrimary, Symbol: "chevron_right", Submit: true})
+			@Button(ButtonProps{Label: "Secondary", Variant: ButtonSecondary})
+			@Button(ButtonProps{Label: "Danger", Variant: ButtonDanger})
+			@Button(ButtonProps{Label: "Disabled", Variant: ButtonPrimary, Disabled: true})
+			@Button(ButtonProps{Label: "As link", Variant: ButtonSecondary, Href: "/admin/"})
+			@ActionButton(ActionButtonProps{Label: "Create and select", Variant: ButtonPrimary, Name: "op", Value: "create:example"})
+			@ActionButton(ActionButtonProps{Label: "Remove", Variant: ButtonDanger, Name: "op", Value: "remove:example:0", Disabled: true})
+		</section>
+		<section id="badges">
+			<h2>Badges</h2>
+			@Badge(BadgeProps{Label: "Neutral", Tone: Neutral})
+			@Badge(BadgeProps{Label: "Accent", Tone: Accent})
+			@Badge(BadgeProps{Label: "Success", Tone: Success})
+			@Badge(BadgeProps{Label: "Danger", Tone: Danger})
+		</section>
+		<section id="alerts">
+			<h2>Alerts</h2>
+			@Alert(AlertProps{Message: "Alert message"})
+			@ValidationAlert([]string{"Validation message"})
+		</section>
+		<section id="fields">
+			<h2>Fields</h2>
+			@TextField(TextFieldProps{ID: "c-text", Caption: "Plain text", Type: "text", Value: "value"})
+			@TextField(TextFieldProps{ID: "c-error", Caption: "Field with error", Type: "text", Errors: []string{"is required"}, Required: true})
+			@TextField(TextFieldProps{ID: "c-ro", Caption: "Field read only", Type: "text", Value: "fixed", ReadOnly: true})
+			@TextField(TextFieldProps{ID: "c-help", Caption: "Field with help", Type: "text", Help: "Help text"})
+			@SelectField(SelectFieldProps{ID: "c-select", Caption: "Choose one", Value: "b", Options: []string{"a", "b"}})
+			@CheckboxField(CheckboxFieldProps{ID: "c-check", Caption: "Checkbox checked", Checked: true})
+			@CheckboxField(CheckboxFieldProps{ID: "c-off", Caption: "Checkbox disabled", Disabled: true})
+		</section>
+		<section id="panels">
+			<h2>Panels and tables</h2>
+			@Panel(PanelProps{ID: "c-panel", Title: "Panel title", Meta: "meta", Body: catalogueTable()})
+		</section>
+		<section id="pages">
+			<h2>Page templates</h2>
+			<p>The sign-in page and the signed-in shell are shown on their own pages: <a href="/admin/login">sign-in</a> and any <a href="/admin/">admin page</a>.</p>
+		</section>
+	</main>
+}
+
+templ catalogueTable() {
+	@DataTable(TableProps{Class: "ui-table", Headers: []string{"Table header", "Second"}, Body: catalogueRows()})
+}
+
+templ catalogueRows() {
+	<tr><td>cell</td><td>cell</td></tr>
+}

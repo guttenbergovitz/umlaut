@@ -159,7 +159,7 @@ templ table(p TableProps) {
 // Document renders the bare page: head, stylesheets, the theme script and scripts.
 templ Document(p DocumentProps) {
 	@templ.Raw("<!doctype html>")
-	<html lang="en" data-theme-key="umlaut-theme">
+	<html lang="en" data-theme-key="umlaut-theme" { themeAttrs(p.Theme)... }>
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
@@ -187,4 +187,12 @@ templ ActionButton(p ActionButtonProps) {
 	} else {
 		<button class={ buttonClass(p.Variant) } type="submit" name={ p.Name } value={ p.Value } formaction={ p.FormAction } formnovalidate><span>{ p.Label }</span></button>
 	}
+}
+
+// themeAttrs sets the root theme only when one is fixed.
+func themeAttrs(theme string) templ.Attributes {
+	if theme == "" {
+		return templ.Attributes{}
+	}
+	return templ.Attributes{"data-theme": theme}
 }
