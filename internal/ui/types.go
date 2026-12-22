@@ -59,6 +59,19 @@ type TextFieldProps struct {
 	ReadOnly bool
 }
 
+// StatItem is one figure of a stat grid. Note is optional.
+type StatItem struct {
+	Label string
+	Value string
+	Note  string
+}
+
+// StatGridProps describes a quiet strip of figures, labelled for assistive technology.
+type StatGridProps struct {
+	Label string
+	Items []StatItem
+}
+
 // TextAreaFieldProps describes a labelled multi-line input. Rows sets the visible height; zero
 // means the kit default of six.
 type TextAreaFieldProps struct {

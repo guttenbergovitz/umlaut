@@ -73,6 +73,21 @@ templ TextField(p TextFieldProps) {
 	</div>
 }
 
+// StatGrid renders a strip of read-only figures, as the reference's KPI strip does.
+templ StatGrid(p StatGridProps) {
+	<section class="ui-stat-grid" aria-label={ p.Label }>
+		for _, it := range p.Items {
+			<div class="ui-stat">
+				<span class="ui-stat__label">{ it.Label }</span>
+				<strong class="ui-stat__value">{ it.Value }</strong>
+				if it.Note != "" {
+					<span class="ui-stat__note">{ it.Note }</span>
+				}
+			</div>
+		}
+	</section>
+}
+
 // TextAreaField renders a labelled textarea. Errors and help are linked to it, as for TextField.
 templ TextAreaField(p TextAreaFieldProps) {
 	<div class={ "field" + p.Classes }>

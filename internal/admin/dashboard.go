@@ -23,8 +23,11 @@ type dashRow struct {
 
 // dashboardView is the admin home: the types the viewer may read, with their counts and shortcuts.
 type dashboardView struct {
-	Login string
-	Rows  []dashRow
+	Login     string
+	Rows      []dashRow
+	Total     int
+	Published int
+	Draft     int
 }
 
 // dashboard shows the counts of every type the viewer may read. A count uses the viewer's own
@@ -41,6 +44,9 @@ func (h *handler) dashboard(w http.ResponseWriter, r *http.Request) {
 		}
 		if ok {
 			v.Rows = append(v.Rows, row)
+			v.Total += row.Total
+			v.Published += row.Published
+			v.Draft += row.Draft
 		}
 	}
 	h.page(w, r, http.StatusOK, "Admin", "", dashboardBody(v))

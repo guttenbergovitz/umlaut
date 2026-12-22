@@ -8,7 +8,37 @@ import (
 
 templ dashboardBody(v dashboardView) {
 	<p>Signed in as <strong>{ v.Login }</strong></p>
+	@ui.StatGrid(ui.StatGridProps{Label: "Workspace summary", Items: []ui.StatItem{
+		{Label: "Total entries", Value: strconv.Itoa(v.Total)},
+		{Label: "Published", Value: strconv.Itoa(v.Published)},
+		{Label: "Drafts & changes", Value: strconv.Itoa(v.Draft)},
+	}})
+	<div class="dashboard-workbench">
+		<div class="dashboard-main ui-stack">
+			@dashboardAttention(v.Rows)
+		</div>
+	</div>
 	@ui.Panel(ui.PanelProps{ID: "dashboard", Title: "Content", Body: dashboardTable(v)})
+}
+
+// dashboardAttention lists the types with drafts, so a draft is found from the first screen.
+templ dashboardAttention(rows []dashRow) {
+	<section class="ui-box dashboard-panel">
+		<div class="dashboard-panel__header"><h2>Needs attention</h2><span class="field-note">Drafts &amp; unpublished edits</span></div>
+		if dashboardHasDrafts(rows) {
+			<ul class="dashboard-type-list">
+				for _, row := range rows {
+					if row.Draft > 0 {
+						<li class="dashboard-type-row">
+							<a class="dashboard-type-row__link" href={ templ.SafeURL(row.List) }><strong>{ row.Type }</strong><span class="dashboard-type-row__counts">{ draftCount(row.Draft) }</span></a>
+						</li>
+					}
+				}
+			</ul>
+		} else {
+			<p class="field-note">All collection entries are published and up to date.</p>
+		}
+	</section>
 }
 
 templ dashboardTable(v dashboardView) {
@@ -33,4 +63,21 @@ templ dashboardRows(rows []dashRow) {
 			</td>
 		</tr>
 	}
+}
+
+func dashboardHasDrafts(rows []dashRow) bool {
+	for _, row := range rows {
+		if row.Draft > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// draftCount words the number of drafts: "1 draft", "3 drafts".
+func draftCount(n int) string {
+	if n == 1 {
+		return "1 draft"
+	}
+	return strconv.Itoa(n) + " drafts"
 }
