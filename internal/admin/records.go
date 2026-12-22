@@ -41,6 +41,7 @@ type filterField struct {
 // recordsView is what the records page shows.
 type recordsView struct {
 	Type     string
+	Search   string
 	Path     string
 	Sort     string
 	Desc     bool
@@ -77,7 +78,7 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, typ, fmt.Errorf("create scope of %s: %w", typ, err))
 		return
 	}
-	q := listQuery(r, t.coll, t.scope, s.user.ID)
+	q := listQuery(r, t.coll, t.rules, t.scope, s.user.ID)
 	if problems := hiddenProblems(q, t.rules); len(problems) > 0 {
 		h.page(w, r, http.StatusBadRequest, typ, typ, ui.ValidationAlert(problems))
 		return
@@ -100,6 +101,7 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 		Desc:      q.Desc,
 		Sortable:  visibleScalars(t.coll, t.rules),
 		Filters:   filterFields(r, t.coll, t.rules),
+		Search:    q.Search,
 		CSRF:      s.csrf,
 	}
 	if v.CanPublish, err = h.typeAllowed(ctx, s, typ, identity.ActionPublish); err != nil {
@@ -123,13 +125,15 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 
 // listQuery reads the list parameters from the URL. A bad limit is passed on as -1 so the
 // content service refuses it with its own message. Own scope keeps the viewer's records only.
-func listQuery(r *http.Request, coll schema.Collection, scope identity.Scope, userID string) content.ListQuery {
+func listQuery(r *http.Request, coll schema.Collection, rules map[string]identity.FieldRule, scope identity.Scope, userID string) content.ListQuery {
 	vals := r.URL.Query()
 	q := content.ListQuery{
-		Filter: map[string]string{},
-		Sort:   vals.Get("sort"),
-		Desc:   vals.Get("dir") == "desc",
-		Cursor: vals.Get("cursor"),
+		Filter:       map[string]string{},
+		Sort:         vals.Get("sort"),
+		Desc:         vals.Get("dir") == "desc",
+		Cursor:       vals.Get("cursor"),
+		Search:       vals.Get("q"),
+		SearchFields: visibleText(coll, rules),
 	}
 	if raw := vals.Get("limit"); raw != "" {
 		n, err := strconv.Atoi(raw)
@@ -242,4 +246,18 @@ func (h *handler) nav(ctx context.Context, u identity.User, active string) ([]ui
 		groups = append(groups, admin)
 	}
 	return groups, nil
+}
+
+// visibleText lists the text fields of a type the viewer may see. A search reads only these, so a
+// hidden value cannot decide which records match.
+func visibleText(coll schema.Collection, rules map[string]identity.FieldRule) []string {
+	// Never nil: nil means every text field to the service, which would search hidden ones too.
+	out := []string{}
+	for name, f := range coll.Fields {
+		if (f.Type == schema.Text || f.Type == schema.Textarea || f.Type == schema.Slug) && rules[name] != identity.FieldHidden {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
 }

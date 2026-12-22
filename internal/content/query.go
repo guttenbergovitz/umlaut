@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -22,6 +23,11 @@ type ListQuery struct {
 	// Filter keeps records whose fields equal the given values, written as text as they
 	// arrive from a URL. Each value is read as the type of its field.
 	Filter map[string]string
+	// Search keeps records with the text somewhere in SearchFields, ignoring case. Empty keeps all.
+	Search string
+	// SearchFields names the text fields Search reads. Nil means every text field of the type. A
+	// caller passes only the fields the viewer may see, so a search cannot reveal a hidden value.
+	SearchFields []string
 	// Sort names the field to order by. Empty orders by ID.
 	Sort string
 	// Desc reverses the order.
@@ -88,12 +94,14 @@ func (s *Service) ListPage(ctx context.Context, typ string, publicOnly bool, q L
 
 // listPlan is a validated list query: the typed filter, the sort field and the paging position.
 type listPlan struct {
-	limit     int
-	sortField string
-	desc      bool
-	ownedBy   string
-	filter    map[string]any
-	after     *Record
+	limit        int
+	sortField    string
+	desc         bool
+	ownedBy      string
+	filter       map[string]any
+	search       string
+	searchFields []string
+	after        *Record
 }
 
 // planList validates a query and turns its parameters into typed values. Every problem is
@@ -114,6 +122,21 @@ func planList(coll schema.Collection, q ListQuery) (listPlan, error) {
 		problems = append(problems, schema.FieldError{Field: "sort", Message: "is not a field of this type"})
 	}
 	p.filter, problems = typedFilter(coll, q.Filter, problems)
+	p.search = strings.ToLower(strings.TrimSpace(q.Search))
+	p.searchFields = q.SearchFields
+	if p.searchFields == nil {
+		for name, f := range coll.Fields {
+			if isTextType(f.Type) {
+				p.searchFields = append(p.searchFields, name)
+			}
+		}
+		slices.Sort(p.searchFields)
+	}
+	for _, name := range p.searchFields {
+		if f, ok := coll.Fields[name]; !ok || !isTextType(f.Type) {
+			problems = append(problems, schema.FieldError{Field: "search", Message: "names " + name + ", which is not a text field of this type"})
+		}
+	}
 	if q.Cursor != "" {
 		key, err := decodeCursor(q.Cursor)
 		if err != nil {
@@ -157,7 +180,25 @@ func (p listPlan) keeps(rec Record, publicOnly bool) bool {
 	if p.ownedBy != "" && rec.CreatedBy != p.ownedBy {
 		return false
 	}
+	if p.search != "" && !p.matchesSearch(rec) {
+		return false
+	}
 	return matchesFilter(rec, p.filter)
+}
+
+// matchesSearch says whether one of the search fields of rec holds the search text.
+func (p listPlan) matchesSearch(rec Record) bool {
+	for _, name := range p.searchFields {
+		if s, ok := rec.Data[name].(string); ok && strings.Contains(strings.ToLower(s), p.search) {
+			return true
+		}
+	}
+	return false
+}
+
+// isTextType says whether a field holds text that search can read.
+func isTextType(t schema.FieldType) bool {
+	return t == schema.Text || t == schema.Textarea || t == schema.Slug
 }
 
 // less orders records by the sort field, then by ID, in the plan's direction.
