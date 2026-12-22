@@ -12,6 +12,7 @@ The API is at `/api/v1`. Its contract is [`contracts/openapi.yaml`](https://gith
   changes the draft until the record is published again.
 - **Hidden fields** are left out of every response that carries a record: reads, writes, publish, restore and the revision history. A role sees only what its field rules allow.
 - **Versions.** A record's answer carries its draft revision as an `ETag`, such as `"3"`. A write can send it back as `If-Match`: if the draft has moved on, the write is refused with `412` and nothing changes. Without `If-Match` a write applies to the current draft.
+- **Failed tokens** are limited per client address, like failed sign-ins: after repeated wrong bearer tokens an address gets `429` with `Retry-After`, even for a right token, until the window passes.
 - **Writes** need `Authorization: Bearer <token>`. The administrator token comes from `UMLAUT_ADMIN_TOKEN`; tokens created on the Account page work too, within their role.
 
 ## Records

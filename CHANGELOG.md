@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Wrong bearer tokens are limited per client address, with the same limit as failed sign-ins. A guessing run gets `429`
+  with `Retry-After` before the token is checked (`ffr`). Token issuing was already limited by its password check.
+
 ## v0.7.0
 
 Writes can be pinned to the draft revision, slugs are unique in storage, and the schema gate covers every
