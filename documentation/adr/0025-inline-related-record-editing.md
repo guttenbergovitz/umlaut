@@ -1,0 +1,50 @@
+# 0025 Inline editing of related records
+
+- Status: Proposed
+- Date: 2026-12-22
+
+## Context
+
+A relation field (ADR 0015) lets an editor choose a record that exists. Two gaps remain:
+
+- Creating a related record from the form already works. The new record's fields sit inside the host
+  form (`<field>__new.<sub>`) and the record is saved on the host's save. This keeps unsaved host
+  edits (ADR 0024 keeps the picker's choice rules).
+- Editing an existing related record has no path. An editor must leave the host, open the target and
+  come back to search for the record again.
+
+Nesting a second record's fields inside the host form has costs: the two records have separate
+revisions and publication lifecycles, and validation errors from both share one form.
+
+## Options considered
+
+### Option A: Keep in-form creation and add an in-form edit
+
+- Benefits: no new mechanism, existing tests stay valid.
+- Costs and risks: edits of two records share one save and one error list. Each nesting level adds
+  more form fields and more ways for a save to fail for the wrong record.
+
+### Option B: Drawer backed by server-rendered record form fragments
+
+- Benefits: each record keeps its own save, revision and publication lifecycle. Validation errors
+  stay with the record they belong to. Host edits stay in the host form while the drawer is open. The
+  field renderers and application services are reused.
+- Costs and risks: fragment endpoints, a JSON completion response on save, CSRF on each fragment save,
+  and nesting limited to one level so drawers cannot stack without bound.
+
+## Decision
+
+Proposed: Option B. A reference picker offers "Create new" and "Edit" for a selected record when the
+viewer may create or change the target type. The action loads the target's editor form into a drawer.
+A successful save closes the drawer and updates the picker's label, without touching the host form's
+unsaved values. In-form creation (Option A, as it is today) is retired once the drawer ships, and its
+tests move with it.
+
+This decision needs the owner's confirmation before implementation, because it replaces a working,
+tested interaction.
+
+## Consequences
+
+- Each saved related record keeps its own revision history.
+- Drawer saves need CSRF on the fragment endpoint and the same permission checks as the full editor.
+- Nesting stops at one level: a related record opened from the drawer cannot open another drawer.
