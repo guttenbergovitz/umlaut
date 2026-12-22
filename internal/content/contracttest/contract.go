@@ -268,4 +268,92 @@ func Run(t *testing.T, newRepo func(t *testing.T) content.Repository) {
 			t.Fatalf("after %d concurrent inserts, List has %d", n, len(got))
 		}
 	})
+
+	// Slug claims are unique in storage, so two records cannot hold one slug even when the
+	// application check is bypassed (ADR 0039).
+	t.Run("SetSlugClaims_RefusesAValueHeldByAnotherRecord", func(t *testing.T) {
+		repo := newRepo(t)
+		a, err := repo.Insert(ctx, content.Record{Type: "articles", Data: map[string]any{"slug": "a"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := repo.Insert(ctx, content.Record{Type: "articles", Data: map[string]any{"slug": "b"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = repo.SetSlugClaims(ctx, "articles", a.ID, map[string]string{"slug": "shared"}); err != nil {
+			t.Fatalf("first claim = %v", err)
+		}
+		err = repo.SetSlugClaims(ctx, "articles", b.ID, map[string]string{"slug": "shared"})
+		if !errors.Is(err, content.ErrSlugClaimed) {
+			t.Fatalf("second claim = %v, want ErrSlugClaimed", err)
+		}
+		var claimed *content.SlugClaimedError
+		if !errors.As(err, &claimed) || claimed.Field != "slug" {
+			t.Fatalf("refusal = %#v, want the field named", err)
+		}
+	})
+
+	t.Run("SetSlugClaims_ARecordMayKeepOrChangeItsOwnClaim", func(t *testing.T) {
+		repo := newRepo(t)
+		a, err := repo.Insert(ctx, content.Record{Type: "articles", Data: map[string]any{"slug": "a"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = repo.SetSlugClaims(ctx, "articles", a.ID, map[string]string{"slug": "one"}); err != nil {
+			t.Fatal(err)
+		}
+		if err = repo.SetSlugClaims(ctx, "articles", a.ID, map[string]string{"slug": "one"}); err != nil {
+			t.Fatalf("keeping its own claim = %v", err)
+		}
+		if err = repo.SetSlugClaims(ctx, "articles", a.ID, map[string]string{"slug": "two"}); err != nil {
+			t.Fatalf("changing its claim = %v", err)
+		}
+		b, err := repo.Insert(ctx, content.Record{Type: "articles", Data: map[string]any{"slug": "b"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = repo.SetSlugClaims(ctx, "articles", b.ID, map[string]string{"slug": "one"}); err != nil {
+			t.Fatalf("a released value = %v, want it free", err)
+		}
+	})
+
+	t.Run("SetSlugClaims_AClaimIsScopedByType", func(t *testing.T) {
+		repo := newRepo(t)
+		a, err := repo.Insert(ctx, content.Record{Type: "articles", Data: map[string]any{"slug": "a"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := repo.Insert(ctx, content.Record{Type: "pages", Data: map[string]any{"slug": "a"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = repo.SetSlugClaims(ctx, "articles", a.ID, map[string]string{"slug": "same"}); err != nil {
+			t.Fatal(err)
+		}
+		if err = repo.SetSlugClaims(ctx, "pages", b.ID, map[string]string{"slug": "same"}); err != nil {
+			t.Fatalf("the same value in another type = %v", err)
+		}
+	})
+
+	t.Run("Delete_ReleasesTheRecordsClaims", func(t *testing.T) {
+		repo := newRepo(t)
+		a, err := repo.Insert(ctx, content.Record{Type: "articles", Data: map[string]any{"slug": "a"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = repo.SetSlugClaims(ctx, "articles", a.ID, map[string]string{"slug": "gone"}); err != nil {
+			t.Fatal(err)
+		}
+		if err = repo.Delete(ctx, "articles", a.ID); err != nil {
+			t.Fatal(err)
+		}
+		b, err := repo.Insert(ctx, content.Record{Type: "articles", Data: map[string]any{"slug": "b"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = repo.SetSlugClaims(ctx, "articles", b.ID, map[string]string{"slug": "gone"}); err != nil {
+			t.Fatalf("a deleted record's value = %v, want it free", err)
+		}
+	})
 }

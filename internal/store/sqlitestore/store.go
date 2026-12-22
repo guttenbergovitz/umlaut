@@ -31,6 +31,18 @@ const appliedSchema = `CREATE TABLE IF NOT EXISTS applied_model (
 	body BLOB    NOT NULL
 )`
 
+// claimSchema holds one row per slug value a record claims. The primary key makes a value
+// unique per type and field in storage, not only in one process (ADR 0039).
+const claimSchema = `CREATE TABLE IF NOT EXISTS slug_claims (
+	type      TEXT NOT NULL,
+	field     TEXT NOT NULL,
+	value     TEXT NOT NULL,
+	record_id TEXT NOT NULL,
+	PRIMARY KEY (type, field, value)
+)`
+
+const claimIndexSchema = `CREATE INDEX IF NOT EXISTS slug_claims_record ON slug_claims (type, record_id)`
+
 // revisionSchema holds the history of every record (ADR 0011).
 const revisionSchema = `CREATE TABLE IF NOT EXISTS revisions (
 	type       TEXT    NOT NULL,
@@ -76,6 +88,12 @@ func Open(path string) (*Store, error) {
 	if _, err := db.ExecContext(context.Background(), revisionSchema); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("create revisions table: %w", err)
+	}
+	for _, stmt := range []string{claimSchema, claimIndexSchema} {
+		if _, err := db.ExecContext(context.Background(), stmt); err != nil {
+			_ = db.Close()
+			return nil, fmt.Errorf("create slug claims: %w", err)
+		}
 	}
 	return &Store{db: db}, nil
 }
@@ -428,8 +446,40 @@ func (s *Store) Delete(ctx context.Context, typ, id string) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM revisions WHERE type = ? AND id = ?`, typ, id); err != nil {
 		return fmt.Errorf("delete revisions: %w", err)
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM slug_claims WHERE type = ? AND record_id = ?`, typ, id); err != nil {
+		return fmt.Errorf("release slug claims: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit delete: %w", err)
+	}
+	return nil
+}
+
+// SetSlugClaims implements content.Repository. The old claims are replaced in one transaction.
+// Each new claim is an insert that does nothing when the value is held, and a held value rolls
+// the whole change back, so the record keeps the claims it had.
+func (s *Store) SetSlugClaims(ctx context.Context, typ, id string, claims map[string]string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin slug claims: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM slug_claims WHERE type = ? AND record_id = ?`, typ, id); err != nil {
+		return fmt.Errorf("release slug claims: %w", err)
+	}
+	for field, value := range claims {
+		res, err := tx.ExecContext(ctx,
+			`INSERT INTO slug_claims (type, field, value, record_id) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+			typ, field, value, id)
+		if err != nil {
+			return fmt.Errorf("claim slug: %w", err)
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return &content.SlugClaimedError{Field: field}
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit slug claims: %w", err)
 	}
 	return nil
 }

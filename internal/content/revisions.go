@@ -46,13 +46,13 @@ func (s *Service) Discard(ctx context.Context, typ, id string) (Record, error) {
 }
 
 func (s *Service) setData(ctx context.Context, typ, id string, data map[string]any) (Record, error) {
+	coll, err := s.collection(typ)
+	if err != nil {
+		return Record{}, err
+	}
 	rec, err := s.repo.Get(ctx, typ, id)
 	if err != nil {
 		return Record{}, err
 	}
-	rec.Data = cloneData(data)
-	if err := s.repo.Update(ctx, rec); err != nil {
-		return Record{}, err
-	}
-	return rec, nil
+	return s.storeData(ctx, typ, coll, rec, cloneData(data))
 }
