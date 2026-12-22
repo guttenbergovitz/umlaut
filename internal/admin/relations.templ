@@ -19,30 +19,27 @@ templ relationInput(r relationView, opPath string) {
 			</ul>
 		} else {
 			<label class="field-label" for={ "rel-" + r.Name }>Choose</label>
-			if r.Multiple {
+			if !r.Multiple {
+				<div class="reference-picker" data-reference-picker data-reference-type={ r.Target } data-reference-filter={ r.FilterJSON }>
+					<input type="hidden" id={ "rel-" + r.Name } name={ r.Name } value={ selectedPickID(r) } data-reference-value/>
+				</div>
+			} else {
 				<select class="ui-select" id={ "rel-" + r.Name } name={ r.Name } multiple size="6">
 					for _, p := range r.Picks {
 						<option value={ p.ID } selected?={ p.Selected }>{ p.Label }</option>
 					}
 				</select>
-			} else {
-				<select class="ui-select" id={ "rel-" + r.Name } name={ r.Name }>
-					<option value="">None</option>
-					for _, p := range r.Picks {
-						<option value={ p.ID } selected?={ p.Selected }>{ p.Label }</option>
-					}
-				</select>
-			}
-			<input class="ui-input" type="search" name={ r.Name + "_search" } value={ r.Search } placeholder="Search"/>
-			@ui.ActionButton(ui.ActionButtonProps{Label: "Search", Variant: ui.ButtonSecondary, Name: "op", Value: "search:" + r.Name, FormAction: opPath})
-			if r.CanCreate {
-				<details class="new-related">
-					<summary>Create a new record and select it</summary>
-					for _, f := range r.NewFields {
-						@editorInput(f)
-					}
-					@ui.ActionButton(ui.ActionButtonProps{Label: "Create and select", Variant: ui.ButtonPrimary, Name: "op", Value: "create:" + r.Name, FormAction: opPath})
-				</details>
+				<input class="ui-input" type="search" name={ r.Name + "_search" } value={ r.Search } placeholder="Search"/>
+				@ui.ActionButton(ui.ActionButtonProps{Label: "Search", Variant: ui.ButtonSecondary, Name: "op", Value: "search:" + r.Name, FormAction: opPath})
+				if r.CanCreate {
+					<details class="new-related">
+						<summary>Create a new record and select it</summary>
+						for _, f := range r.NewFields {
+							@editorInput(f)
+						}
+						@ui.ActionButton(ui.ActionButtonProps{Label: "Create and select", Variant: ui.ButtonPrimary, Name: "op", Value: "create:" + r.Name, FormAction: opPath})
+					</details>
+				}
 			}
 			if r.Note != "" {
 				<p class="help">{ r.Note }</p>

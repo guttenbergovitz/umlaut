@@ -18,7 +18,7 @@ item is refined with its acceptance criteria before work starts.
 - [x] Typed block fields (ordered blocks, each with its own fields; one level, no nested blocks)
 - [x] Relation fields with declared target types (single or multiple references, checked on write)
 - [x] Filtered choices in relation pickers (equality filter on a relation, checked on save and in pickers; ADR 0024)
-- [ ] Inline creation and editing of related records
+- [x] Inline creation and editing of related records for single choices, in the drawer (ADR 0025); multiple choices still create inside the form
 - [x] Refuse deletion of a record that is referenced (409, names the first blocker)
 - [x] Singleton records (for example site settings): at most one record, atomic create, GET /api/v1/{type}/singleton
 - [x] Taxonomies and optional hierarchical vocabularies, assigned through relations (flat and hierarchical; loops refused)

@@ -2,7 +2,6 @@ package admin
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -51,8 +50,10 @@ type editorView struct {
 	Structured []structuredView
 	// Relations holds the relation pickers of the form.
 	Relations []relationView
-	OpPath    string
-	Problems  []string
+	// Drawer marks a form shown in the related-record drawer (ADR 0025).
+	Drawer   bool
+	OpPath   string
+	Problems []string
 	// ShowStatus and the fields after it are set for a saved record: its status and the control that
 	// changes it, when the viewer may publish.
 	ShowStatus    bool
@@ -132,6 +133,12 @@ func duplicateValues(coll schema.Collection, rec content.Record) map[string]stri
 
 // createRecord saves a new record owned by the viewer, or shows the form again with the errors.
 func (h *handler) createRecord(w http.ResponseWriter, r *http.Request) {
+	h.saveNew(w, r, false)
+}
+
+// saveNew creates a record from the full form or from the related-record drawer (ADR 0025). The
+// drawer answers with the record's id, label and status, or with the form and its errors.
+func (h *handler) saveNew(w http.ResponseWriter, r *http.Request, fragment bool) {
 	s := sessionFrom(r.Context())
 	typ := r.PathValue("type")
 	if err := h.writeForm(r, s); err != nil {
@@ -157,7 +164,11 @@ func (h *handler) createRecord(w http.ResponseWriter, r *http.Request) {
 	}
 	var verr *content.ValidationError
 	if errors.As(err, &verr) {
-		v := newEditorView(t.coll, t.rules, "New "+typ, "/admin/"+typ+"/new", s.csrf, raw, verr)
+		newPath := "/admin/" + typ + "/new"
+		if fragment {
+			newPath = "/admin/" + typ + "/drawer/new"
+		}
+		v := newEditorView(t.coll, t.rules, "New "+typ, newPath, s.csrf, raw, verr)
 		v.setStructured(t.coll, t.rules, formEntries(r.PostForm, t.coll, t.rules, nil), verr, "/admin/"+typ+"/new/edit")
 		rels, relErr := h.formRelations(r.Context(), s, t, r.PostForm, data, nil, verr)
 		if relErr != nil {
@@ -165,7 +176,16 @@ func (h *handler) createRecord(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		v.Relations = rels
+		if fragment {
+			v.Drawer = true
+			render(w, r, http.StatusUnprocessableEntity, editorBody(v))
+			return
+		}
 		h.page(w, r, http.StatusUnprocessableEntity, typ, typ, editorBody(v))
+		return
+	}
+	if fragment && err == nil {
+		writeSummary(w, rec, t)
 		return
 	}
 	if errors.Is(err, content.ErrSingletonExists) {
@@ -212,49 +232,13 @@ func (h *handler) recordForm(w http.ResponseWriter, r *http.Request) {
 // updateRecord saves the editable fields of a record. Hidden and read-only fields keep their stored
 // values, so a form cannot change what the viewer may not see or edit.
 func (h *handler) updateRecord(w http.ResponseWriter, r *http.Request) {
-	h.saveRecord(w, r, false)
-}
-
-// recordDrawer shows one saved record's form as a fragment for the related-record drawer (ADR 0025).
-func (h *handler) recordDrawer(w http.ResponseWriter, r *http.Request) {
-	s := sessionFrom(r.Context())
-	typ, id := r.PathValue("type"), r.PathValue("id")
-	t, err := h.loadTarget(r.Context(), s, typ, identity.ActionRead)
-	if err != nil {
-		h.fail(w, r, typ, err)
-		return
-	}
-	rec, err := h.recordOf(r.Context(), t, id)
-	if err != nil {
-		h.fail(w, r, typ, err)
-		return
-	}
-	v := newEditorView(t.coll, t.rules, label(t.coll, rec, t.rules), drawerPath(typ, id), s.csrf, recordValues(t.coll, rec), nil)
-	rels, relErr := h.formRelations(r.Context(), s, t, nil, rec.Data, rec.Data, nil)
-	if relErr != nil {
-		h.fail(w, r, typ, relErr)
-		return
-	}
-	v.Relations = rels
-	render(w, r, http.StatusOK, editorBody(v))
-}
-
-// saveDrawer saves one record from the drawer. A save answers with the record's id, label and status;
-// a refused save answers with the form fragment and the field errors, and changes nothing.
-func (h *handler) saveDrawer(w http.ResponseWriter, r *http.Request) {
-	h.saveRecord(w, r, true)
-}
-
-// drawerPath is the route the related-record drawer posts to for a record.
-func drawerPath(typ, id string) string {
-	return "/admin/drawer/" + typ + "/" + id
+	h.saveRecord(w, r, r.PathValue("type"), r.PathValue("id"), false)
 }
 
 // saveRecord saves the editable fields of a record, either from the full editor (a redirect back to
 // the record) or from the drawer (a summary, or the form fragment again).
-func (h *handler) saveRecord(w http.ResponseWriter, r *http.Request, fragment bool) {
+func (h *handler) saveRecord(w http.ResponseWriter, r *http.Request, typ, id string, fragment bool) {
 	s := sessionFrom(r.Context())
-	typ, id := r.PathValue("type"), r.PathValue("id")
 	if err := h.writeForm(r, s); err != nil {
 		h.fail(w, r, typ, err)
 		return
@@ -296,7 +280,7 @@ func (h *handler) saveRecord(w http.ResponseWriter, r *http.Request, fragment bo
 	if errors.As(err, &verr) {
 		formPath := "/admin/" + typ + "/" + id
 		if fragment {
-			formPath = drawerPath(typ, id)
+			formPath = drawerPath(id)
 		}
 		v := newEditorView(t.coll, t.rules, label(t.coll, rec, t.rules), formPath, s.csrf, raw, verr)
 		v.setStructured(t.coll, t.rules, formEntries(r.PostForm, t.coll, t.rules, &rec), verr, "/admin/"+typ+"/"+id+"/edit")
@@ -307,6 +291,7 @@ func (h *handler) saveRecord(w http.ResponseWriter, r *http.Request, fragment bo
 		}
 		v.Relations = rels
 		if fragment {
+			v.Drawer = true
 			render(w, r, http.StatusUnprocessableEntity, editorBody(v))
 			return
 		}
@@ -318,12 +303,7 @@ func (h *handler) saveRecord(w http.ResponseWriter, r *http.Request, fragment bo
 		return
 	}
 	if fragment {
-		status := "draft"
-		if saved.Published {
-			status = "published"
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"id": saved.ID, "label": label(t.coll, saved, t.rules), "status": status})
+		writeSummary(w, saved, t)
 		return
 	}
 	http.Redirect(w, r, "/admin/"+typ+"/"+id, http.StatusSeeOther)

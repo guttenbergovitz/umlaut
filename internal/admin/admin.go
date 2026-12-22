@@ -6,6 +6,7 @@ package admin
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"math"
 	"net/http"
 	"net/netip"
@@ -126,7 +127,16 @@ type handler struct {
 func New(accounts Accounts, data Content, trusted []netip.Addr) http.Handler {
 	h := &handler{accounts: accounts, data: data, trusted: trusted, limiter: webauth.NewSignInLimiter()}
 	mux := http.NewServeMux()
-	mux.Handle("GET /admin/assets/", http.StripPrefix("/admin/assets/", http.FileServerFS(ui.Assets())))
+	// Each kit file is its own route, so no asset path can shadow a type's routes such as /admin/{type}/options.
+	assets := ui.Assets()
+	files, err := fs.ReadDir(assets, ".")
+	if err != nil {
+		panic(err)
+	}
+	serveAssets := http.StripPrefix("/admin/assets/", http.FileServerFS(assets))
+	for _, f := range files {
+		mux.Handle("GET /admin/assets/"+f.Name(), serveAssets)
+	}
 	mux.HandleFunc("GET /admin/login", h.loginForm)
 	mux.HandleFunc("POST /admin/login", h.signIn)
 	mux.HandleFunc("POST /admin/logout", h.requireSession(h.logout))
@@ -134,8 +144,12 @@ func New(accounts Accounts, data Content, trusted []netip.Addr) http.Handler {
 	mux.HandleFunc("GET /admin/audit", h.requireSession(h.auditPage))
 	mux.HandleFunc("GET /admin/schema", h.requireSession(h.schemaPage))
 	mux.HandleFunc("GET /admin/search", h.requireSession(h.paletteSearch))
-	mux.HandleFunc("GET /admin/drawer/{type}/{id}", h.requireSession(h.recordDrawer))
-	mux.HandleFunc("POST /admin/drawer/{type}/{id}", h.requireSession(h.saveDrawer))
+	mux.HandleFunc("GET /admin/records/{id}/edit", h.requireSession(h.byRecordID(h.redirectToRecord)))
+	mux.HandleFunc("GET /admin/records/{id}/drawer/edit", h.requireSession(h.byRecordID(h.showDrawer)))
+	mux.HandleFunc("POST /admin/records/{id}/drawer/edit", h.requireSession(h.byRecordID(h.saveDrawerFor)))
+	mux.HandleFunc("GET /admin/{type}/options", h.requireSession(h.pickerOptions))
+	mux.HandleFunc("GET /admin/{type}/drawer/new", h.requireSession(h.newDrawer))
+	mux.HandleFunc("POST /admin/{type}/drawer/new", h.requireSession(h.createDrawer))
 	mux.HandleFunc("GET /admin/users", h.requireSession(h.usersPage))
 	mux.HandleFunc("POST /admin/users", h.requireSession(h.createUser))
 	mux.HandleFunc("POST /admin/users/{id}/role", h.requireSession(h.setUserRole))

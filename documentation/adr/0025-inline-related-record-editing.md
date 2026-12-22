@@ -55,3 +55,22 @@ drawer traps focus, closes on Escape and returns focus to the picker.
 - Each saved related record keeps its own revision history.
 - Drawer saves need CSRF on the fragment endpoint and the same permission checks as the full editor.
 - Nesting stops at one level: a related record opened from the drawer cannot open another drawer.
+
+## Implementation status
+
+Done:
+
+- Edit and create of a single relation's record in the drawer, with the vendored reference picker
+  (`internal/ui/assets/admin.js`). Routes: `GET|POST /admin/records/{id}/drawer/edit`,
+  `GET|POST /admin/{type}/drawer/new`, `GET /admin/{type}/options` (plain array, filter as JSON).
+- In-form creation for single choices is removed. Multiple choices keep their list and in-form
+  creation until their own decision.
+- Each kit file is its own asset route. This keeps `/admin/{type}/options` free of conflicts.
+
+Not done, because the vendored script is shared with the reference product and is not edited here:
+
+- The drawer closes without asking when a form has unsaved changes. The decision above requires the
+  question, so this is an open gap that the reference product must close first.
+- A single choice needs the script. Without it the picker has no search, so the chosen record can be
+  seen but not changed.
+

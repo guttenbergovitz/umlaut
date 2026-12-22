@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -36,6 +37,10 @@ type relationView struct {
 	// inputs for that record, named <field>__new.<sub>.
 	CanCreate bool
 	NewFields []editorField
+	// Target is the type a single choice names. FilterJSON is the relation's filter as the picker
+	// reads it, a JSON object (ADR 0024); empty when there is none.
+	Target     string
+	FilterJSON string
 }
 
 // selectedIDs reads the IDs a relation holds: one ID, or a list of them.
@@ -117,7 +122,12 @@ func (h *handler) relationViews(ctx context.Context, s session, coll schema.Coll
 	for _, name := range slices.Sorted(maps.Keys(fields)) {
 		f := fields[name]
 		sel := selected[name]
-		rv := relationView{Name: name, Caption: name, Multiple: f.Multiple, ReadOnly: rules[name] == identity.FieldReadOnly, Search: search[name]}
+		rv := relationView{Name: name, Caption: name, Multiple: f.Multiple, ReadOnly: rules[name] == identity.FieldReadOnly, Search: search[name], Target: f.To}
+		if f.Filter != nil {
+			if b, err := json.Marshal(f.Filter); err == nil {
+				rv.FilterJSON = string(b)
+			}
+		}
 		if !rv.ReadOnly {
 			tgt, err := h.loadTarget(ctx, s, f.To, identity.ActionRead)
 			switch {
