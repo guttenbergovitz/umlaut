@@ -1,5 +1,44 @@
 # Changelog
 
+## v0.5.0
+
+Public readers now see the version published last. An edit changes the draft only, so a change
+does not reach the public site until the record is published again. Clients and sites that expected
+edits to show at once must publish after editing.
+
+### Breaking changes
+
+- Public reads, lists and options show the live version: the data at the last publish. Unpublish
+  clears it. Databases written before this release get the live version backfilled from their
+  published rows on start (`12aed19`, ADR 0050).
+- A focal point or crop change to a published image reaches the public derivatives when the image
+  is published again (`12aed19`).
+
+### Added
+
+- `GET /api/v1/{type}/schema`: the JSON Schema 2020-12 of a type's data. Objects are closed, and
+  fields hidden from the caller are left out (`e5ab851`, ADR 0021).
+- Deprecation and Sunset headers for routes marked deprecated, and `deprecated: true` on the matching
+  OpenAPI operation. No route is deprecated yet (`ecf0e6b`, ADR 0022).
+- Continuous integration: the quality gate (`task check`) runs on pushes and pull requests to
+  `develop` and `main` (`955202b`).
+- Decision records: ADR 0049 (API standards alignment) and ADR 0050 (published snapshot).
+- Roadmap pages generated from the parity list, with a status table (`ddb7c0c`, `ea0af54`).
+
+### Documentation
+
+- Documentation site: localisation pages, field reference, API endpoint reference, testing and
+  releasing pages, and a fuller home page (`9b294d8`, `2c54d4c`).
+- Decision records 0030 to 0050 and the architecture overview (`051ca7a`, `5fba41f`, `7f61964`,
+  `e60ae23`, `07b68a6`, `a909f57`, `d210f5a`).
+- Foreign references removed from the decision records (`c20e6c7`).
+
+### Not yet
+
+- Conditional requests (`ETag`, `If-Match`), `Link` paging headers and JSON Merge Patch for partial
+  updates. Planned in ADR 0049.
+- Writes that lock and check the version on publish, unpublish, restore and discard.
+
 ## v0.4.1
 
 Documentation site: user and developer documentation in `site/`, built with Hugo and published to GitHub Pages. No code changes.

@@ -8,7 +8,8 @@ The API is at `/api/v1`. Its contract is [`contracts/openapi.yaml`](https://gith
 
 ## Authentication
 
-- **Reads** of published records need no token.
+- **Reads** of published records need no token. A public read shows the version published last; an edit
+  changes the draft until the record is published again.
 - **Writes** need `Authorization: Bearer <token>`. The administrator token comes from `UMLAUT_ADMIN_TOKEN`; tokens created on the Account page work too, within their role.
 
 ## Records
@@ -18,6 +19,7 @@ The API is at `/api/v1`. Its contract is [`contracts/openapi.yaml`](https://gith
 | `GET /api/v1/{type}` | lists records, cursor-paged |
 | `POST /api/v1/{type}` | creates a draft; `201` with `Location` |
 | `GET /api/v1/{type}/{id}` | reads a record |
+| `GET /api/v1/{type}/schema` | JSON Schema 2020-12 of the type's data |
 | `PUT /api/v1/{type}/{id}` | replaces the draft's fields |
 | `DELETE /api/v1/{type}/{id}` | deletes; `204` |
 | `POST /api/v1/{type}/{id}/publish` | publishes the draft |
