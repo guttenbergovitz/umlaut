@@ -9,6 +9,7 @@ import (
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/identity/identitytest"
 	"github.com/guttenbergovitz/umlaut/internal/identity/memory"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
@@ -32,7 +33,7 @@ func newAccessServerWith(t *testing.T, opts ...Option) (http.Handler, *identity.
 	if err != nil {
 		t.Fatal(err)
 	}
-	ids := identity.NewService(memory.New())
+	ids := identitytest.Service(memory.New())
 	admin, err := ids.Bootstrap(context.Background(), "root", accessPassword)
 	if err != nil {
 		t.Fatal(err)

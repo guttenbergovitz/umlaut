@@ -30,9 +30,27 @@ const (
 	keyLen  = 32
 )
 
-// Hash returns the PHC-format encoding of the password under the default parameters.
+// Cost is the Argon2id work factor used for new hashes. Use Default outside tests.
+type Cost struct{ p params }
+
+// Default is the production work factor.
+var Default = Cost{defaults}
+
+// Minimal is the cheapest work factor. It exists so tests do not pay for production hashing on every
+// account; never use it for a real password.
+func Minimal() Cost {
+	return Cost{params{memoryKiB: 8, iterations: 1, parallelism: 1}}
+}
+
+// Hash returns the PHC-format encoding of the password under the default work factor.
 func Hash(pw string) (string, error) {
 	return hashWith(pw, defaults)
+}
+
+// HashWith returns the PHC-format encoding of the password under the given work factor. The
+// encoding records the factor, so Verify needs no cost.
+func HashWith(pw string, c Cost) (string, error) {
+	return hashWith(pw, c.p)
 }
 
 func hashWith(pw string, p params) (string, error) {

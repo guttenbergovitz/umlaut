@@ -10,7 +10,7 @@ import (
 
 	"github.com/guttenbergovitz/umlaut/internal/admin"
 	"github.com/guttenbergovitz/umlaut/internal/content"
-	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/identity/identitytest"
 	"github.com/guttenbergovitz/umlaut/internal/identity/memory"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
@@ -43,7 +43,7 @@ const entriesModel = `collections:
 // newEntriesEnv builds an admin over the articles model with a group and a blocks field.
 func newEntriesEnv(t *testing.T) env {
 	t.Helper()
-	ids := identity.NewService(memory.New())
+	ids := identitytest.Service(memory.New())
 	root, err := ids.Bootstrap(context.Background(), "root", password)
 	if err != nil {
 		t.Fatal(err)

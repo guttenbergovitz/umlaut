@@ -69,3 +69,16 @@ func TestHashRefusesEmptyPassword(t *testing.T) {
 		t.Fatal("Hash(\"\") succeeded; an empty password must be refused")
 	}
 }
+
+func TestHashWithCostRecordsTheCost(t *testing.T) {
+	enc, err := HashWith("pw", Minimal())
+	if err != nil {
+		t.Fatalf("HashWith error = %v", err)
+	}
+	if !strings.Contains(enc, "m=8,t=1,p=1") {
+		t.Fatalf("encoding %q does not record the minimal cost", enc)
+	}
+	if ok, err := Verify("pw", enc); err != nil || !ok {
+		t.Fatalf("Verify = %v, %v; want true, nil", ok, err)
+	}
+}

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/identity/identitytest"
 	"github.com/guttenbergovitz/umlaut/internal/store/sqlitestore"
 )
 
@@ -18,7 +18,7 @@ func bootstrapDB(t *testing.T, path string) {
 		t.Fatal(err)
 	}
 	defer func() { _ = s.Close() }()
-	if _, err := identity.NewService(s.Identity()).Bootstrap(context.Background(), "root", "initial passphrase"); err != nil {
+	if _, err := identitytest.Service(s.Identity()).Bootstrap(context.Background(), "root", "initial passphrase"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -30,7 +30,7 @@ func signIn(t *testing.T, path, login, pw string) error {
 		t.Fatal(err)
 	}
 	defer func() { _ = s.Close() }()
-	_, err = identity.NewService(s.Identity()).SignIn(context.Background(), login, pw)
+	_, err = identitytest.Service(s.Identity()).SignIn(context.Background(), login, pw)
 	return err
 }
 
