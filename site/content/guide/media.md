@@ -10,6 +10,8 @@ umlaut keeps uploaded files in a media library. A file is a record of the built-
 
 Open **Media** in the panel and use **Upload**. The upload limit is 20 MiB by default. Set `UMLAUT_MEDIA_MAX_BYTES` to change it.
 
+An upload is a draft. Its file and presets are not public until you publish the item.
+
 Accepted types: JPEG, PNG, GIF, WebP, AVIF, SVG and PDF.
 
 ## Framing images

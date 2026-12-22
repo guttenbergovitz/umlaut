@@ -77,6 +77,10 @@ func uploadPNG(t *testing.T, e derivEnv) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Uploads are drafts; the public variants under test need a published record.
+	if _, err := e.content.Publish(context.Background(), schema.MediaType, rec.ID); err != nil {
+		t.Fatal(err)
+	}
 	return rec.ID
 }
 
