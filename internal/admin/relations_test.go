@@ -19,7 +19,7 @@ const relationsModel = `collections:
   authors:
     label: name
     fields:
-      name: {type: text}
+      name: {type: text, required: true}
   articles:
     fields:
       title: {type: text}
@@ -166,5 +166,74 @@ func TestRelation_UnreadableTargetKeepsItsStoredChoice(t *testing.T) {
 	kept, _ := e.svc.Get(ctx, "articles", rec.ID, false)
 	if kept.Data["author"] != ana {
 		t.Errorf("author = %v after a save by a writer with no grant on authors; it must keep %s", kept.Data["author"], ana)
+	}
+}
+
+func TestRelation_InlineCreateSelectsTheNewRecord(t *testing.T) {
+	e := newRelationsEnv(t)
+	ctx := context.Background()
+	cookie := signIn(t, e, "root")
+	csrf := csrfFrom(t, e.do(t, "GET", "/admin/articles/new", nil, cookie).Body.String())
+	before, _ := e.svc.Options(ctx, "authors", content.OptionQuery{})
+	form := url.Values{"csrf_token": {csrf}, "title": {"Unsaved draft"}, "author__new.name": {"Cara"}, "op": {"create:author"}}
+	got := e.do(t, "POST", "/admin/articles/new/edit", form, cookie)
+	if got.Code != http.StatusOK {
+		t.Fatalf("inline create = %d, want 200 unsaved: %s", got.Code, got.Body.String())
+	}
+	after, _ := e.svc.Options(ctx, "authors", content.OptionQuery{})
+	if len(after) != len(before)+1 {
+		t.Fatalf("authors = %d, want one more than %d", len(after), len(before))
+	}
+	var cara string
+	for _, o := range after {
+		if o.Label == "Cara" {
+			cara = o.ID
+		}
+	}
+	if opt := optionOf(got.Body.String(), cara); !strings.Contains(opt, "selected") {
+		t.Errorf("new author %q not selected: %q", cara, opt)
+	}
+	if !strings.Contains(got.Body.String(), `value="Unsaved draft"`) {
+		t.Errorf("unsaved title lost when the new author was created")
+	}
+}
+
+func TestRelation_InlineCreateRefusesAnInvalidRecord(t *testing.T) {
+	e := newRelationsEnv(t)
+	cookie := signIn(t, e, "root")
+	csrf := csrfFrom(t, e.do(t, "GET", "/admin/articles/new", nil, cookie).Body.String())
+	form := url.Values{"csrf_token": {csrf}, "author__new.name": {""}, "op": {"create:author"}}
+	got := e.do(t, "POST", "/admin/articles/new/edit", form, cookie)
+	if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), "name") {
+		t.Fatalf("invalid inline create = %d, want 422 naming the field", got.Code)
+	}
+}
+
+func TestRelation_InlineCreateNeedsCreateOnTheTarget(t *testing.T) {
+	e := newRelationsEnv(t)
+	ctx := context.Background()
+	if _, err := e.ids.CreateRole(ctx, e.root, "reader", "Reader", ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, act := range []identity.Action{identity.ActionRead, identity.ActionCreate, identity.ActionUpdate} {
+		if err := e.ids.SetGrant(ctx, e.root, "reader", "articles", act, identity.ScopeAll); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := e.ids.SetGrant(ctx, e.root, "reader", "authors", identity.ActionRead, identity.ScopeAll); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.ids.CreateUser(ctx, e.root, "rita", password, "reader"); err != nil {
+		t.Fatal(err)
+	}
+	cookie := signIn(t, e, "rita")
+	page := e.do(t, "GET", "/admin/articles/new", nil, cookie).Body.String()
+	if strings.Contains(page, `name="author__new.name"`) {
+		t.Errorf("a role without create on authors is offered inline create")
+	}
+	csrf := csrfFrom(t, page)
+	got := e.do(t, "POST", "/admin/articles/new/edit", url.Values{"csrf_token": {csrf}, "author__new.name": {"Dana"}, "op": {"create:author"}}, cookie)
+	if got.Code != http.StatusForbidden {
+		t.Errorf("inline create without create on authors = %d, want 403", got.Code)
 	}
 }

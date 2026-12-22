@@ -206,18 +206,33 @@ func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 	posted, raw := formValues(r.PostForm, t.coll, t.rules)
 	entries := formEntries(r.PostForm, t.coll, t.rules, rec)
 	var refusal string
-	if kind == "search" {
+	var relErr *content.ValidationError
+	switch kind {
+	case "search":
 		if _, ok := relationFields(t.coll, t.rules)[field]; !ok {
 			h.fail(w, r, typ, errMalformed)
 			return
 		}
-	} else if kind != "refresh" {
+	case "create":
+		rel, ok := relationFields(t.coll, t.rules)[field]
+		if !ok {
+			h.fail(w, r, typ, errMalformed)
+			return
+		}
+		relErr, err = h.createRelated(ctx, s, r.PostForm, field, rel, posted)
+		if err != nil {
+			h.fail(w, r, typ, err)
+			return
+		}
+	case "refresh":
+	default:
 		f, ok := structuredNames(t.coll, t.rules)[field]
 		if !ok {
 			h.fail(w, r, typ, errMalformed)
 			return
 		}
-		next, err := applyOperation(f, entries[field], kind, idx)
+		var next []entry
+		next, err = applyOperation(f, entries[field], kind, idx)
 		switch {
 		case errors.Is(err, errAtMaximum):
 			refusal = fmt.Sprintf("%s already has the maximum of %d entries.", field, f.MaxItems)
@@ -238,9 +253,9 @@ func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 	}
 	v := newEditorView(t.coll, t.rules, heading, path, s.csrf, raw, nil)
 	v.setStructured(t.coll, t.rules, entries, nil, opPath)
-	rels, relErr := h.formRelations(ctx, s, t, r.PostForm, posted, storedData, nil)
-	if relErr != nil {
-		h.fail(w, r, typ, relErr)
+	rels, err := h.formRelations(ctx, s, t, r.PostForm, posted, storedData, relErr)
+	if err != nil {
+		h.fail(w, r, typ, err)
 		return
 	}
 	v.Relations = rels
@@ -251,6 +266,9 @@ func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	status := http.StatusOK
+	if relErr != nil {
+		status = http.StatusUnprocessableEntity
+	}
 	if refusal != "" {
 		v.Problems = append(v.Problems, refusal)
 		status = http.StatusUnprocessableEntity
@@ -278,4 +296,40 @@ func parseOperation(op string) (kind, field string, idx int, ok bool) {
 		return parts[0], parts[1], n, parts[1] != ""
 	}
 	return "", "", 0, false
+}
+
+// createRelated creates a record of the relation's target type from the inputs named
+// <field>__new.<sub>, then selects it in posted. A refused record comes back as the save error
+// for the field, and the selection is left as it was.
+func (h *handler) createRelated(ctx context.Context, s session, form url.Values, field string, rel schema.Field, posted map[string]any) (*content.ValidationError, error) {
+	tgt, err := h.loadTarget(ctx, s, rel.To, identity.ActionCreate)
+	if err != nil {
+		return nil, err
+	}
+	sub := url.Values{}
+	prefix := field + "__new."
+	for k, vs := range form {
+		if rest, ok := strings.CutPrefix(k, prefix); ok {
+			sub[rest] = vs
+		}
+	}
+	data, _ := formValues(sub, tgt.coll, tgt.rules)
+	created, err := h.data.CreateOwned(ctx, rel.To, data, s.user.ID)
+	var verr *content.ValidationError
+	if errors.As(err, &verr) {
+		out := &content.ValidationError{}
+		for _, fe := range verr.Errors {
+			out.Errors = append(out.Errors, schema.FieldError{Field: field, Message: "new " + rel.To + " " + fe.Field + " " + fe.Message})
+		}
+		return out, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("create %s: %w", rel.To, err)
+	}
+	if rel.Multiple {
+		posted[field] = distinctIDs(append(selectedIDs(posted[field]), created.ID))
+	} else {
+		posted[field] = created.ID
+	}
+	return nil, nil
 }
