@@ -27,6 +27,38 @@ func Run(t *testing.T, newRepo func(t *testing.T) content.Repository) {
 		}
 	})
 
+	t.Run("Update_RoundTripsTheLiveVersion", func(t *testing.T) {
+		repo := newRepo(t)
+		rec, err := repo.Insert(ctx, content.Record{Type: "articles", Data: map[string]any{"title": "Draft"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec.Published = true
+		rec.Live = map[string]any{"title": "Live"}
+		if err = repo.Update(ctx, rec); err != nil {
+			t.Fatal(err)
+		}
+		got, err := repo.Get(ctx, "articles", rec.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Live["title"] != "Live" || got.Data["title"] != "Draft" {
+			t.Fatalf("Get returned live %v and draft %v, want Live and Draft", got.Live, got.Data)
+		}
+		rec.Published = false
+		rec.Live = nil
+		if err = repo.Update(ctx, rec); err != nil {
+			t.Fatal(err)
+		}
+		got, err = repo.Get(ctx, "articles", rec.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Live != nil {
+			t.Fatalf("Get after unpublish returned live %v, want none", got.Live)
+		}
+	})
+
 	t.Run("Insert_IDsAreUnique", func(t *testing.T) {
 		repo := newRepo(t)
 		seen := map[string]bool{}

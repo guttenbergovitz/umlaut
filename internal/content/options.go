@@ -54,6 +54,9 @@ func (s *Service) Options(ctx context.Context, typ string, q OptionQuery) ([]Opt
 		if q.PublicOnly && !rec.Published {
 			continue
 		}
+		if q.PublicOnly {
+			rec = rec.public()
+		}
 		if q.OwnedBy != "" && rec.CreatedBy != q.OwnedBy {
 			continue
 		}

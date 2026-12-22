@@ -46,6 +46,9 @@ func (r *MemoryRepository) insert(ctx context.Context, rec Record, singleton boo
 	r.next++
 	rec.ID = fmt.Sprintf("%08d", r.next)
 	rec.Data = cloneData(rec.Data)
+	if rec.Live != nil {
+		rec.Live = cloneData(rec.Live)
+	}
 	if r.records[rec.Type] == nil {
 		r.records[rec.Type] = make(map[string]Record)
 		r.revisions[rec.Type] = make(map[string][]Revision)
@@ -66,6 +69,9 @@ func (r *MemoryRepository) Update(ctx context.Context, rec Record) error {
 		return ErrNotFound
 	}
 	rec.Data = cloneData(rec.Data)
+	if rec.Live != nil {
+		rec.Live = cloneData(rec.Live)
+	}
 	r.records[rec.Type][rec.ID] = rec
 	revs := r.revisions[rec.Type][rec.ID]
 	last := revs[len(revs)-1]
@@ -163,6 +169,9 @@ func cloneData(in map[string]any) map[string]any {
 
 func cloneRecord(rec Record) Record {
 	rec.Data = cloneData(rec.Data)
+	if rec.Live != nil {
+		rec.Live = cloneData(rec.Live)
+	}
 	return rec
 }
 

@@ -89,7 +89,13 @@ func (s *Service) ListPage(ctx context.Context, typ string, publicOnly bool, q L
 		}
 	}
 	sort.SliceStable(matched, func(i, j int) bool { return plan.less(matched[i], matched[j]) })
-	return plan.page(matched), nil
+	page := plan.page(matched)
+	if publicOnly {
+		for i := range page.Items {
+			page.Items[i] = page.Items[i].public()
+		}
+	}
+	return page, nil
 }
 
 // listPlan is a validated list query: the typed filter, the sort field and the paging position.
