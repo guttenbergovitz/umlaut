@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- A hidden field is left out of every response that carries a record: create, update, publish, unpublish,
+  restore, discard and the revision history, as it already was for reads and options (`5um`).
 - An upload or a crop is refused from the image header when it declares more than 25 million pixels (or
   no size), before the image is decoded in full (`89n`). Existing originals are not changed.
 - Publish, unpublish, restore and discard run under the write lock, so a concurrent write is no longer lost
