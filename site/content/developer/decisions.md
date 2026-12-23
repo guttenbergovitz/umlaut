@@ -14,7 +14,7 @@ Each decision is a short record of the context, the options considered, the deci
 - [0006 A single admin token for the proof of concept](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0006-single-admin-token-for-the-proof-of-concept.md)
 - [0007 SQLite driver for the durable store](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0007-sqlite-driver.md)
 - [0008 Multiple storage backends behind one repository contract](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0008-multiple-storage-backends.md)
-- [0009 Product scope is full parity with the reference CMS](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0009-product-scope-full-parity.md)
+- [0009 Product scope is full parity with the reference CMS](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0009-product-scope-full-parity.md) *(superseded in part by 0051)*
 - [0010 Schema change gate](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0010-schema-change-gate.md)
 - [0011 Revision history, restore and discard](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0011-revision-history.md)
 - [0012 Users, roles and permissions](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0012-users-roles-permissions.md)
@@ -39,9 +39,9 @@ Each decision is a short record of the context, the options considered, the deci
 - [0031 Images, tables and embeds in rich text](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0031-images-tables-and-embeds-in-rich-text.md)
 - [0032 Localisation model and storage](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0032-localisation-model-and-storage.md)
 - [0033 Localisation policy per content type](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0033-localisation-policy-per-content-type.md)
-- [0034 GraphQL alongside REST](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0034-graphql-alongside-rest.md)
+- [0034 GraphQL alongside REST](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0034-graphql-alongside-rest.md) *(superseded in part by 0051)*
 - [0035 Webhooks and delivery history](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0035-webhooks-and-delivery-history.md)
-- [0036 Full-text search](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0036-full-text-search.md)
+- [0036 Full-text search](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0036-full-text-search.md) *(superseded in part by 0051)*
 - [0037 Content export and projections](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0037-content-export-and-projections.md)
 - [0038 Slug uniqueness and lookup](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0038-slug-uniqueness-and-lookup.md)
 - [0039 Slug claims enforced by storage](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0039-slug-claims-enforced-by-storage.md)
@@ -58,3 +58,4 @@ Each decision is a short record of the context, the options considered, the deci
 - [0050 Published snapshot](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0050-published-snapshot.md)
 - [0051 AWS-first serverless positioning](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0051-aws-first-serverless-positioning.md)
 - [0052 Declared access patterns and list limits](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0052-declared-access-patterns.md)
+- [0053 Scope trim under AWS-first positioning and no embedded bbolt cache](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0053-scope-trim-and-no-embedded-bbolt-cache.md)
