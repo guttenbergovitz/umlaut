@@ -1,6 +1,6 @@
 ---
 title: "Integrations and operations"
-description: "1 of 15 done."
+description: "4 of 15 done."
 weight: 80
 stage: "5"
 ---
@@ -19,7 +19,7 @@ stage: "5"
 - [ ] Configuration through environment variables, with safe defaults
 - [ ] Outbound e-mail
 - [ ] Measured performance targets
-- [ ] Health endpoint
-- [ ] Documentation site with decision records
-- [ ] Second factor (TOTP) for administrators: enrol, verify, recovery codes
+- [x] Health endpoint
+- [x] Documentation site with decision records
+- [x] Second factor (TOTP) for administrators: enrol, verify, recovery codes
 - [x] Sign-in through an external OpenID Connect provider, mapped to local roles

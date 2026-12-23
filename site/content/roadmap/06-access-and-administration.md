@@ -1,6 +1,6 @@
 ---
 title: "Access and administration"
-description: "14 of 22 done."
+description: "15 of 22 done."
 weight: 60
 stage: "1"
 ---
@@ -23,7 +23,7 @@ stage: "1"
 - [x] Forwarded client address believed only from configured proxies
 - [x] Last active administrator cannot be disabled or demoted
 - [ ] Password reset by e-mail
-- [ ] Two-factor sign-in with a one-time code
+- [x] Two-factor sign-in with a one-time code
 - [x] Optional single sign-on through OpenID Connect, with local break-glass login
 - [x] Command-line tools: reset an admin password (`umlaut admin reset-password --password-stdin`)
 - [x] Create the first admin (through the serve environment, UMLAUT_ADMIN_USERNAME and UMLAUT_ADMIN_PASSWORD)

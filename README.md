@@ -58,7 +58,7 @@ read -s NEW_PASSWORD && printf '%s\n' "$NEW_PASSWORD" | bin/umlaut admin reset-p
 ## Status
 
 umlaut is pre-1.0. The API and the content model may still change. The current stage and the progress of
-each area are in the [roadmap](https://guttenbergovitz.github.io/umlaut/roadmap/). At this point 49 of 112
+each area are in the [roadmap](https://guttenbergovitz.github.io/umlaut/roadmap/). At this point 63 of 112
 features in the parity list are done (`site/data/progress.yaml`). The latest tagged release is v0.12.0; see
 [CHANGELOG.md](CHANGELOG.md).
 

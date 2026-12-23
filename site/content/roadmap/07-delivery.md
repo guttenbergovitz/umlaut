@@ -1,6 +1,6 @@
 ---
 title: "Delivery"
-description: "0 of 11 done."
+description: "2 of 11 done."
 weight: 70
 stage: "3"
 ---
@@ -13,9 +13,9 @@ stage: "3"
 - [ ] Relation expansion in REST
 - [ ] Errors in the problem-detail format (RFC 9457) with field paths
 - [ ] Sane API defaults and RFC 3339 timestamps everywhere
-- [ ] Declared access patterns for list reads, replacing free filter and sort (ADR 0052). Cursor paging exists; the free filter and sort are to be removed
+- [x] Declared access patterns for list reads, replacing free filter and sort (ADR 0052)
 - [ ] Explicit publish contract; partial updates; field visibility rules
 - [ ] Public content queries with a shared typed interface
 - [ ] Query public content by inverse reference
 - [ ] Lookup by slug
-- [ ] Static `llms.txt` and Markdown output generated with the public snapshot
+- [x] Static `llms.txt` and Markdown output generated with the public snapshot

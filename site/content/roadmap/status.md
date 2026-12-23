@@ -8,14 +8,14 @@ weight: 5
 
 | Area | Stage | Done | Total | Progress |
 | --- | --- | ---: | ---: | ---: |
-| Content model | 1 | 17 | 24 | 70% |
-| Rich content | 4 | 0 | 4 | 0% |
+| Content model | 1 | 19 | 24 | 79% |
+| Rich content | 4 | 3 | 4 | 75% |
 | Localisation | 3 | 0 | 5 | 0% |
-| Media | 2 | 7 | 12 | 58% |
-| Editorial workflow | 2 | 7 | 13 | 53% |
-| Access and administration | 1 | 14 | 22 | 63% |
-| Delivery | 3 | 0 | 11 | 0% |
-| Integrations and operations | 5 | 1 | 15 | 6% |
+| Media | 2 | 8 | 12 | 66% |
+| Editorial workflow | 2 | 9 | 13 | 69% |
+| Access and administration | 1 | 15 | 22 | 68% |
+| Delivery | 3 | 2 | 11 | 18% |
+| Integrations and operations | 5 | 4 | 15 | 26% |
 | Quality | 6 | 3 | 6 | 50% |
 
 ## Next up in each area
@@ -24,14 +24,12 @@ The first open items of every area, in the order of the parity list. Items that 
 
 ### Content model
 
-- Field labels, help text and editor visibility
 - Field placement and derived defaults
-- Slug uniqueness, enforced by storage
+- Schema split across several files
+- Reusable content components
 
 ### Rich content
 
-- Structured rich text, with a validated subset
-- Images inside rich text
 - Markdown authoring alongside structured rich text
 
 ### Localisation
@@ -43,14 +41,14 @@ The first open items of every area, in the order of the parity list. Items that 
 ### Media
 
 - Low-quality placeholder preset
-- File and image fields that reference the library
 - Inline upload and picker inside editorial fields
+- Downloadable documents
 
 ### Editorial workflow
 
-- First and last publication times on each record, as RFC 3339 timestamps
-- Optimistic concurrency: refuse a save over a newer version
 - Approval step before publication
+- Soft delete (trash) with a retention period
+- Signed preview URLs so a separate frontend can show drafts
 
 ### Access and administration
 

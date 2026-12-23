@@ -31,10 +31,10 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Taxonomies and optional hierarchical vocabularies, assigned through relations (flat and hierarchical; loops refused)
 - [x] Record labels: collection label as a field or {field} pattern, then title, name, ID
 - [x] Reference pickers and list labels over an options route (up to 50 matches, by label or ID)
-- [ ] Field labels, help text and editor visibility
+- [x] Field labels, help text and editor visibility
 - [ ] Field placement and derived defaults
 - [x] Slug generation from a source field (ASCII words; suffix -2, -3 on collision; explicit slugs kept)
-- [ ] Slug uniqueness, enforced by storage
+- [x] Slug uniqueness, enforced by storage
 - [x] Schema change gate for breaking changes
 - [ ] Schema split across several files
 - [ ] Reusable content components
@@ -43,10 +43,10 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 
 ## 2. Rich content
 
-- [ ] Structured rich text, with a validated subset
-- [ ] Images inside rich text
+- [x] Structured rich text, with a validated subset
+- [x] Images inside rich text
 - [ ] Markdown authoring alongside structured rich text
-- [ ] Preset for search-engine metadata fields
+- [x] Preset for search-engine metadata fields
 
 ## 3. Localisation
 
@@ -66,7 +66,7 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Editor preview with focal point and crop controls, file facts and public URL (ADR 0029)
 - [x] Read-only file fields in the media editor, and submit-on-choice upload (ADR 0029)
 - [ ] Low-quality placeholder preset
-- [ ] File and image fields that reference the library
+- [x] File and image fields that reference the library
 - [ ] Inline upload and picker inside editorial fields
 - [ ] Downloadable documents
 - [ ] Private storage for uploads from public forms
@@ -78,9 +78,9 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Revision history on every write
 - [x] Restore an earlier revision (recorded as a new revision)
 - [x] Discard changes made after the last publication
-- [ ] First and last publication times on each record, as RFC 3339 timestamps
+- [x] First and last publication times on each record, as RFC 3339 timestamps
 - [x] Retention limit for revisions that keeps the latest publication
-- [ ] Optimistic concurrency: refuse a save over a newer version
+- [x] Optimistic concurrency: refuse a save over a newer version
 - [ ] Approval step before publication
 - [ ] Soft delete (trash) with a retention period
 - [x] Audit log of who changed what (roles, accounts, grants, field rules, tokens, failed and rate-limited sign-ins; read at GET /api/v1/audit)
@@ -104,7 +104,7 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Forwarded client address believed only from configured proxies
 - [x] Last active administrator cannot be disabled or demoted
 - [ ] Password reset by e-mail
-- [ ] Two-factor sign-in with a one-time code
+- [x] Two-factor sign-in with a one-time code
 - [x] Optional single sign-on through OpenID Connect, with local break-glass login
 - [x] Command-line tools: reset an admin password (`umlaut admin reset-password --password-stdin`)
 - [x] Create the first admin (through the serve environment, UMLAUT_ADMIN_USERNAME and UMLAUT_ADMIN_PASSWORD)
@@ -119,12 +119,12 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [ ] Relation expansion in REST
 - [ ] Errors in the problem-detail format (RFC 9457) with field paths
 - [ ] Sane API defaults and RFC 3339 timestamps everywhere
-- [ ] Declared access patterns for list reads, replacing free filter and sort (ADR 0052). Cursor paging exists; the free filter and sort are to be removed
+- [x] Declared access patterns for list reads, replacing free filter and sort (ADR 0052)
 - [ ] Explicit publish contract; partial updates; field visibility rules
 - [ ] Public content queries with a shared typed interface
 - [ ] Query public content by inverse reference
 - [ ] Lookup by slug
-- [ ] Static `llms.txt` and Markdown output generated with the public snapshot
+- [x] Static `llms.txt` and Markdown output generated with the public snapshot
 
 ## 8. Integrations and operations
 
@@ -139,10 +139,10 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [ ] Configuration through environment variables, with safe defaults
 - [ ] Outbound e-mail
 - [ ] Measured performance targets
-- [ ] Health endpoint
-- [ ] Documentation site with decision records
+- [x] Health endpoint
+- [x] Documentation site with decision records
 
-- [ ] Second factor (TOTP) for administrators: enrol, verify, recovery codes
+- [x] Second factor (TOTP) for administrators: enrol, verify, recovery codes
 - [x] Sign-in through an external OpenID Connect provider, mapped to local roles
 
 ## 9. Quality
