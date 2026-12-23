@@ -109,3 +109,31 @@ The SQLite backend answers a pattern read with one query on an expression index 
 start, after the model gate, and dropped when the model stops declaring the pattern. The memory repository
 keeps the in-service match. Picker lookups use the same path, with the relation's own filter merged into the
 pattern's equality fields; a relation filter that names a pattern field falls back to the in-service match.
+
+## DynamoDB spike
+
+`internal/store/dynamostore` stores records on DynamoDB: one table per collection, pay-per-request billing,
+the base table keyed by a constant partition `r` and the record ID (so `all` is one query), and one global
+secondary index per declared pattern (at most three, the ADR's limit): partition key the encoded equality
+values (`*` when there are none), sort key the encoded sort value and the ID. Values are encoded so that
+byte order is the service's order (nil, boolean, number, string), so a page is an exclusive start on the
+sort key and nulls fall first ascending and last descending as they do on SQLite. Filters for the public
+view and for own scope are filter expressions, and a read loops until it has its page.
+
+Verified on LocalStack (`task dev:test-dynamo`): pattern walks, public walks, null order both ways, refusal of
+a read no index serves, record round trip and not-found errors, and slug claims. Not verified: AWS itself,
+read and write units, and the eventual consistency of index reads, which LocalStack does not reproduce.
+
+Not in the spike: the identity repository (29 methods), singletons and revisions. The contract suites in
+`internal/identity/contracttest` have not been run against DynamoDB, so the bead stays open.
+
+Open decisions:
+
+- The base partition `r` puts every record of a type in one partition. DynamoDB limits a partition to 1,000
+  writes a second, so a busy type hits that before a table does. The fix needs a fourth index for `all`
+  (a partition by ID), which the three-index limit does not allow. Decide the limit or the key first.
+- Index reads are eventually consistent on AWS. A record published a moment ago can be missing from a
+  pattern list for a short time; the admin list and the public site may disagree briefly.
+- The sort key joins the encoded value and the ID with `#`. A text value that holds `#` can order
+  differently from SQLite on ties. Use a length prefix if that matters.
+
