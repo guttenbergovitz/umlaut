@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/guttenbergovitz/umlaut/internal/richtext"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
@@ -35,6 +36,8 @@ type Service struct {
 	writeMu sync.Mutex
 	// publisher receives the public copy after a publish, unpublish or delete; nil writes none.
 	publisher Publisher
+	// now returns the current time for publication and trash timestamps.
+	now func() time.Time
 }
 
 // ErrReferenced is returned when a record cannot be deleted because another record names it.
@@ -56,7 +59,16 @@ func (e *ReferencedError) Unwrap() error { return ErrReferenced }
 
 // NewService returns a service that checks records against model and stores them in repo.
 func NewService(model *schema.Model, repo Repository) *Service {
-	return &Service{model: model, repo: repo}
+	return &Service{model: model, repo: repo, now: time.Now}
+}
+
+// SetClock sets the clock used for publication and Trash timestamps. Nil restores time.Now.
+func (s *Service) SetClock(now func() time.Time) {
+	if now == nil {
+		s.now = time.Now
+		return
+	}
+	s.now = now
 }
 
 // Create validates data against the collection and stores it as a draft.
@@ -218,7 +230,7 @@ func (s *Service) Get(ctx context.Context, typ, id string, publicOnly bool) (Rec
 		return Record{}, err
 	}
 	if publicOnly {
-		if !rec.Published {
+		if !rec.Published || rec.DeletedAt != nil {
 			return Record{}, ErrNotFound
 		}
 		rec = rec.public()
@@ -240,6 +252,13 @@ func (s *Service) Publish(ctx context.Context, typ, id string) (Record, error) {
 	if err != nil {
 		return Record{}, err
 	}
+	ts := s.now().UTC()
+	if rec.FirstPublishedAt == nil {
+		first := ts
+		rec.FirstPublishedAt = &first
+	}
+	last := ts
+	rec.LastPublishedAt = &last
 	rec.Published = true
 	rec.Live = cloneData(rec.Data)
 	if err := s.repo.Update(ctx, rec); err != nil {
@@ -320,6 +339,89 @@ func (s *Service) Delete(ctx context.Context, typ, id string) error {
 	if _, err := s.repo.Get(ctx, typ, id); err != nil {
 		return err
 	}
+	if err := s.checkDeleteBlockers(ctx, typ, id); err != nil {
+		return err
+	}
+	if err := s.repo.Delete(ctx, typ, id); err != nil {
+		return err
+	}
+	return s.syncPublic(ctx, typ)
+}
+
+// Trash moves a record to Trash (soft delete): it unpublishes the record, clears its live copy,
+// releases its slug claims, and sets DeletedAt. Referenced records cannot be trashed.
+func (s *Service) Trash(ctx context.Context, typ, id string) (Record, error) {
+	if _, err := s.collection(typ); err != nil {
+		return Record{}, err
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	rec, err := s.repo.Get(ctx, typ, id)
+	if err != nil {
+		return Record{}, err
+	}
+	if err := s.checkDeleteBlockers(ctx, typ, id); err != nil {
+		return Record{}, err
+	}
+	ts := s.now().UTC()
+	rec.Published = false
+	rec.Live = nil
+	rec.DeletedAt = &ts
+	// Empty non-nil map releases all slug claims in the same transaction as the update.
+	rec.Claims = map[string]string{}
+	if err := s.repo.Update(ctx, rec); err != nil {
+		return Record{}, err
+	}
+	rec.Claims = nil
+	if err := s.syncPublic(ctx, typ); err != nil {
+		return rec, err
+	}
+	return rec, nil
+}
+
+// RestoreFromTrash restores a trashed record as a draft and re-claims its slugs.
+// If another record took one of its slugs while trashed, it returns a SlugClaimedError.
+func (s *Service) RestoreFromTrash(ctx context.Context, typ, id string) (Record, error) {
+	coll, err := s.collection(typ)
+	if err != nil {
+		return Record{}, err
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	rec, err := s.repo.Get(ctx, typ, id)
+	if err != nil {
+		return Record{}, err
+	}
+	rec.DeletedAt = nil
+	rec.Published = false
+	rec.Live = nil
+	rec.Claims = claimsOf(coll, rec.Data)
+	if err := s.repo.Update(ctx, rec); err != nil {
+		return Record{}, claimError(typ, err)
+	}
+	rec.Claims = nil
+	return rec, nil
+}
+
+// ListTrash returns all trashed records of a collection ordered by ID.
+func (s *Service) ListTrash(ctx context.Context, typ string) ([]Record, error) {
+	if _, err := s.collection(typ); err != nil {
+		return nil, err
+	}
+	recs, err := s.repo.List(ctx, typ)
+	if err != nil {
+		return nil, err
+	}
+	var trashed []Record
+	for _, rec := range recs {
+		if rec.DeletedAt != nil {
+			trashed = append(trashed, rec)
+		}
+	}
+	return trashed, nil
+}
+
+func (s *Service) checkDeleteBlockers(ctx context.Context, typ, id string) error {
 	for _, cname := range slices.Sorted(maps.Keys(s.model.Collections)) {
 		coll := s.model.Collections[cname]
 		for _, fname := range slices.Sorted(maps.Keys(coll.Fields)) {
@@ -343,10 +445,7 @@ func (s *Service) Delete(ctx context.Context, typ, id string) error {
 			}
 		}
 	}
-	if err := s.repo.Delete(ctx, typ, id); err != nil {
-		return err
-	}
-	return s.syncPublic(ctx, typ)
+	return nil
 }
 
 // relationIDs returns the IDs a relation value names, for a single reference or a list.
@@ -418,7 +517,7 @@ func (s *Service) takenSlugs(ctx context.Context, typ, self string, coll schema.
 		return nil, err
 	}
 	for _, rec := range recs {
-		if rec.ID == self {
+		if rec.ID == self || rec.DeletedAt != nil {
 			continue
 		}
 		for _, name := range slugFields {

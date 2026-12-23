@@ -87,6 +87,10 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, err
 	}
+	if err := addLifecycleColumns(context.Background(), db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	if _, err := db.ExecContext(context.Background(), appliedSchema); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("create applied model table: %w", err)
@@ -147,8 +151,9 @@ func (s *Store) insert(ctx context.Context, rec content.Record, singleton bool) 
 		}
 	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO records (type, id, published, data, created_by, live) VALUES (?, ?, ?, ?, ?, ?)`,
-		rec.Type, id, boolToInt(rec.Published), string(data), rec.CreatedBy, live); err != nil {
+		`INSERT INTO records (type, id, published, data, created_by, live, first_published_at, last_published_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		rec.Type, id, boolToInt(rec.Published), string(data), rec.CreatedBy, live,
+		nullTime(rec.FirstPublishedAt), nullTime(rec.LastPublishedAt), nullTime(rec.DeletedAt)); err != nil {
 		return content.Record{}, fmt.Errorf("insert record: %w", err)
 	}
 	if err := claimRows(ctx, tx, rec.Type, id, rec.Claims); err != nil {
@@ -180,8 +185,10 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 	res, err := tx.ExecContext(ctx,
-		`UPDATE records SET published = ?, data = ?, live = ? WHERE type = ? AND id = ?`,
-		boolToInt(rec.Published), string(data), live, rec.Type, rec.ID)
+		`UPDATE records SET published = ?, data = ?, live = ?, first_published_at = ?, last_published_at = ?, deleted_at = ? WHERE type = ? AND id = ?`,
+		boolToInt(rec.Published), string(data), live,
+		nullTime(rec.FirstPublishedAt), nullTime(rec.LastPublishedAt), nullTime(rec.DeletedAt),
+		rec.Type, rec.ID)
 	if err != nil {
 		return fmt.Errorf("update record: %w", err)
 	}
@@ -222,22 +229,23 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 func (s *Store) Get(ctx context.Context, typ, id string) (content.Record, error) {
 	var published int
 	var data, owner string
-	var live sql.NullString
+	var live, firstPub, lastPub, deleted sql.NullString
 	err := s.db.QueryRowContext(ctx,
-		`SELECT published, data, created_by, live FROM records WHERE type = ? AND id = ?`, typ, id).Scan(&published, &data, &owner, &live)
+		`SELECT published, data, created_by, live, first_published_at, last_published_at, deleted_at FROM records WHERE type = ? AND id = ?`, typ, id).
+		Scan(&published, &data, &owner, &live, &firstPub, &lastPub, &deleted)
 	if errors.Is(err, sql.ErrNoRows) {
 		return content.Record{}, content.ErrNotFound
 	}
 	if err != nil {
 		return content.Record{}, fmt.Errorf("get record: %w", err)
 	}
-	return decode(id, typ, published, data, owner, live)
+	return decode(id, typ, published, data, owner, live, firstPub, lastPub, deleted)
 }
 
 // List implements content.Repository.
 func (s *Store) List(ctx context.Context, typ string) ([]content.Record, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, published, data, created_by, live FROM records WHERE type = ? ORDER BY id`, typ)
+		`SELECT id, published, data, created_by, live, first_published_at, last_published_at, deleted_at FROM records WHERE type = ? ORDER BY id`, typ)
 	if err != nil {
 		return nil, fmt.Errorf("list records: %w", err)
 	}
@@ -245,18 +253,64 @@ func (s *Store) List(ctx context.Context, typ string) ([]content.Record, error) 
 }
 
 // decode turns a stored row into a record. Numbers come back as float64, the JSON default.
-func decode(id, typ string, published int, data, owner string, live sql.NullString) (content.Record, error) {
+func decode(id, typ string, published int, data, owner string, live, firstPub, lastPub, deleted sql.NullString) (content.Record, error) {
 	var m map[string]any
 	if err := json.Unmarshal([]byte(data), &m); err != nil {
 		return content.Record{}, fmt.Errorf("decode record %s: %w", id, err)
 	}
-	rec := content.Record{ID: id, Type: typ, Published: published != 0, Data: m, CreatedBy: owner}
+	rec := content.Record{
+		ID:               id,
+		Type:             typ,
+		Published:        published != 0,
+		Data:             m,
+		CreatedBy:        owner,
+		FirstPublishedAt: parseNullTime(firstPub),
+		LastPublishedAt:  parseNullTime(lastPub),
+		DeletedAt:        parseNullTime(deleted),
+	}
 	if live.Valid {
 		if err := json.Unmarshal([]byte(live.String), &rec.Live); err != nil {
 			return content.Record{}, fmt.Errorf("decode live version of %s: %w", id, err)
 		}
 	}
 	return rec, nil
+}
+
+func nullTime(t *time.Time) sql.NullString {
+	if t == nil {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: t.UTC().Format(time.RFC3339Nano), Valid: true}
+}
+
+func parseNullTime(ns sql.NullString) *time.Time {
+	if !ns.Valid || ns.String == "" {
+		return nil
+	}
+	t, err := time.Parse(time.RFC3339Nano, ns.String)
+	if err != nil {
+		return nil
+	}
+	u := t.UTC()
+	return &u
+}
+
+// addLifecycleColumns adds publication and soft-delete timestamps to existing databases.
+func addLifecycleColumns(ctx context.Context, db *sql.DB) error {
+	for _, col := range []string{"first_published_at", "last_published_at", "deleted_at"} {
+		var n int
+		if err := db.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM pragma_table_info('records') WHERE name = ?`, col).Scan(&n); err != nil {
+			return fmt.Errorf("inspect records for %s: %w", col, err)
+		}
+		if n > 0 {
+			continue
+		}
+		if _, err := db.ExecContext(ctx, `ALTER TABLE records ADD COLUMN `+col+` TEXT`); err != nil {
+			return fmt.Errorf("add %s: %w", col, err)
+		}
+	}
+	return nil
 }
 
 func boolToInt(b bool) int {
