@@ -73,6 +73,11 @@ tasks:
     cmds:
       - UMLAUT_S3_ENDPOINT=http://127.0.0.1:4566 go test -count=1 -v ./internal/media/s3store/ ./internal/snapshot/
 
+  dev:test-static-site:
+    desc: Publish to S3 on LocalStack and build the static site from the downloaded objects (task dev:up first)
+    cmds:
+      - UMLAUT_S3_ENDPOINT=http://127.0.0.1:4566 go test -count=1 -run TestSite_FromPublishToS3 -v ./examples/static-site/
+
   dev:test-dynamo:
     desc: Run the DynamoDB spike tests against LocalStack (task dev:up first)
     cmds:
