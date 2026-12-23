@@ -58,18 +58,24 @@ func New(cfg Config) *Provider {
 func (p *Provider) Policy() identity.SSOPolicy { return p.cfg.Policy }
 
 // ensure runs discovery once it succeeds. A failure is retried on the next call.
+// The network call runs without holding p.mu so a slow provider cannot block other callers.
 func (p *Provider) ensure(ctx context.Context) (*gooidc.Provider, error) {
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.prov != nil {
-		return p.prov, nil
+	prov := p.prov
+	p.mu.Unlock()
+	if prov != nil {
+		return prov, nil
 	}
 	prov, err := gooidc.NewProvider(p.client(ctx), p.cfg.Issuer)
 	if err != nil {
 		return nil, fmt.Errorf("discover %s: %w", p.cfg.Issuer, err)
 	}
-	p.prov = prov
-	return prov, nil
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.prov == nil {
+		p.prov = prov
+	}
+	return p.prov, nil
 }
 
 func (p *Provider) oauth(prov *gooidc.Provider) *oauth2.Config {
