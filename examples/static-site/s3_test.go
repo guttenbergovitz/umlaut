@@ -39,7 +39,7 @@ func TestSite_FromPublishToS3(t *testing.T) {
 		o.UsePathStyle = true
 	})
 	bucket := "umlt-site-e2e-" + strconv.FormatInt(time.Now().UnixNano(), 36)
-	if _, err := client.CreateBucket(ctx, &s3.CreateBucketInput{Bucket: &bucket}); err != nil {
+	if _, err = client.CreateBucket(ctx, &s3.CreateBucketInput{Bucket: &bucket}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
