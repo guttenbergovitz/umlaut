@@ -185,6 +185,15 @@ func (s *Store) item(rec content.Record) (map[string]types.AttributeValue, error
 	if rec.CreatedBy != "" {
 		out["created_by"] = &types.AttributeValueMemberS{Value: rec.CreatedBy}
 	}
+	if rec.FirstPublishedAt != nil {
+		out["first_published_at"] = sval(rec.FirstPublishedAt.UTC().Format(time.RFC3339Nano))
+	}
+	if rec.LastPublishedAt != nil {
+		out["last_published_at"] = sval(rec.LastPublishedAt.UTC().Format(time.RFC3339Nano))
+	}
+	if rec.DeletedAt != nil {
+		out["deleted_at"] = sval(rec.DeletedAt.UTC().Format(time.RFC3339Nano))
+	}
 	if rec.Live != nil {
 		live, err := json.Marshal(rec.Live)
 		if err != nil {
@@ -541,7 +550,15 @@ func decode(it map[string]types.AttributeValue, typ string) (content.Record, err
 	if err := json.Unmarshal([]byte(attrS(it, "data")), &data); err != nil {
 		return content.Record{}, fmt.Errorf("decode record %s: %w", id, err)
 	}
-	rec := content.Record{ID: id, Type: typ, Data: data, CreatedBy: attrS(it, "created_by")}
+	rec := content.Record{
+		ID:               id,
+		Type:             typ,
+		Data:             data,
+		CreatedBy:        attrS(it, "created_by"),
+		FirstPublishedAt: parseAttrTime(it, "first_published_at"),
+		LastPublishedAt:  parseAttrTime(it, "last_published_at"),
+		DeletedAt:        parseAttrTime(it, "deleted_at"),
+	}
 	if b, ok := it["published"].(*types.AttributeValueMemberBOOL); ok {
 		rec.Published = b.Value
 	}
@@ -558,6 +575,19 @@ func attrS(it map[string]types.AttributeValue, name string) string {
 		return v.Value
 	}
 	return ""
+}
+
+func parseAttrTime(it map[string]types.AttributeValue, name string) *time.Time {
+	raw := attrS(it, name)
+	if raw == "" {
+		return nil
+	}
+	t, err := time.Parse(time.RFC3339Nano, raw)
+	if err != nil {
+		return nil
+	}
+	u := t.UTC()
+	return &u
 }
 
 func sval(s string) types.AttributeValue { return &types.AttributeValueMemberS{Value: s} }
