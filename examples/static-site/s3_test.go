@@ -43,8 +43,8 @@ func TestSite_FromPublishToS3(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		list, err := client.ListObjectsV2(context.Background(), &s3.ListObjectsV2Input{Bucket: &bucket})
-		if err == nil {
+		list, lerr := client.ListObjectsV2(context.Background(), &s3.ListObjectsV2Input{Bucket: &bucket})
+		if lerr == nil {
 			for _, o := range list.Contents {
 				_, _ = client.DeleteObject(context.Background(), &s3.DeleteObjectInput{Bucket: &bucket, Key: o.Key})
 			}
@@ -67,7 +67,7 @@ func TestSite_FromPublishToS3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Publish(ctx, "articles", pub.ID); err != nil {
+	if _, err = svc.Publish(ctx, "articles", pub.ID); err != nil {
 		t.Fatal(err)
 	}
 	draft, err := svc.Create(ctx, "articles", map[string]any{"title": "Never shown"})
