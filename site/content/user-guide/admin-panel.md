@@ -2,6 +2,8 @@
 title: "Admin panel"
 description: "Sign in, find records, edit them, publish, and recover earlier versions."
 weight: 20
+aliases:
+  - "/guide/admin-panel/"
 ---
 
 Editors change content here. Nobody needs a deploy, a theme or a plugin to fix a typo or publish a page. Drafts stay private until someone publishes them.

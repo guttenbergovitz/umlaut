@@ -2,6 +2,8 @@
 title: "Media"
 description: "Upload images and files, frame them with a focal point and crop, and serve them at stable URLs."
 weight: 40
+aliases:
+  - "/guide/media/"
 ---
 
 One library for the files your sites use. Each file keeps a stable URL, and a focal point and crop keep images framed on every screen size. Originals and the sizes made from them are kept apart, so a re-crop never touches the original.

@@ -2,6 +2,8 @@
 title: "Content model"
 description: "Define collections and fields in YAML."
 weight: 10
+aliases:
+  - "/guide/content-model/"
 ---
 
 Your content types live in one YAML file. You review it like code, the server checks every record against it, and a change that would break stored data stops the server at start. Define each type once; your build turns the records into pages.
@@ -46,7 +48,7 @@ collections:
 | `date` | a calendar date |
 | `datetime` | a date and time, in RFC 3339 and UTC |
 | `slug` | a URL name; `max_length` limits it |
-| `relation` | a record of the collection named in `to` (see [relations](../relations/)) |
+| `relation` | a record of the collection named in `to` (see [relations](../../user-guide/relations/)) |
 | `group` | a set of fields kept together |
 | `blocks` | an ordered list of typed entries |
 
