@@ -31,7 +31,7 @@ Passwords and tokens belong in the environment or a secret store, not in the com
 
 ## `umlaut admin reset-password`
 
-Reads the new password from standard input. See [accounts and roles](../../guide/accounts/).
+Reads the new password from standard input. See [accounts and roles](../../user-guide/accounts/).
 
 ## `umlaut --version`
 

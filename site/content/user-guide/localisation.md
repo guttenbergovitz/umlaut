@@ -2,6 +2,8 @@
 title: "Localisation"
 description: "How records are translated and how a reader gets the right language. Decided, not yet built."
 weight: 45
+aliases:
+  - "/guide/localisation/"
 ---
 
 One site in several languages. Each record holds its translations, and a reader gets the closest language they can read.

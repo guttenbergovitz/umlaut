@@ -42,5 +42,5 @@ writes a static copy. Reading needs no server at all.
 ## Where to start
 
 Owners and managers can stop at the table above and the [roadmap](../../roadmap/). Editors can read the
-[admin panel guide](../../guide/admin-panel/). Developers should read [content model](../../guide/content-model/)
-and the [API guide](../../guide/api/), then [install](../install/) and the [quick start](../quick-start/).
+[admin panel guide](../../user-guide/admin-panel/). Developers should read [content model](../../developer-guide/content-model/)
+and the [API guide](../../developer-guide/api/), then [install](../install/) and the [quick start](../quick-start/).

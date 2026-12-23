@@ -2,6 +2,8 @@
 title: "API"
 description: "Read and write records over the versioned REST API."
 weight: 60
+aliases:
+  - "/guide/api/"
 ---
 
 The API is how your build and your apps read published content, and how integrations write drafts. It is versioned and has a contract, so a client can be built against the OpenAPI file instead of guessed at.

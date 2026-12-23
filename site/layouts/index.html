@@ -3,23 +3,32 @@
   {{ partial "sidebar.html" . }}
   <main class="docs-main docs-main--home">
     <article class="docs-prose ui-stack">
-      <p class="eyebrow">Headless CMS · Go · SQLite · pre-1.0</p>
-      <h1>Model your content, edit it, serve it.</h1>
-      <p class="docs-lead">{{ .Site.Params.description }}</p>
+      <p class="eyebrow">Headless CMS · Go · SQLite or AWS · pre-1.0</p>
+      <h1>Many small sites, no server on the public path.</h1>
+      <p class="docs-lead">Most small sites need content that editors can change, a way to publish it, and pages that stay up without anyone patching a plugin at 3am. umlaut gives you that: define content in YAML, edit it in an admin panel, and publish a static copy that is cheap to serve.</p>
       <p class="ui-cluster u-gap-small">
-        <a class="button button-primary" href="{{ "getting-started/quick-start/" | relURL }}">Quick start</a>
-        <a class="button button-secondary" href="{{ "guide/api/" | relURL }}">REST API</a>
+        <a class="button button-primary" href="{{ "getting-started/introduction/" | relURL }}">Why umlaut</a>
+        <a class="button button-secondary" href="{{ "getting-started/is-it-for-you/" | relURL }}">Is it for you?</a>
+        <a class="button button-secondary" href="{{ "getting-started/quick-start/" | relURL }}">Quick start</a>
         <a class="button button-secondary" href="{{ "roadmap/" | relURL }}">Roadmap</a>
       </p>
 
+      <h2>Why it is built this way</h2>
+      <div class="docs-card-grid docs-card-grid--two">
+        <div class="docs-card"><h3>Cheap to serve</h3><p>The public site is files. Editing needs a server only while someone edits. The AWS design uses pay-per-request storage. The bill is not measured yet.</p></div>
+        <div class="docs-card"><h3>Simple to deploy</h3><p>One Go binary. SQLite in a single file on your own server. On AWS, the same binary with DynamoDB and S3, which is in progress.</p></div>
+        <div class="docs-card"><h3>Content as a reviewed file</h3><p>The content model is YAML, reviewed and versioned like code. Breaking changes stop the server at start.</p></div>
+        <div class="docs-card"><h3>Pairs with static site generators</h3><p>Build pages with Hugo, Eleventy, Astro or any tool that reads files. <code>examples/static-site</code> shows the shape.</p></div>
+      </div>
+
       <h2>What it does</h2>
       <div class="docs-card-grid docs-card-grid--two">
-        <a class="docs-card" href="{{ "guide/content-model/" | relURL }}"><h3>Content model in YAML</h3><p>Collections, typed fields, repeatable fields, typed blocks, relations, singletons. Parsed strictly and validated on every write.</p><span class="docs-card__cta">Read →</span></a>
-        <a class="docs-card" href="{{ "guide/admin-panel/" | relURL }}"><h3>Admin panel</h3><p>Lists with search, filters and bulk actions. Editors work on drafts, publish, and restore earlier revisions.</p><span class="docs-card__cta">Read →</span></a>
-        <a class="docs-card" href="{{ "guide/api/" | relURL }}"><h3>REST API</h3><p>Versioned under <code>/api/v1</code>, described by an OpenAPI 3.1 contract. Errors are RFC 9457 problem details.</p><span class="docs-card__cta">Read →</span></a>
-        <a class="docs-card" href="{{ "guide/media/" | relURL }}"><h3>Media</h3><p>Uploads with focal point and a non-destructive crop. Derivatives come from named presets at stable URLs.</p><span class="docs-card__cta">Read →</span></a>
-        <a class="docs-card" href="{{ "guide/accounts/" | relURL }}"><h3>Accounts and roles</h3><p>Roles grant actions per type, with own or all scope. Field rules hide or lock fields. API tokens and an audit log.</p><span class="docs-card__cta">Read →</span></a>
-        <a class="docs-card" href="{{ "guide/relations/" | relURL }}"><h3>Relations</h3><p>Records link to other records through pickers with search and filters, and can be created inline. Deletion is refused while a record is referenced.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "developer-guide/content-model/" | relURL }}"><h3>Content model in YAML</h3><p>Collections, typed fields, repeatable fields, typed blocks, relations, singletons. Checked strictly on every write.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "user-guide/admin-panel/" | relURL }}"><h3>Admin panel</h3><p>Lists through declared access patterns, bulk actions, drafts, publish, unpublish and revisions with restore.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "developer-guide/api/" | relURL }}"><h3>REST API</h3><p>Versioned under <code>/api/v1</code>, described by an OpenAPI 3.1 contract. Errors are RFC 9457 problem details.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "user-guide/media/" | relURL }}"><h3>Media</h3><p>Uploads with focal point and a non-destructive crop. Derivatives come from named presets at stable URLs.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "user-guide/accounts/" | relURL }}"><h3>Accounts and roles</h3><p>Roles grant actions per type, with own or all scope. Field rules hide or lock fields. API tokens and an audit log.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "user-guide/relations/" | relURL }}"><h3>Relations</h3><p>Records link to other records. The picker finds them by ID and offers the first 50 choices. Deletion is refused while a record is referenced.</p><span class="docs-card__cta">Read →</span></a>
       </div>
 
       <h2>A content model and a request</h2>
@@ -45,9 +54,7 @@
         <li><strong>RFC 3339</strong> timestamps in UTC; cursor paging for every list.</li>
         <li><strong>Argon2id</strong> password hashing and bearer tokens shown once.</li>
       </ul>
-      <p>Planned, decided in the decision records: conditional requests with <code>ETag</code> and
-      <code>If-Match</code>, <code>Link</code> paging headers, JSON Merge Patch for partial updates, and a JSON
-      Schema per content type (see ADR 0049).</p>
+      <p>Planned, not built yet: <code>Link</code> paging headers and JSON Merge Patch for partial updates. Records already carry an <code>ETag</code> that <code>If-Match</code> checks, and each type has a JSON Schema route.</p>
 
       <h2>Where it stands</h2>
       <p>{{ with .Site.Data.progress }}{{ .done }} of {{ .total }} features in the parity list are done ({{ .percent }}%).{{ end }}

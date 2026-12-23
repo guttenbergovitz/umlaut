@@ -2,6 +2,8 @@
 title: "Relations"
 description: "Link records to other records with a picker that finds them by ID, and filter the choices."
 weight: 30
+aliases:
+  - "/guide/relations/"
 ---
 
 Records point at other records, the way an article points at its author. The picker finds a record by its ID and offers the first 50 choices. It does not search text.

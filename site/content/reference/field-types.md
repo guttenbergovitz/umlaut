@@ -5,7 +5,7 @@ weight: 50
 ---
 
 These are the types the schema accepts today. The full description of each option is in
-[the content model](../../guide/content-model/).
+[the content model](../../developer-guide/content-model/).
 
 | Type | Holds | Options |
 | --- | --- | --- |
