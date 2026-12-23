@@ -71,6 +71,9 @@ type Own interface {
 	ChangeOwnPassword(ctx context.Context, actor identity.User, current, next string) error
 	RevokeOwnTokenByID(ctx context.Context, actor identity.User, id string) error
 	IssueOwnToken(ctx context.Context, actor identity.User) (string, error)
+	OwnSecondFactor(ctx context.Context, actor identity.User) (identity.SecondFactorState, error)
+	EnrolOwnTOTP(ctx context.Context, actor identity.User) (string, error)
+	ConfirmOwnTOTP(ctx context.Context, actor identity.User, code string) ([]string, error)
 }
 
 type Accounts interface {
@@ -163,6 +166,8 @@ func New(accounts Accounts, data Content, trusted []netip.Addr, opts ...Option) 
 	mux.HandleFunc("POST /admin/account/password", h.requireSession(h.changePassword))
 	mux.HandleFunc("POST /admin/account/tokens", h.requireSession(h.issueOwnToken))
 	mux.HandleFunc("POST /admin/account/tokens/{id}/revoke", h.requireSession(h.revokeOwnToken))
+	mux.HandleFunc("POST /admin/account/totp/enrol", h.requireSession(h.enrolOwnTOTP))
+	mux.HandleFunc("POST /admin/account/totp/confirm", h.requireSession(h.confirmOwnTOTP))
 	mux.HandleFunc("GET /admin/roles", h.requireSession(h.rolesPage))
 	mux.HandleFunc("POST /admin/roles", h.requireSession(h.createRole))
 	mux.HandleFunc("POST /admin/roles/{slug}/delete", h.requireSession(h.deleteRole))
