@@ -246,6 +246,13 @@ func cloneRecord(rec Record) Record {
 	rec.FirstPublishedAt = cloneTimePtr(rec.FirstPublishedAt)
 	rec.LastPublishedAt = cloneTimePtr(rec.LastPublishedAt)
 	rec.DeletedAt = cloneTimePtr(rec.DeletedAt)
+	if rec.Translations != nil {
+		tr := make(map[string]map[string]any, len(rec.Translations))
+		for loc, overlay := range rec.Translations {
+			tr[loc] = cloneData(overlay)
+		}
+		rec.Translations = tr
+	}
 	return rec
 }
 

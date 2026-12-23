@@ -65,6 +65,9 @@ type Record struct {
 	LastPublishedAt *time.Time
 	// DeletedAt is set when the record is moved to Trash (soft delete). Nil means active.
 	DeletedAt *time.Time
+	// Translations stores per-locale overlay maps (fields mode) or full editions (document mode)
+	// keyed by locale code (ADR 0032, ADR 0033).
+	Translations map[string]map[string]any
 	// Claims, when not nil, are the slug claims this write sets (field -> value). Insert and Update store
 	// them in the same transaction as the record: a value another record holds refuses the whole write with a
 	// SlugClaimedError, and then nothing changes. Nil leaves the record's claims as they are. Stored records
