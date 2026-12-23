@@ -6,7 +6,7 @@ enableRobotsTXT = true
 copyright = "MIT licence. Krzysztof Krzyś."
 
 [params]
-  description = "umlaut is a headless content management system in Go. Content types are defined in YAML, served over a versioned REST API, and edited in a built-in admin panel."
+  description = "umlaut is a headless content management system in Go. Define content in YAML, edit it in an admin panel, and publish a static copy that is cheap to serve."
   repo = "https://github.com/guttenbergovitz/umlaut"
   version = "0.9.0"
 
