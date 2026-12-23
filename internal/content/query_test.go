@@ -28,11 +28,12 @@ func seedArticles(t *testing.T, svc *content.Service, n int) []content.Record {
 	return out
 }
 
-func TestListPage_FiltersByEquality(t *testing.T) {
+func TestListPage_FiltersByADeclaredPattern(t *testing.T) {
 	svc := newLifecycleService(t)
 	seedArticles(t, svc, 6)
 	page, err := svc.ListPage(context.Background(), "articles", false, content.ListQuery{
-		Filter: map[string]string{"status": "approved"},
+		Pattern: "by_status",
+		Equal:   map[string]string{"status": "approved"},
 	})
 	if err != nil {
 		t.Fatalf("ListPage error = %v", err)
@@ -47,16 +48,15 @@ func TestListPage_FiltersByEquality(t *testing.T) {
 	}
 }
 
-func TestListPage_SortsByNumberInBothDirections(t *testing.T) {
+func TestListPage_PatternSetsTheOrderAndDirection(t *testing.T) {
 	svc := newLifecycleService(t)
 	seedArticles(t, svc, 4)
-	asc, _ := svc.ListPage(context.Background(), "articles", false, content.ListQuery{Sort: "rating"})
-	desc, _ := svc.ListPage(context.Background(), "articles", false, content.ListQuery{Sort: "rating", Desc: true})
-	if asc.Items[0].Data["rating"] != 1.0 || asc.Items[3].Data["rating"] != 4.0 {
-		t.Fatalf("ascending order wrong: first %v, last %v", asc.Items[0].Data["rating"], asc.Items[3].Data["rating"])
+	page, err := svc.ListPage(context.Background(), "articles", false, content.ListQuery{Pattern: "by_rating"})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if desc.Items[0].Data["rating"] != 4.0 || desc.Items[3].Data["rating"] != 1.0 {
-		t.Fatalf("descending order wrong: first %v, last %v", desc.Items[0].Data["rating"], desc.Items[3].Data["rating"])
+	if len(page.Items) < 2 || page.Items[0].Data["rating"].(float64) <= page.Items[1].Data["rating"].(float64) {
+		t.Fatalf("by_rating is declared desc, got %v", page.Items)
 	}
 }
 
@@ -65,16 +65,14 @@ func TestListPage_WalksEveryRecordOnceAcrossPages(t *testing.T) {
 	seedArticles(t, svc, 5)
 	seen := map[string]bool{}
 	cursor := ""
-	pages := 0
-	for {
-		page, err := svc.ListPage(context.Background(), "articles", false, content.ListQuery{Limit: 2, Cursor: cursor})
+	for range 10 {
+		page, err := svc.ListPage(context.Background(), "articles", false, content.ListQuery{Pattern: "all", Limit: 2, Cursor: cursor})
 		if err != nil {
-			t.Fatalf("page %d error = %v", pages+1, err)
+			t.Fatal(err)
 		}
-		pages++
 		for _, rec := range page.Items {
 			if seen[rec.ID] {
-				t.Fatalf("record %s returned twice", rec.ID)
+				t.Fatalf("record %s appeared twice", rec.ID)
 			}
 			seen[rec.ID] = true
 		}
@@ -82,46 +80,45 @@ func TestListPage_WalksEveryRecordOnceAcrossPages(t *testing.T) {
 			break
 		}
 		cursor = page.NextCursor
-		if pages > 10 {
-			t.Fatal("paging did not end")
-		}
 	}
-	if len(seen) != 5 || pages != 3 {
-		t.Fatalf("saw %d records in %d pages, want 5 in 3", len(seen), pages)
+	if len(seen) != 5 {
+		t.Fatalf("walked %d records, want 5", len(seen))
 	}
 }
 
 func TestListPage_PublicPagesCountOnlyPublishedRecords(t *testing.T) {
 	ctx := context.Background()
 	svc := newLifecycleService(t)
-	recs := seedArticles(t, svc, 4)
-	for _, i := range []int{0, 2} {
-		if _, err := svc.Publish(ctx, "articles", recs[i].ID); err != nil {
+	recs := seedArticles(t, svc, 3)
+	for _, rec := range recs[:2] {
+		if _, err := svc.Publish(ctx, "articles", rec.ID); err != nil {
 			t.Fatal(err)
 		}
 	}
-	page, err := svc.ListPage(ctx, "articles", true, content.ListQuery{Limit: 1})
+	page, err := svc.ListPage(ctx, "articles", true, content.ListQuery{Pattern: "all", Limit: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(page.Items) != 1 || page.NextCursor == "" {
-		t.Fatalf("first public page = %d items, next %q; want 1 item and a cursor", len(page.Items), page.NextCursor)
+		t.Fatalf("public first page = %+v, want one record and a cursor", page)
 	}
-	next, _ := svc.ListPage(ctx, "articles", true, content.ListQuery{Limit: 1, Cursor: page.NextCursor})
+	next, _ := svc.ListPage(ctx, "articles", true, content.ListQuery{Pattern: "all", Limit: 1, Cursor: page.NextCursor})
 	if len(next.Items) != 1 || next.NextCursor != "" {
-		t.Fatalf("second public page = %d items, next %q; want the last published record", len(next.Items), next.NextCursor)
+		t.Fatalf("public second page = %+v, want the last published record", next)
 	}
 }
 
-func TestListPage_RefusesUnknownFieldsAndBadCursors(t *testing.T) {
+func TestListPage_RefusesUndeclaredReadsAndBadInput(t *testing.T) {
 	svc := newLifecycleService(t)
 	seedArticles(t, svc, 2)
 	cases := map[string]content.ListQuery{
-		"unknown filter": {Filter: map[string]string{"nope": "x"}},
-		"unknown sort":   {Sort: "nope"},
-		"bad limit":      {Limit: 500},
-		"bad cursor":     {Cursor: "not-a-cursor!!"},
-		"bad filter val": {Filter: map[string]string{"status": "archived"}},
+		"no pattern":           {},
+		"undeclared pattern":   {Pattern: "by_title"},
+		"unknown filter field": {Pattern: "by_status", Equal: map[string]string{"status": "draft", "title": "x"}},
+		"missing filter value": {Pattern: "by_status"},
+		"bad filter value":     {Pattern: "by_status", Equal: map[string]string{"status": "archived"}},
+		"limit over the max":   {Pattern: "all", Limit: 500},
+		"bad cursor":           {Pattern: "all", Cursor: "not-a-cursor!!"},
 	}
 	for name, q := range cases {
 		_, err := svc.ListPage(context.Background(), "articles", false, q)

@@ -2,7 +2,14 @@
 title: "Accounts and roles"
 description: "Users, roles, permissions per content type, field rules, API tokens and the audit log."
 weight: 50
+aliases:
+  - "/guide/accounts/"
 ---
+
+Several people edit, but not all of them should publish, or see every field. This page sets who may do what, per content type and per field. A token lets a program act within the role it was given.
+
+**Use this when** more than one person or program writes to umlaut.
+**Not here** you need single sign-on. Sign-in is by password and authenticator app for now; OIDC is planned.
 
 ## Users and sessions
 

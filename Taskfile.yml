@@ -52,6 +52,37 @@ tasks:
     cmds:
       - go run {{.GOVULNCHECK}} ./...
 
+  dev:up:
+    desc: Start LocalStack (S3, DynamoDB, SQS, EventBridge) for local AWS-like development
+    cmds:
+      - docker compose -f docker/compose.yml up -d
+
+  dev:down:
+    desc: Stop LocalStack and keep its data volume
+    cmds:
+      - docker compose -f docker/compose.yml down
+
+  dev:check:
+    desc: Check that LocalStack answers and the development buckets exist
+    cmds:
+      - curl -sf http://localhost:4566/_localstack/health >/dev/null
+      - AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-east-1 aws --endpoint-url=http://localhost:4566 s3 ls
+
+  dev:test-s3:
+    desc: Run the S3 tests (media store and public snapshot) against LocalStack (task dev:up first)
+    cmds:
+      - UMLAUT_S3_ENDPOINT=http://127.0.0.1:4566 go test -count=1 -v ./internal/media/s3store/ ./internal/snapshot/
+
+  dev:test-static-site:
+    desc: Publish to S3 on LocalStack and build the static site from the downloaded objects (task dev:up first)
+    cmds:
+      - UMLAUT_S3_ENDPOINT=http://127.0.0.1:4566 go test -count=1 -run TestSite_FromPublishToS3 -v ./examples/static-site/
+
+  dev:test-dynamo:
+    desc: Run the DynamoDB spike tests against LocalStack (task dev:up first)
+    cmds:
+      - UMLAUT_DYNAMODB_ENDPOINT=http://127.0.0.1:4566 go test -count=1 -run Dynamo -v ./internal/store/dynamostore/
+
   build:
     desc: Build the umlaut binary into bin/
     cmds:

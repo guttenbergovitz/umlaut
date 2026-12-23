@@ -93,7 +93,7 @@ func TestPublicList_ShowsTheSnapshot(t *testing.T) {
 	if _, err = s.Update(t.Context(), "articles", rec.ID, map[string]any{"title": "Second"}); err != nil {
 		t.Fatal(err)
 	}
-	page, err := s.ListPage(t.Context(), "articles", true, ListQuery{})
+	page, err := s.ListPage(t.Context(), "articles", true, ListQuery{Pattern: "all"})
 	if err != nil {
 		t.Fatal(err)
 	}

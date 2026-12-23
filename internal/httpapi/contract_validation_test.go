@@ -70,7 +70,7 @@ func TestContract_ResponsesMatchTheDocument(t *testing.T) {
 	id, _ := decode(t, created)["id"].(string)
 
 	expectResponse(t, doc, h, "POST", "/api/v1/articles", `{"title":"Contract"}`, token)
-	expectResponse(t, doc, h, "GET", "/api/v1/articles", "", "")
+	expectResponse(t, doc, h, "GET", "/api/v1/articles?pattern=all", "", "")
 	expectResponse(t, doc, h, "GET", "/api/v1/articles/"+id, "", token)
 	expectResponse(t, doc, h, "GET", "/api/v1/unknown-type", "", "")
 }

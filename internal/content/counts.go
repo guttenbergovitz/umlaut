@@ -1,6 +1,10 @@
 package content
 
-import "context"
+import (
+	"context"
+
+	"github.com/guttenbergovitz/umlaut/internal/schema"
+)
 
 // Counts is how many records of a type a caller may see, by status. It uses the same rule as
 // ListPage, so a count and a list for the same caller always agree.
@@ -17,7 +21,7 @@ func (s *Service) Count(ctx context.Context, typ string, publicOnly bool, ownedB
 	if err != nil {
 		return Counts{}, err
 	}
-	plan, err := planList(coll, ListQuery{OwnedBy: ownedBy})
+	plan, err := planList(coll, ListQuery{Pattern: schema.ImplicitPattern, OwnedBy: ownedBy})
 	if err != nil {
 		return Counts{}, err
 	}

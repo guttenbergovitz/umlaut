@@ -53,24 +53,20 @@ func TestRecords_UnknownTypeIsNotFound(t *testing.T) {
 	}
 }
 
-func TestRecords_FilterAndSort(t *testing.T) {
+func TestRecords_PatternFiltersAndOrders(t *testing.T) {
 	e := newEnv(t)
 	cookie := signIn(t, e, "root")
 	seedArticle(t, e, "Bravo", true)
 	seedArticle(t, e, "Alpha", true)
 
-	filtered := e.do(t, "GET", "/admin/articles?f.title=Alpha", nil, cookie).Body.String()
+	filtered := e.do(t, "GET", "/admin/articles?pattern=by_secret&f.secret=s-Alpha", nil, cookie).Body.String()
 	if !strings.Contains(filtered, "Alpha") || strings.Contains(filtered, "Bravo") {
-		t.Fatal("filter by title did not keep only Alpha")
+		t.Fatal("by_secret with its value did not keep only Alpha")
 	}
 
-	asc := e.do(t, "GET", "/admin/articles?sort=title", nil, cookie).Body.String()
+	asc := e.do(t, "GET", "/admin/articles?pattern=by_title", nil, cookie).Body.String()
 	if strings.Index(asc, "Alpha") > strings.Index(asc, "Bravo") {
-		t.Error("sort by title ascending puts Bravo first")
-	}
-	desc := e.do(t, "GET", "/admin/articles?sort=title&dir=desc", nil, cookie).Body.String()
-	if strings.Index(desc, "Bravo") > strings.Index(desc, "Alpha") {
-		t.Error("sort by title descending puts Alpha first")
+		t.Error("by_title orders Bravo before Alpha")
 	}
 }
 
@@ -101,7 +97,7 @@ func TestRecords_NoReadScopeIsForbidden(t *testing.T) {
 	}
 }
 
-func TestRecords_HiddenFieldIsRefusedInFilterAndSort(t *testing.T) {
+func TestRecords_HiddenFieldIsRefusedInAPattern(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	if _, err := e.ids.CreateRole(ctx, e.root, "reader", "Reader", ""); err != nil {
@@ -118,12 +114,12 @@ func TestRecords_HiddenFieldIsRefusedInFilterAndSort(t *testing.T) {
 	}
 	cookie := signIn(t, e, "reader1")
 	seedArticle(t, e, "Visible", true)
-	for _, path := range []string{"/admin/articles?sort=secret", "/admin/articles?f.secret=x"} {
+	for _, path := range []string{"/admin/articles?pattern=by_secret&f.secret=x"} {
 		if rec := e.do(t, "GET", path, nil, cookie); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s = %d, want 400", path, rec.Code)
 		}
 	}
-	body := e.do(t, "GET", "/admin/articles", nil, cookie).Body.String()
+	body := e.do(t, "GET", "/admin/articles?pattern=all", nil, cookie).Body.String()
 	if strings.Contains(body, "s-Visible") {
 		t.Error("hidden field leaked into the list")
 	}

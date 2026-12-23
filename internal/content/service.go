@@ -32,6 +32,8 @@ type Service struct {
 	// writeMu serialises writes, so a reference check and the write it guards see the same
 	// records (ADR 0015). It covers one process; several processes need storage locking.
 	writeMu sync.Mutex
+	// publisher receives the public copy after a publish, unpublish or delete; nil writes none.
+	publisher Publisher
 }
 
 // ErrReferenced is returned when a record cannot be deleted because another record names it.
@@ -95,7 +97,9 @@ func (s *Service) createRecord(ctx context.Context, typ string, data map[string]
 	if verr := s.validate(ctx, typ, "", coll, data); verr != nil {
 		return Record{}, verr
 	}
-	rec := Record{Type: typ, Data: data, CreatedBy: owner}
+	// The claims travel with the record: the repository stores both in one transaction, so a refused
+	// claim leaves no record behind.
+	rec := Record{Type: typ, Data: data, CreatedBy: owner, Claims: claimsOf(coll, data)}
 	var stored Record
 	if coll.Singleton {
 		stored, err = s.repo.InsertSingleton(ctx, rec)
@@ -103,13 +107,7 @@ func (s *Service) createRecord(ctx context.Context, typ string, data map[string]
 		stored, err = s.repo.Insert(ctx, rec)
 	}
 	if err != nil {
-		return Record{}, err
-	}
-	// The record exists before its claims are set, because the ID comes from the insert. A
-	// refused claim removes it again, so a losing create leaves nothing behind.
-	if err := s.claimSlugs(ctx, typ, stored.ID, coll, data); err != nil {
-		_ = s.repo.Delete(ctx, typ, stored.ID)
-		return Record{}, err
+		return Record{}, claimError(typ, err)
 	}
 	return stored, nil
 }
@@ -188,6 +186,9 @@ func (s *Service) Unpublish(ctx context.Context, typ, id string) (Record, error)
 	if err := s.repo.Update(ctx, rec); err != nil {
 		return Record{}, err
 	}
+	if err := s.syncPublic(ctx, typ); err != nil {
+		return rec, err
+	}
 	return rec, nil
 }
 
@@ -242,6 +243,9 @@ func (s *Service) Publish(ctx context.Context, typ, id string) (Record, error) {
 	rec.Live = cloneData(rec.Data)
 	if err := s.repo.Update(ctx, rec); err != nil {
 		return Record{}, err
+	}
+	if err := s.syncPublic(ctx, typ); err != nil {
+		return rec, err
 	}
 	return rec, nil
 }
@@ -336,7 +340,10 @@ func (s *Service) Delete(ctx context.Context, typ, id string) error {
 			}
 		}
 	}
-	return s.repo.Delete(ctx, typ, id)
+	if err := s.repo.Delete(ctx, typ, id); err != nil {
+		return err
+	}
+	return s.syncPublic(ctx, typ)
 }
 
 // relationIDs returns the IDs a relation value names, for a single reference or a list.

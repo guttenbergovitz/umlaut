@@ -18,3 +18,19 @@ Browser tests need Node and the packages in `e2e/`: `cd e2e && npx playwright te
 uses a scratch media folder under `e2e/test-results`.
 
 Tests follow the order of ADR 0003: write the failing test first, see it fail, then write the code.
+
+## Local AWS-like development
+
+The AWS-first direction (ADR 0051) needs S3, DynamoDB, SQS and EventBridge. Run them locally with LocalStack:
+
+```sh
+task dev:up      # start LocalStack on port 4566
+task dev:check   # confirm it answers and the development buckets exist
+task dev:down    # stop it; data is kept in a volume
+```
+
+Use dummy credentials (`AWS_ACCESS_KEY_ID=test`, `AWS_SECRET_ACCESS_KEY=test`) and point the AWS CLI or SDK
+at `http://localhost:4566`. The development buckets are `umlaut-dev-media` and `umlaut-dev-snapshots`.
+
+LocalStack is for development and contract tests. It does not show real managed-service behaviour or cost,
+so measure those on a real AWS account.

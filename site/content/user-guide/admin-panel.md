@@ -2,11 +2,18 @@
 title: "Admin panel"
 description: "Sign in, find records, edit them, publish, and recover earlier versions."
 weight: 20
+aliases:
+  - "/guide/admin-panel/"
 ---
+
+Editors change content here. Nobody needs a deploy, a theme or a plugin to fix a typo or publish a page. Drafts stay private until someone publishes them.
+
+**Use this when** your team edits content for one or more sites.
+**Not here** you lay out pages visually. The panel edits fields; your build turns them into pages.
 
 Sign in at `/admin/login`. The panel lists the collections in the content model. Each list has:
 
-- search over the visible text fields, filters and sort;
+- the access pattern to list through, and the filter fields that pattern names. A list has no free search or sort (ADR 0052);
 - bulk publish, unpublish and delete for the selected records;
 - a **New record** button when your role may create records;
 - a next-page link, because lists are paged by cursor.

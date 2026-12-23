@@ -108,7 +108,7 @@ func TestRoles_GrantFromTheEndpointAppliesToItsUsers(t *testing.T) {
 		t.Fatalf("grant = %d", rec.Code)
 	}
 	rv, _ := tokenFor(t, ids, admin, "rv-end", "reviewer")
-	if rec := do(t, h, "GET", "/api/v1/articles", "", rv); rec.Code != http.StatusOK {
+	if rec := do(t, h, "GET", "/api/v1/articles?pattern=all", "", rv); rec.Code != http.StatusOK {
 		t.Fatalf("reviewer list after grant = %d, want 200", rec.Code)
 	}
 }

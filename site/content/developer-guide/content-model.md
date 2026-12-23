@@ -2,7 +2,14 @@
 title: "Content model"
 description: "Define collections and fields in YAML."
 weight: 10
+aliases:
+  - "/guide/content-model/"
 ---
+
+Your content types live in one YAML file. You review it like code, the server checks every record against it, and a change that would break stored data stops the server at start. Define each type once; your build turns the records into pages.
+
+**Use this when** you want a content model you can read, review and version.
+**Not here** you want to design the model in a browser. The model is a file.
 
 The content model is a YAML file passed with `--schema`. Each collection has a name, its fields and optional flags. The format is fixed by [ADR 0004](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0004-content-types-in-yaml.md); a complete example is in `contracts/content-types.example.yaml`.
 
@@ -41,7 +48,7 @@ collections:
 | `date` | a calendar date |
 | `datetime` | a date and time, in RFC 3339 and UTC |
 | `slug` | a URL name; `max_length` limits it |
-| `relation` | a record of the collection named in `to` (see [relations](../relations/)) |
+| `relation` | a record of the collection named in `to` (see [relations](../../user-guide/relations/)) |
 | `group` | a set of fields kept together |
 | `blocks` | an ordered list of typed entries |
 
@@ -51,6 +58,27 @@ its length. A relation with `multiple: true` holds a list of records, and `filte
 ## Singletons
 
 `singleton: true` gives a collection one record, which the panel edits directly. Use it for site settings.
+
+## Access patterns
+
+A list reads through a pattern, and a pattern is declared in the model (ADR 0052). `access_patterns` gives up to three; each names one or more fields to filter by equality (`equal`) or one field to order by (`sort`, with `direction: asc` or `desc`). The `equal` fields can be any field type except a textarea, group or blocks; `sort` takes a text, number, boolean, select, date, datetime or slug field. A pattern cannot be named `all`, which every collection has already.
+
+```yaml
+collections:
+  articles:
+    fields:
+      status: {type: select, options: [draft, live]}
+      published_at: {type: datetime}
+    access_patterns:
+      - {name: by_status, equal: [status]}
+      - {name: latest, sort: published_at, direction: desc}
+    list:
+      page_size: 20
+      max_page_size: 100
+      show: [status, published_at]
+```
+
+A collection with no pattern still lists through `all`. `list` sets the page size (20 by default, at most 100) and the fields shown in a list row. A singleton declares no patterns.
 
 ## Changing the model
 

@@ -1,18 +1,21 @@
 package httpapi
 
 import (
-	"fmt"
 	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
-	"strings"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
 )
 
-// parseListQuery reads limit, sort, cursor and filter[field] from a list request. A bad
-// parameter is reported as a field problem, the same shape as a bad record.
+// listReserved are the list parameters that are not filter values. Every other parameter names a
+// filter field of the chosen access pattern (ADR 0052).
+var listReserved = map[string]bool{"pattern": true, "limit": true, "cursor": true}
+
+// parseListQuery reads pattern, limit, cursor and the filter values of a list request. The pattern
+// and its fields are checked against the content model, not here. A bad number is a field problem,
+// the same shape as a bad record.
 func parseListQuery(r *http.Request) (content.ListQuery, []fieldProblem) {
 	var q content.ListQuery
 	var problems []fieldProblem
@@ -20,42 +23,28 @@ func parseListQuery(r *http.Request) (content.ListQuery, []fieldProblem) {
 	if err != nil {
 		return q, []fieldProblem{{Field: "query", Message: "is not a valid query string"}}
 	}
+	q.Pattern = values.Get("pattern")
 	if values.Has("limit") {
 		n, err := strconv.Atoi(values.Get("limit"))
-		if err != nil || n < 1 || n > content.MaxLimit {
-			problems = append(problems, fieldProblem{Field: "limit", Message: fmt.Sprintf("must be from 1 to %d", content.MaxLimit)})
+		if err != nil || n < 1 {
+			problems = append(problems, fieldProblem{Field: "limit", Message: "must be a whole number above zero"})
 		} else {
 			q.Limit = n
 		}
 	}
-	if s := values.Get("sort"); s != "" {
-		name, desc := strings.CutPrefix(s, "-")
-		if name == "" {
-			problems = append(problems, fieldProblem{Field: "sort", Message: "is not a field of this type"})
-		}
-		q.Sort, q.Desc = name, desc
-	}
 	q.Cursor = values.Get("cursor")
 	keys := make([]string, 0, len(values))
 	for key := range values {
-		keys = append(keys, key)
+		if !listReserved[key] {
+			keys = append(keys, key)
+		}
 	}
 	sort.Strings(keys) // a fixed order keeps the problem list stable
 	for _, key := range keys {
-		vals := values[key]
-		rest, ok := strings.CutPrefix(key, "filter[")
-		if !ok {
-			continue
+		if q.Equal == nil {
+			q.Equal = map[string]string{}
 		}
-		name, ok := strings.CutSuffix(rest, "]")
-		if !ok || name == "" {
-			problems = append(problems, fieldProblem{Field: key, Message: "is not a valid filter"})
-			continue
-		}
-		if q.Filter == nil {
-			q.Filter = map[string]string{}
-		}
-		q.Filter[name] = vals[0]
+		q.Equal[key] = values[key][0]
 	}
 	return q, problems
 }

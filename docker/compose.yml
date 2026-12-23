@@ -1,0 +1,21 @@
+# Local AWS-like development (ADR 0051). LocalStack emulates the AWS services umlaut targets.
+# It is for development and contract tests only: check managed-service behaviour and cost on a real
+# AWS account before relying on it.
+name: umlaut-dev
+
+services:
+  localstack:
+    image: localstack/localstack:4
+    ports:
+      - "127.0.0.1:4566:4566"
+    environment:
+      SERVICES: s3,dynamodb,sqs,events
+      AWS_DEFAULT_REGION: us-east-1
+      # Set this only if your LocalStack image requires an account token.
+      LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:-}
+    volumes:
+      - ./localstack/init:/etc/localstack/init:ro
+      - localstack-data:/var/lib/localstack
+
+volumes:
+  localstack-data: {}
