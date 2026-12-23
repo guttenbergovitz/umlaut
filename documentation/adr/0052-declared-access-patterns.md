@@ -1,0 +1,99 @@
+# ADR 0052: Declared access patterns and list limits
+
+- **Status:** Accepted
+- **Date:** 2026-12-23
+
+## Context
+
+A list read today loads every record of the type and then filters, searches and sorts in memory
+(`content.Service.ListPage` calls `Repository.List`, which returns the whole type). The code comment
+says this is the proof-of-concept shortcut and must move into the repository when a backend needs it.
+The API accepts `filter[field]` on any visible field and `sort` on any field, and the service also
+has a free-text `Search`. None of this has an index behind it.
+
+The AWS-first direction (ADR 0051) needs a data layer where every read has a cost that can be
+bounded in advance. DynamoDB has no ad-hoc query: a read is a key lookup, a query on a declared index,
+or a scan. A scan costs in proportion to the whole collection, so an unindexed filter is not just slow,
+it is an open-ended bill. The same rule protects SQLite deployments: a list that scans the table grows
+with the content.
+
+## Options considered
+
+1. **Generic query engine.** Any field can filter and sort; the backend creates indexes on demand.
+   Matches what general CMSs offer, but cost and latency depend on data size and on whatever a caller
+   asks for. Not bounded, and it needs a query planner per backend.
+2. **Declared access patterns only.** Each content type lists the reads it supports: which fields
+   filter by equality, which field sorts, and which fields a list row shows. A read that matches no
+   declared pattern is refused. Every pattern maps to one index.
+3. **No lists beyond lookup by ID and slug.** Smallest surface. Too limited for the listings that
+   landing-page and brand sites need, such as latest items or items in a category.
+
+## Decision
+
+Option 2.
+
+**Declaration.** A content type declares `access_patterns` in its YAML:
+
+```yaml
+articles:
+  fields:
+    category: {type: relation, target: categories}
+    published_at: {type: datetime}
+  access_patterns:
+    - name: latest
+      sort: published_at
+      direction: desc
+    - name: by_category
+      equal: [category]
+      sort: published_at
+      direction: desc
+  list:
+    page_size: 20
+    max_page_size: 100
+    show: [title, slug, published_at]   # the fields a list row carries
+```
+
+The schema loader rejects a pattern whose fields do not exist or whose field type cannot be indexed
+for equality or sort. A type without patterns has lookup by ID and by slug only.
+
+**Reads.** The list API takes a pattern by name, `GET /api/v1/{type}?pattern=by_category&category=<id>`.
+A read that names no declared pattern is `400` with a problem response. There is no free `filter[field]`,
+no `sort` on undeclared fields and no `search` in the list API. Lookup by ID and slug stays as it is.
+
+**Limits.** Defaults are the starting values from the design review and must be measured before a
+release. Per type: at most three patterns, and each one is one index. Per table: at most three secondary
+indexes on the AWS backend. A record may hold at most 64 KiB of stored JSON, checked on write. A list row
+carries only the `show` fields, targeted at 2 KiB. Pages hold 20 records by default and 100 at most.
+Relations are expanded one level, at most 20 per request.
+
+**Paging and totals.** Lists use cursors only; offset paging is refused. A list response reports
+`has_next` (ADR 0041). Counts of the whole collection are not returned, because they cost a full read.
+
+**Refusal, not fallback.** No backend answers an undeclared read with a scan or an in-memory filter.
+Unindexed reads fail with a clear problem response. Tests check that the SQLite and in-memory
+backends refuse them too, so behaviour matches across backends.
+
+**Changing patterns.** Adding a pattern to a collection that already holds records needs a backfill
+of its index. The schema gate (ADR 0010) reports it as an operation with an estimated cost and requires
+an explicit start. Removing a pattern is a breaking change to the API contract.
+
+**Breaking change.** The current list API accepts any field and any sort. umlaut is pre-1.0 and no
+consumer depends on v1 yet, so the change is made now, in one release, with a changelog entry and an
+updated OpenAPI contract. The default page size changes from 50 to 20 for the same reason.
+
+**Scan.** A scan is never a read path of the application. The AWS backend's IAM policy denies `Scan`
+for the application role, and the code has no call to it. Migrations and exports use a separate role,
+as ADR 0051 says.
+
+## Consequences
+
+- The schema YAML gains `access_patterns` and `list` sections, and the loader checks them.
+- Free-text search leaves the list API. ADR 0036 is superseded in part for that reason. Admin lookup by
+  a label uses a declared pattern on the label field.
+- Clients must name a pattern. Documentation and the OpenAPI contract list the patterns each type offers.
+- Each backend implements the same patterns. The repository contract gains tests for declared reads,
+  refused reads and cursor paging, run against memory, SQLite and, later, DynamoDB.
+- The DynamoDB spike (`umlaut-34n`) now has a data model to implement: one key per record and one index
+  per declared pattern, within the index limit.
+- The limits are starting values. The DynamoDB spike measures read and write units against them, and
+  the numbers may change before release.
