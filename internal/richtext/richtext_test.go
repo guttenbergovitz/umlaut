@@ -172,3 +172,63 @@ func TestValidHref(t *testing.T) {
 		}
 	}
 }
+
+func TestImageBlock_ValidateRenderAndMediaIDs(t *testing.T) {
+	doc := map[string]any{
+		"type": "doc",
+		"content": []any{
+			map[string]any{
+				"type":  "image",
+				"attrs": map[string]any{"media": "00000042", "alt": `Hero "image" & <alt>`, "caption": "Caption"},
+			},
+			map[string]any{
+				"type": "blockquote",
+				"content": []any{
+					map[string]any{
+						"type":  "image",
+						"attrs": map[string]any{"media": "00000007"},
+					},
+					map[string]any{
+						"type":  "image",
+						"attrs": map[string]any{"media": "00000042"},
+					},
+				},
+			},
+		},
+	}
+
+	got, err := RenderHTML(doc)
+	if err != nil {
+		t.Fatalf("RenderHTML error = %v", err)
+	}
+	want := `<figure><img src="/media/00000042/large.webp" alt="Hero &#34;image&#34; &amp; &lt;alt&gt;"><figcaption>Caption</figcaption></figure>` +
+		`<blockquote><figure><img src="/media/00000007/large.webp" alt=""></figure><figure><img src="/media/00000042/large.webp" alt=""></figure></blockquote>`
+	if got != want {
+		t.Fatalf("RenderHTML =\n%s\nwant\n%s", got, want)
+	}
+
+	ids := MediaIDs(doc)
+	if len(ids) != 2 || ids[0] != "00000007" || ids[1] != "00000042" {
+		t.Fatalf("MediaIDs = %v, want [00000007 00000042]", ids)
+	}
+
+	bad := []struct {
+		name     string
+		node     map[string]any
+		wantPath string
+	}{
+		{"url instead of id", map[string]any{"type": "image", "attrs": map[string]any{"media": "https://evil.test/x.png"}}, "content[0].attrs.media"},
+		{"path slash", map[string]any{"type": "image", "attrs": map[string]any{"media": "../x"}}, "content[0].attrs.media"},
+		{"alt too long", map[string]any{"type": "image", "attrs": map[string]any{"media": "m1", "alt": strings.Repeat("ą", 1001)}}, "content[0].attrs.alt"},
+		{"caption too long", map[string]any{"type": "image", "attrs": map[string]any{"media": "m1", "caption": strings.Repeat("ż", 501)}}, "content[0].attrs.caption"},
+		{"content disallowed", map[string]any{"type": "image", "attrs": map[string]any{"media": "m1"}, "content": []any{}}, "content[0].content"},
+	}
+	for _, tc := range bad {
+		t.Run(tc.name, func(t *testing.T) {
+			err := Validate(map[string]any{"type": "doc", "content": []any{tc.node}})
+			if err == nil || !strings.Contains(err.Error(), tc.wantPath) {
+				t.Fatalf("Validate error = %v, want substring %q", err, tc.wantPath)
+			}
+		})
+	}
+}
