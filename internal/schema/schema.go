@@ -91,6 +91,8 @@ type Field struct {
 	Help string `yaml:"help"`
 	// Hidden omits the field from the admin editor without removing it from the schema or API.
 	Hidden bool `yaml:"hidden"`
+	// Localized marks a field that accepts per-locale overlays in fields mode (ADR 0032, ADR 0033).
+	Localized bool `yaml:"localized"`
 }
 
 // DisplayLabel returns the field's configured label, or fallback when none is set.
@@ -116,6 +118,8 @@ type Collection struct {
 	Singleton bool `yaml:"singleton"`
 	// SEO adds the standard search-engine metadata fields (ADR 0053).
 	SEO bool `yaml:"seo"`
+	// Localisation configures translation mode and fallback rules for this collection (ADR 0033).
+	Localisation LocalisationPolicy `yaml:"localisation"`
 	// AccessPatterns are the reads a list may name (ADR 0052). The implicit pattern "all" always exists.
 	AccessPatterns []AccessPattern `yaml:"access_patterns"`
 	// List bounds the list reads of this collection (ADR 0052).
@@ -124,6 +128,7 @@ type Collection struct {
 
 // Model is the whole content model.
 type Model struct {
+	Locales     Locales               `yaml:"locales"`
 	Collections map[string]Collection `yaml:"collections"`
 }
 
@@ -146,6 +151,9 @@ func Load(data []byte) (*Model, error) {
 	}
 	if len(model.Collections) == 0 {
 		return nil, errors.New("content model has no collections")
+	}
+	if err := checkLocales(model.Locales); err != nil {
+		return nil, err
 	}
 	if _, ok := model.Collections[MediaType]; ok {
 		return nil, fmt.Errorf("collection %q: the name is reserved for the built-in media type (ADR 0049)", MediaType)
@@ -230,6 +238,9 @@ func checkCollection(model *Model, cname string, c Collection) error {
 		if err := checkLabel(cname, c); err != nil {
 			return err
 		}
+	}
+	if err := checkCollectionLocalisation(model.Locales, cname, c); err != nil {
+		return err
 	}
 	if err := checkTaxonomy(cname, c); err != nil {
 		return err
