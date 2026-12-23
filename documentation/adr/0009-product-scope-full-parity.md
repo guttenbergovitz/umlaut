@@ -1,6 +1,6 @@
 # ADR 0009: Product scope is full parity with the reference CMS
 
-- **Status:** Accepted
+- **Status:** Superseded in part by 0051 (scope is no longer full parity)
 - **Date:** 2026-12-21
 
 ## Context

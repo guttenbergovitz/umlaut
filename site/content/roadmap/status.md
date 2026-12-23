@@ -14,8 +14,8 @@ weight: 5
 | Media | 2 | 7 | 12 | 58% |
 | Editorial workflow | 2 | 7 | 17 | 41% |
 | Access and administration | 1 | 13 | 22 | 59% |
-| Delivery | 3 | 1 | 14 | 7% |
-| Integrations and operations | 5 | 0 | 16 | 0% |
+| Delivery | 3 | 1 | 12 | 8% |
+| Integrations and operations | 5 | 0 | 15 | 0% |
 | Quality | 6 | 3 | 7 | 42% |
 
 ## Next up in each area
@@ -60,15 +60,15 @@ The first open items of every area, in the order of the parity list. Items that 
 
 ### Delivery
 
-- GraphQL API: reads, lists and mutations
 - REST API: lists, reads, writes and publish
 - Published OpenAPI 3.1 description, with generated client types
+- Relation expansion in REST
 
 ### Integrations and operations
 
 - Webhooks on content events, signed, with delivery history for administrators
-- Full-text search over records and translations
 - Storage backends: SQLite, PostgreSQL, MariaDB
+- Optional object storage for media
 
 ### Quality
 

@@ -1,6 +1,6 @@
 ---
 title: "Integrations and operations"
-description: "0 of 16 done."
+description: "0 of 15 done."
 weight: 80
 stage: "5"
 ---
@@ -9,7 +9,6 @@ stage: "5"
 
 
 - [ ] Webhooks on content events, signed, with delivery history for administrators
-- [ ] Full-text search over records and translations
 - [ ] Storage backends: SQLite, PostgreSQL, MariaDB
 - [ ] Optional object storage for media
 - [ ] Optional Git-backed content layer

@@ -4,6 +4,9 @@ A headless content management system written in Go. It has a content model in YA
 validation, drafts and publishing, revisions, users with roles and field rules, a REST
 API, and a browser admin panel. Records persist in SQLite when you pass `--db`.
 
+Umlaut is aimed at teams that run many landing pages and small sites on AWS. The public site is
+static files; the editor runs only when someone edits (see ADR 0051).
+
 Which parts of the product exist and which do not is tracked in
 `documentation/product/parity.md`.
 
