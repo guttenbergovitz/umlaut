@@ -44,15 +44,36 @@ func (s *Service) Options(ctx context.Context, typ string, q OptionQuery) ([]Opt
 	if err != nil {
 		return nil, err
 	}
-	plan, err := planList(coll, ListQuery{Pattern: q.Pattern, Equal: q.Equal, OwnedBy: q.OwnedBy, Limit: MaxOptions})
+	// The plan is checked with the smallest legal page; the picker's own cap is applied below, because a
+	// collection may set a page size below MaxOptions.
+	plan, err := planList(coll, ListQuery{Pattern: q.Pattern, Equal: q.Equal, OwnedBy: q.OwnedBy, Limit: 1})
 	if err != nil {
 		return nil, err
+	}
+	var matched []Record
+	if pr, ok := s.repo.(PatternRepository); ok {
+		if equal, ok := merged(plan.filter, q.Filter); ok {
+			m := plan.match(q.PublicOnly)
+			m.Equal, m.ID, m.Limit = equal, q.ID, MaxOptions
+			m.After = nil
+			var rows []Record
+			rows, err = pr.ListMatching(ctx, typ, m)
+			if err != nil {
+				return nil, err
+			}
+			for _, rec := range rows {
+				if q.PublicOnly {
+					rec = rec.public()
+				}
+				matched = append(matched, rec)
+			}
+			return labelled(coll, matched, q.Hidden), nil
+		}
 	}
 	recs, err := s.repo.List(ctx, typ)
 	if err != nil {
 		return nil, err
 	}
-	var matched []Record
 	for _, rec := range recs {
 		if !plan.keeps(rec, q.PublicOnly) || !schema.MatchesFilter(rec.Data, q.Filter) {
 			continue
@@ -69,9 +90,14 @@ func (s *Service) Options(ctx context.Context, typ string, q OptionQuery) ([]Opt
 	if len(matched) > MaxOptions {
 		matched = matched[:MaxOptions]
 	}
-	hidden := slices.Clone(q.Hidden)
-	out := make([]Option, 0, len(matched))
-	for _, rec := range matched {
+	return labelled(coll, matched, q.Hidden), nil
+}
+
+// labelled builds the choices of records already in picker order, with hidden fields left out of the label.
+func labelled(coll schema.Collection, recs []Record, hiddenFields []string) []Option {
+	hidden := slices.Clone(hiddenFields)
+	out := make([]Option, 0, len(recs))
+	for _, rec := range recs {
 		visible := rec
 		visible.Data = make(map[string]any, len(rec.Data))
 		for k, v := range rec.Data {
@@ -81,5 +107,5 @@ func (s *Service) Options(ctx context.Context, typ string, q OptionQuery) ([]Opt
 		}
 		out = append(out, Option{ID: rec.ID, Label: RecordLabel(coll, visible)})
 	}
-	return out, nil
+	return out
 }

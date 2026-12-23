@@ -18,11 +18,20 @@ import (
 // line up. Every fourth article is published, and every seventh has no rating, so nulls take part.
 func matchFixture(t *testing.T) (sqlSvc, memSvc *content.Service, store *Store, sqlIDs []string) {
 	t.Helper()
+	sqlSvc, memSvc, store, sqlIDs, _ = matchFixtureIDs(t)
+	return sqlSvc, memSvc, store, sqlIDs
+}
+
+// matchFixtureIDs is matchFixture, and also returns the memory repository's IDs in the same order.
+func matchFixtureIDs(t *testing.T) (sqlSvc, memSvc *content.Service, store *Store, sqlIDs, memIDs []string) {
+	t.Helper()
 	data, err := os.ReadFile("../../../contracts/content-types.example.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, err := contentschema.Load(data)
+	// Choices are labelled by the title here, so the two repositories' choices can be compared.
+	labelled := strings.Replace(string(data), "    name: Articles\n", "    name: Articles\n    label: title\n", 1)
+	model, err := contentschema.Load([]byte(labelled))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,6 +61,7 @@ func matchFixture(t *testing.T) (sqlSvc, memSvc *content.Service, store *Store, 
 			t.Fatal(err)
 		}
 		sqlIDs = append(sqlIDs, a.ID)
+		memIDs = append(memIDs, b.ID)
 		if i%4 == 0 {
 			if _, err := sqlSvc.Publish(ctx, "articles", a.ID); err != nil {
 				t.Fatal(err)
@@ -61,7 +71,7 @@ func matchFixture(t *testing.T) (sqlSvc, memSvc *content.Service, store *Store, 
 			}
 		}
 	}
-	return sqlSvc, memSvc, store, sqlIDs
+	return sqlSvc, memSvc, store, sqlIDs, memIDs
 }
 
 // titlesOf walks every page of a pattern read and returns the titles in order.
@@ -288,5 +298,51 @@ func TestListPage_RefusalsAreTheSameOnSQLite(t *testing.T) {
 				t.Errorf("%s %+v: error = %v, want QueryError", name, q, err)
 			}
 		}
+	}
+}
+
+// Picker choices are the same on both repositories, for the same pattern, filter and cap.
+func TestOptions_SameChoicesOnSQLite(t *testing.T) {
+	sqlSvc, memSvc, _, sqlIDs, memIDs := matchFixtureIDs(t)
+	ctx := context.Background()
+	labelsOf := func(svc *content.Service, q content.OptionQuery) []string {
+		t.Helper()
+		opts, err := svc.Options(ctx, "articles", q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := make([]string, 0, len(opts))
+		for _, o := range opts {
+			out = append(out, o.Label)
+		}
+		return out
+	}
+	cases := []content.OptionQuery{
+		{Pattern: "all"},
+		{Pattern: "by_status", Equal: map[string]string{"status": "draft"}},
+		{Pattern: "by_rating"},
+		{Pattern: "by_status", Equal: map[string]string{"status": "draft"}, PublicOnly: true},
+		{Pattern: "by_status", Equal: map[string]string{"status": "draft"}, Filter: map[string]any{"title": "t03"}},
+	}
+	for _, q := range cases {
+		want := labelsOf(memSvc, q)
+		got := labelsOf(sqlSvc, q)
+		if !slices.Equal(sortedCopy(got), sortedCopy(want)) {
+			t.Errorf("%+v:\n sql %v\n mem %v", q, got, want)
+		}
+		if q.Pattern == "by_rating" && !slices.Equal(ratingsOf(got), ratingsOf(want)) {
+			t.Errorf("by_rating order: sql %v, mem %v", ratingsOf(got), ratingsOf(want))
+		}
+	}
+	// Pick one record by ID: the same title on both sides.
+	pick := func(svc *content.Service, id string) []string {
+		return labelsOf(svc, content.OptionQuery{Pattern: "all", ID: id})
+	}
+	if got, want := pick(sqlSvc, sqlIDs[4]), pick(memSvc, memIDs[4]); !slices.Equal(got, want) || len(got) != 1 {
+		t.Errorf("pick by ID: sql %v, mem %v", got, want)
+	}
+	// A filter that names a pattern field is refused on the same plan as a list.
+	if _, err := sqlSvc.Options(ctx, "articles", content.OptionQuery{Pattern: "by_status"}); err == nil {
+		t.Error("a picker read with a missing pattern field was accepted")
 	}
 }
