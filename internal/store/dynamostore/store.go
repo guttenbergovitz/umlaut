@@ -159,7 +159,13 @@ func waitTable(ctx context.Context, api API, name string) error {
 		if time.Now().After(deadline) {
 			return fmt.Errorf("table %s is not active", name)
 		}
-		time.Sleep(500 * time.Millisecond)
+		timer := time.NewTimer(500 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+		}
 	}
 }
 
