@@ -27,6 +27,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/oidc"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"github.com/guttenbergovitz/umlaut/internal/snapshot"
+	"github.com/guttenbergovitz/umlaut/internal/store/dynamostore"
 	"github.com/guttenbergovitz/umlaut/internal/store/sqlitestore"
 )
 
@@ -61,6 +62,8 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	schemaPath := fs.String("schema", "", "path to the content model YAML (required)")
 	addr := fs.String("addr", "127.0.0.1:3000", "address to listen on")
 	dbPath := fs.String("db", "", "SQLite file for durable storage; empty keeps records in memory")
+	dynamoPrefix := fs.String("dynamodb-prefix", "", "DynamoDB table prefix for AWS storage (mutually exclusive with --db)")
+	dynamoEnsure := fs.Bool("dynamodb-ensure-tables", false, "create missing DynamoDB tables on start")
 	accept := fs.Bool("accept-schema-change", false, "start even when the model has breaking changes (ADR 0010)")
 	snapshotDir := fs.String("snapshot-dir", "", "write the public copy of published records to this directory")
 	snapshotS3 := fs.String("snapshot-s3", "", "write the public copy to this S3 bucket (AWS settings from the environment)")
@@ -79,9 +82,13 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		return app{}, fmt.Errorf("schema %s: %w", *schemaPath, err)
 	}
 
+	if *dbPath != "" && *dynamoPrefix != "" {
+		return app{}, errors.New("serve: use one of --db and --dynamodb-prefix, not both")
+	}
 	var saveBaseline func() error
 	var repo content.Repository = content.NewMemoryRepository()
 	var idRepo identity.Repository = memory.New()
+	var oidcFlowStore oidc.FlowStore
 	cleanup := func() {}
 	ok := false
 	defer func() {
@@ -106,6 +113,14 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		saveBaseline = commit
 		repo = store
 		idRepo = store.Identity()
+	} else if *dynamoPrefix != "" {
+		cStore, iStore, dynErr := openDynamoDB(context.Background(), *dynamoPrefix, model, *dynamoEnsure)
+		if dynErr != nil {
+			return app{}, dynErr
+		}
+		repo = cStore
+		idRepo = iStore
+		oidcFlowStore = dynamostore.NewFlowStore(iStore)
 	}
 	totpKey, err := parseTOTPKey(getenv("UMLAUT_TOTP_KEY"))
 	if err != nil {
@@ -149,7 +164,11 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	}
 	adminOpts := []admin.Option{admin.WithMedia(mediaSvc)}
 	if ssoOn {
-		adminOpts = append(adminOpts, admin.WithSSO(oidc.New(ssoCfg)))
+		var oidcOpts []oidc.Option
+		if oidcFlowStore != nil {
+			oidcOpts = append(oidcOpts, oidc.WithFlowStore(oidcFlowStore))
+		}
+		adminOpts = append(adminOpts, admin.WithSSO(oidc.New(ssoCfg, oidcOpts...)))
 	}
 	mux.Handle("/admin/", admin.New(ids, svc, proxies, adminOpts...))
 	if getenv("UMLAUT_CATALOGUE") == "1" {
@@ -292,6 +311,15 @@ func storeDescription(args []string) string {
 		if path, ok := strings.CutPrefix(a, "-db="); ok {
 			return "records are kept in SQLite at " + path
 		}
+		if (a == "--dynamodb-prefix" || a == "-dynamodb-prefix") && i+1 < len(args) {
+			return "records are kept in DynamoDB with prefix " + args[i+1]
+		}
+		if prefix, ok := strings.CutPrefix(a, "--dynamodb-prefix="); ok {
+			return "records are kept in DynamoDB with prefix " + prefix
+		}
+		if prefix, ok := strings.CutPrefix(a, "-dynamodb-prefix="); ok {
+			return "records are kept in DynamoDB with prefix " + prefix
+		}
 	}
 	return "records are kept in memory and are lost on restart"
 }
@@ -329,5 +357,13 @@ func newMedia(getenv func(string) string, svc *content.Service) (*media.Service,
 	if err != nil {
 		return nil, fmt.Errorf("derivatives: %w", err)
 	}
-	return media.New(svc, media.DiskStore{Dir: filepath.Join(dir, "originals")}, maxBytes, media.WithDeriver(d)), nil
+	var orig media.Store = media.DiskStore{Dir: filepath.Join(dir, "originals")}
+	if bucket := getenv("UMLAUT_MEDIA_S3_BUCKET"); bucket != "" {
+		s3Orig, err := newS3MediaStore(context.Background(), bucket, getenv("UMLAUT_MEDIA_S3_PREFIX"))
+		if err != nil {
+			return nil, err
+		}
+		orig = s3Orig
+	}
+	return media.New(svc, orig, maxBytes, media.WithDeriver(d)), nil
 }
