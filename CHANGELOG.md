@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.11.0
+
+Adds publication timestamps, soft delete (`Trash`), static `llms.txt` and Markdown snapshot outputs, and
+a `GET /healthz` endpoint.
+
+### Added
+
+- Publication timestamps (`FirstPublishedAt`, `LastPublishedAt`) and soft delete (`DeletedAt`, `Trash`,
+  `RestoreFromTrash`, `ListTrash`) across `internal/content`, `MemoryRepository`, `sqlitestore` (with
+  idempotent `addLifecycleColumns` migration), and `dynamostore`. Trashing unpublishes the record,
+  releases its slug claims, and checks relation and `richtext` media blockers; restoring brings it back
+  as a draft and re-claims its slugs.
+- Static `llms.txt` and per-record `{type}/{id}.md` files generated alongside the published JSON snapshot
+  (`internal/snapshot`), including publication timestamps in front matter and automatic removal on
+  unpublish or delete.
+- `GET /healthz` endpoint returning `{"status":"ok","version":"<version>"}` without touching auth or
+  storage.
+
+### Fixed
+
+- `content.Service.takenSlugs` now skips trashed records so a slug released by `Trash` can be claimed by
+  a new record immediately.
+
 ## v0.10.0
 
 Lists read through declared access patterns (ADR 0052). This release also adds optional OpenID Connect
