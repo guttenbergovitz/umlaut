@@ -58,13 +58,14 @@ read -s NEW_PASSWORD && printf '%s\n' "$NEW_PASSWORD" | bin/umlaut admin reset-p
 ## Status
 
 umlaut is pre-1.0. The API and the content model may still change. The current stage and the progress of
-each area are in the [roadmap](https://guttenbergovitz.github.io/umlaut/roadmap/). At this release 48 of 126
-features in the parity list are done. The current release is v0.9.0; see [CHANGELOG.md](CHANGELOG.md).
+each area are in the [roadmap](https://guttenbergovitz.github.io/umlaut/roadmap/). At this point 49 of 112
+features in the parity list are done (`site/data/progress.yaml`). The latest tagged release is v0.9.0; see
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Not yet built
 
-GraphQL, OpenID Connect sign-in, two-factor authentication, AI assistant, MCP server, forms,
-localisation, rich text, scheduling and the review workflow. See `documentation/product/parity.md`.
+AI assistant, MCP server, forms, localisation, rich text, scheduling and the review workflow.
+See `documentation/product/parity.md`.
 
 ## Quality gates
 

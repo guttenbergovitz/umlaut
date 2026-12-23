@@ -8,15 +8,15 @@ weight: 5
 
 | Area | Stage | Done | Total | Progress |
 | --- | --- | ---: | ---: | ---: |
-| Content model | 1 | 17 | 25 | 68% |
-| Rich content | 4 | 0 | 8 | 0% |
+| Content model | 1 | 17 | 24 | 70% |
+| Rich content | 4 | 0 | 4 | 0% |
 | Localisation | 3 | 0 | 5 | 0% |
 | Media | 2 | 7 | 12 | 58% |
-| Editorial workflow | 2 | 7 | 17 | 41% |
+| Editorial workflow | 2 | 7 | 13 | 53% |
 | Access and administration | 1 | 14 | 22 | 63% |
-| Delivery | 3 | 0 | 12 | 0% |
+| Delivery | 3 | 0 | 11 | 0% |
 | Integrations and operations | 5 | 1 | 15 | 6% |
-| Quality | 6 | 3 | 7 | 42% |
+| Quality | 6 | 3 | 6 | 50% |
 
 ## Next up in each area
 
@@ -31,8 +31,8 @@ The first open items of every area, in the order of the parity list. Items that 
 ### Rich content
 
 - Structured rich text, with a validated subset
-- Tables in rich text
 - Images inside rich text
+- Markdown authoring alongside structured rich text
 
 ### Localisation
 
@@ -50,7 +50,7 @@ The first open items of every area, in the order of the parity list. Items that 
 
 - First and last publication times on each record, as RFC 3339 timestamps
 - Optimistic concurrency: refuse a save over a newer version
-- Scheduled publication and expiry
+- Approval step before publication
 
 ### Access and administration
 
@@ -66,12 +66,12 @@ The first open items of every area, in the order of the parity list. Items that 
 
 ### Integrations and operations
 
-- Webhooks on content events, signed, with delivery history for administrators
-- Storage backends: SQLite, PostgreSQL, MariaDB
-- Optional object storage for media
+- Storage backends: SQLite (default local) and DynamoDB (AWS-first serverless, ADR 0051)
+- Optional object storage for media (S3)
+- Deployable AWS serverless runtime (Lambda/IaC) wiring DynamoDB, S3 media, and snapshot publishing
 
 ### Quality
 
-- Shared contract tests for PostgreSQL and MariaDB (ADR 0008 not decided yet)
 - Shuffled test order in the gate (the task exists; not yet part of `check`)
 - Browser tests for the main editorial flows
+- Fuzzing for parsers and input handling

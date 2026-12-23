@@ -29,9 +29,6 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/store/sqlitestore"
 )
 
-// buildServer reads the serve flags and the environment, loads the content model, opens
-// the store, and returns the listen address, the handler, and a function that releases the
-// store. It does not start listening, so the configuration can be tested.
 // app is what serve runs: the listen address, the whole handler, a cleanup for the database, and the
 // media service, so tests and the command share one assembly.
 type app struct {
@@ -44,6 +41,9 @@ type app struct {
 // defaultMaxUploadBytes is the upload limit when UMLAUT_MEDIA_MAX_BYTES is not set (ADR 0049).
 const defaultMaxUploadBytes = 20 << 20
 
+// buildServer reads the serve flags and the environment, loads the content model, opens
+// the store, and returns the listen address, the handler, and a function that releases the
+// store. It does not start listening, so the configuration can be tested.
 func buildServer(args []string, getenv func(string) string) (string, http.Handler, func(), error) {
 	a, err := buildApp(args, getenv)
 	if err != nil {
@@ -82,57 +82,55 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	var repo content.Repository = content.NewMemoryRepository()
 	var idRepo identity.Repository = memory.New()
 	cleanup := func() {}
+	ok := false
+	defer func() {
+		if !ok {
+			cleanup()
+		}
+	}()
 	if *dbPath != "" {
 		store, openErr := sqlitestore.Open(*dbPath)
 		if openErr != nil {
 			return app{}, fmt.Errorf("open database: %w", openErr)
 		}
+		cleanup = func() { _ = store.Close() }
 		commit, gateErr := gateModel(store, model, data, *accept)
 		if gateErr != nil {
-			_ = store.Close()
 			return app{}, gateErr
 		}
 		// The pattern indexes follow the model at every start (ADR 0052). Creating them is idempotent.
 		if idxErr := store.EnsureIndexes(context.Background(), model); idxErr != nil {
-			_ = store.Close()
 			return app{}, fmt.Errorf("access pattern indexes: %w", idxErr)
 		}
 		saveBaseline = commit
 		repo = store
 		idRepo = store.Identity()
-		cleanup = func() { _ = store.Close() }
 	}
 	totpKey, err := parseTOTPKey(getenv("UMLAUT_TOTP_KEY"))
 	if err != nil {
-		cleanup()
 		return app{}, err
 	}
 	ids := identity.NewService(idRepo, identity.WithTOTPKey(totpKey))
 	if err = bootstrapAdmin(context.Background(), ids, getenv); err != nil {
-		cleanup()
 		return app{}, err
 	}
 	proxies, err := trustedProxies(getenv("UMLAUT_TRUSTED_PROXIES"))
 	if err != nil {
-		cleanup()
 		return app{}, err
 	}
 	svc := content.NewService(model, repo)
 	sink, err := newSnapshotSink(context.Background(), *snapshotDir, *snapshotS3)
 	if err != nil {
-		cleanup()
 		return app{}, err
 	}
 	if sink != nil {
 		svc.SetPublisher(snapshot.New(sink))
 		if err = svc.SyncPublic(context.Background()); err != nil {
-			cleanup()
 			return app{}, fmt.Errorf("write public copy: %w", err)
 		}
 	}
 	conflicts, err := svc.ClaimExisting(context.Background())
 	if err != nil {
-		cleanup()
 		return app{}, fmt.Errorf("claim slugs: %w", err)
 	}
 	for _, c := range conflicts {
@@ -141,13 +139,11 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	api := httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN"), httpapi.TrustedProxies(proxies...))
 	mediaSvc, err := newMedia(getenv, svc)
 	if err != nil {
-		cleanup()
 		return app{}, err
 	}
 	mux := http.NewServeMux()
 	ssoCfg, ssoOn, err := oidc.ConfigFromEnv(getenv)
 	if err != nil {
-		cleanup()
 		return app{}, err
 	}
 	adminOpts := []admin.Option{admin.WithMedia(mediaSvc)}
@@ -162,10 +158,10 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	mux.Handle("GET /media/", mediaSvc.Handler())
 	if saveBaseline != nil {
 		if err := saveBaseline(); err != nil {
-			cleanup()
 			return app{}, fmt.Errorf("save the content model: %w", err)
 		}
 	}
+	ok = true
 	return app{addr: *addr, handler: mux, cleanup: cleanup, media: mediaSvc}, nil
 }
 

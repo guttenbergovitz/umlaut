@@ -1,6 +1,6 @@
 ---
 title: "Quality"
-description: "3 of 7 done."
+description: "3 of 6 done."
 weight: 90
 stage: "6"
 ---
@@ -9,7 +9,6 @@ stage: "6"
 
 
 - [x] Shared contract tests for every storage backend in use (memory, SQLite), for records and identity
-- [ ] Shared contract tests for PostgreSQL and MariaDB (ADR 0008 not decided yet)
 - [x] Race detector in the gate
 - [ ] Shuffled test order in the gate (the task exists; not yet part of `check`)
 - [x] Vulnerability scan in the gate
