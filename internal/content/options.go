@@ -2,13 +2,13 @@ package content
 
 import (
 	"context"
-	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"slices"
-	"strings"
+	"sort"
+
+	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
 
-// MaxOptions bounds how many matches one options lookup returns. A picker that needs more narrows
-// its text instead.
+// MaxOptions bounds how many choices one options lookup returns (ADR 0052).
 const MaxOptions = 50
 
 // Option is one record offered by a picker: its ID, and the label it is shown with.
@@ -17,26 +17,34 @@ type Option struct {
 	Label string
 }
 
-// OptionQuery selects the records of an options lookup.
+// OptionQuery selects the choices of a picker. The choices come from an access pattern, as a list's do
+// (ADR 0052), so a picker never reads the whole type.
 type OptionQuery struct {
-	// Text keeps records whose label contains it, ignoring case, or whose ID equals it. Empty keeps all.
-	Text string
+	// Pattern names the access pattern the choices come from. Required.
+	Pattern string
+	// Equal gives the filter fields of the pattern, as a list does.
+	Equal map[string]string
+	// ID, when set, keeps only the record with this ID. It is the only text lookup a picker has.
+	ID string
 	// PublicOnly keeps published records only, as a public reader sees them.
 	PublicOnly bool
 	// OwnedBy keeps only records created by this user. Empty keeps every record.
 	OwnedBy string
-	// Filter keeps records that meet every equality condition, as a relation's filter does (ADR 0024).
-	// Empty keeps every record. It reads the stored record, so it can use fields the viewer may not see.
+	// Filter is the relation's own filter from the content model (ADR 0024). It is not a client value.
 	Filter map[string]any
-	// Hidden names fields the viewer may not see. They are removed before the label is built and
-	// matched, so a hidden value cannot leak through the label or the search.
+	// Hidden names fields the viewer may not see. They are removed before the label is built, so a
+	// hidden value cannot leak through a label.
 	Hidden []string
 }
 
-// Options returns up to MaxOptions records of a collection for a picker, sorted by label then ID.
-// Labels and matching use only fields the viewer may see.
+// Options returns up to MaxOptions choices of a collection, in the order of the pattern. Labels use
+// only fields the viewer may see.
 func (s *Service) Options(ctx context.Context, typ string, q OptionQuery) ([]Option, error) {
 	coll, err := s.collection(typ)
+	if err != nil {
+		return nil, err
+	}
+	plan, err := planList(coll, ListQuery{Pattern: q.Pattern, Equal: q.Equal, OwnedBy: q.OwnedBy, Limit: MaxOptions})
 	if err != nil {
 		return nil, err
 	}
@@ -44,46 +52,34 @@ func (s *Service) Options(ctx context.Context, typ string, q OptionQuery) ([]Opt
 	if err != nil {
 		return nil, err
 	}
-	hidden := map[string]bool{}
-	for _, h := range q.Hidden {
-		hidden[h] = true
-	}
-	needle := strings.ToLower(strings.TrimSpace(q.Text))
-	var out []Option
+	var matched []Record
 	for _, rec := range recs {
-		if q.PublicOnly && !rec.Published {
+		if !plan.keeps(rec, q.PublicOnly) || !schema.MatchesFilter(rec.Data, q.Filter) {
+			continue
+		}
+		if q.ID != "" && rec.ID != q.ID {
 			continue
 		}
 		if q.PublicOnly {
 			rec = rec.public()
 		}
-		if q.OwnedBy != "" && rec.CreatedBy != q.OwnedBy {
-			continue
-		}
-		if !schema.MatchesFilter(rec.Data, q.Filter) {
-			continue
-		}
+		matched = append(matched, rec)
+	}
+	sort.SliceStable(matched, func(i, j int) bool { return plan.less(matched[i], matched[j]) })
+	if len(matched) > MaxOptions {
+		matched = matched[:MaxOptions]
+	}
+	hidden := slices.Clone(q.Hidden)
+	out := make([]Option, 0, len(matched))
+	for _, rec := range matched {
 		visible := rec
 		visible.Data = make(map[string]any, len(rec.Data))
 		for k, v := range rec.Data {
-			if !hidden[k] {
+			if !slices.Contains(hidden, k) {
 				visible.Data[k] = v
 			}
 		}
-		label := RecordLabel(coll, visible)
-		if needle != "" && !strings.Contains(strings.ToLower(label), needle) && rec.ID != q.Text {
-			continue
-		}
-		out = append(out, Option{ID: rec.ID, Label: label})
-	}
-	slices.SortFunc(out, func(a, b Option) int {
-		if c := strings.Compare(a.Label, b.Label); c != 0 {
-			return c
-		}
-		return strings.Compare(a.ID, b.ID)
-	})
-	if len(out) > MaxOptions {
-		out = out[:MaxOptions]
+		out = append(out, Option{ID: rec.ID, Label: RecordLabel(coll, visible)})
 	}
 	return out, nil
 }

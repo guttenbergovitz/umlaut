@@ -19,7 +19,7 @@ The API is at `/api/v1`. Its contract is [`contracts/openapi.yaml`](https://gith
 
 | Method and path | Does |
 | --- | --- |
-| `GET /api/v1/{type}` | lists records, cursor-paged |
+| `GET /api/v1/{type}?pattern=…` | lists records through a declared access pattern, cursor-paged |
 | `POST /api/v1/{type}` | creates a draft; `201` with `Location` |
 | `GET /api/v1/{type}/{id}` | reads a record |
 | `GET /api/v1/{type}/schema` | JSON Schema 2020-12 of the type's data |
@@ -38,6 +38,8 @@ Singletons have `GET /api/v1/{type}/singleton`. Users, roles, tokens and the aud
 
 - Timestamps are RFC 3339 in UTC.
 - Every list is cursor-paged. Offset paging is not offered (see [ADR 0021](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0021-api-standards.md)).
+- A list reads through an access pattern (`pattern=`). Each collection has the implicit pattern `all`, in ID order; the content model declares more. A pattern sets the order and names the filter fields, which are query parameters (`?pattern=by_status&status=live`). A list with no pattern, an undeclared one, a field the pattern does not name, or a free `sort`, `filter[…]` or `q` is refused with `400` (see [ADR 0052](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0052-declared-access-patterns.md)).
+- A page holds 20 records by default and at most 100 (`limit`, set per collection in the content model).
 - `400` means an invalid record or query, `401` and `403` are for authentication and permission, and `409` is a conflict.
 - Errors are [RFC 9457 problem details](../../reference/api-errors/).
 

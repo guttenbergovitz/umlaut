@@ -34,7 +34,7 @@ func TestUsers_StaticTokenManagesAccounts(t *testing.T) {
 	if rec := do(t, h, "PUT", "/api/v1/users/"+id+"/status", `{"status":"disabled"}`, token); rec.Code != http.StatusNoContent {
 		t.Fatalf("disable = %d, want 204", rec.Code)
 	}
-	if rec := do(t, h, "GET", "/api/v1/articles", "", ana); rec.Code != http.StatusUnauthorized {
+	if rec := do(t, h, "GET", "/api/v1/articles?pattern=all", "", ana); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("disabled account's token = %d, want 401", rec.Code)
 	}
 }

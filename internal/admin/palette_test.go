@@ -21,11 +21,12 @@ type paletteResp struct {
 func TestPalette_FindsRecordsTypesAndWorkspace(t *testing.T) {
 	e := newEntriesEnv(t)
 	ctx := context.Background()
-	if _, err := e.svc.Create(ctx, "articles", map[string]any{"title": "Palette find"}); err != nil {
+	made, err := e.svc.Create(ctx, "articles", map[string]any{"title": "Palette find"})
+	if err != nil {
 		t.Fatal(err)
 	}
 	cookie := signIn(t, e, "root")
-	rec := e.do(t, "GET", "/admin/search?q=palette", nil, cookie)
+	rec := e.do(t, "GET", "/admin/search?q="+made.ID, nil, cookie)
 	if rec.Code != 200 {
 		t.Fatalf("palette = %d, want 200", rec.Code)
 	}
@@ -37,7 +38,10 @@ func TestPalette_FindsRecordsTypesAndWorkspace(t *testing.T) {
 		t.Fatalf("groups = %+v, want Records, Content types, Workspace", got.Groups)
 	}
 	if len(got.Groups[0].Items) != 1 || got.Groups[0].Items[0].Title != "Palette find" {
-		t.Errorf("records = %+v, want the matching article", got.Groups[0].Items)
+		t.Errorf("records = %+v, want the article with that ID", got.Groups[0].Items)
+	}
+	if text := e.do(t, "GET", "/admin/search?q=palette", nil, cookie).Body.String(); strings.Contains(text, "Palette find") {
+		t.Error("the palette searched record text; it finds records by ID only (ADR 0052)")
 	}
 	all := e.do(t, "GET", "/admin/search?q=", nil, cookie).Body.String()
 	if !strings.Contains(all, `"title":"Users"`) {

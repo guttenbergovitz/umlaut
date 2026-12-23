@@ -98,3 +98,23 @@ func TestEffectiveList_AppliesDefaults(t *testing.T) {
 		t.Fatalf("defaults = %+v, want %d and %d", l, schema.DefaultPageSize, schema.MaxPageSize)
 	}
 }
+
+// The example in the content model guide must load as written.
+func TestAccessPatterns_GuideExampleLoads(t *testing.T) {
+	_, err := schema.Load([]byte(`collections:
+  articles:
+    fields:
+      status: {type: select, options: [draft, live]}
+      published_at: {type: datetime}
+    access_patterns:
+      - {name: by_status, equal: [status]}
+      - {name: latest, sort: published_at, direction: desc}
+    list:
+      page_size: 20
+      max_page_size: 100
+      show: [status, published_at]
+`))
+	if err != nil {
+		t.Fatalf("guide example refused: %v", err)
+	}
+}

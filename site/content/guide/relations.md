@@ -12,7 +12,7 @@ author:
   to: authors
 ```
 
-In the editor the field is a picker: type to search, then choose. The choices are the records the viewer may read, and the list is the same as the API's options route, `GET /api/v1/{type}/options`.
+In the editor the field is a picker. It offers the first 50 records the viewer may read, in ID order, and finds one record by its ID; there is no text search over records (ADR 0052). The same lookup is the API's options route, `GET /api/v1/{type}/options`, which takes a declared `pattern` as a list does.
 
 ## Filtering the choices
 

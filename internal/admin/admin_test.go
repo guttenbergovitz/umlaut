@@ -44,6 +44,9 @@ func newEnv(t *testing.T) env {
       secret: {type: text}
       rank: {type: number}
       published_on: {type: date}
+    access_patterns:
+      - {name: by_title, sort: title}
+      - {name: by_secret, equal: [secret]}
 `))
 	if err != nil {
 		t.Fatal(err)

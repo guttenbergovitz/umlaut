@@ -83,7 +83,7 @@ func TestBuildServer_WithDBKeepsRecordsAcrossRestarts(t *testing.T) {
 		t.Fatalf("second buildServer returned error: %v", err)
 	}
 	defer cleanup2()
-	list := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/articles", nil)
+	list := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/articles?pattern=all", nil)
 	list.Header.Set("Authorization", "Bearer "+strongToken)
 	out := httptest.NewRecorder()
 	h2.ServeHTTP(out, list)
@@ -107,7 +107,7 @@ func TestBuildServer_MountsTheAdminBesideTheAPI(t *testing.T) {
 	}
 
 	api := httptest.NewRecorder()
-	h.ServeHTTP(api, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/articles", nil))
+	h.ServeHTTP(api, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/articles?pattern=all", nil))
 	if api.Code == http.StatusNotFound {
 		t.Fatalf("GET /api/v1/articles = 404; the API is not reachable beside the admin")
 	}

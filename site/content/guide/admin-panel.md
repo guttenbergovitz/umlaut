@@ -6,7 +6,7 @@ weight: 20
 
 Sign in at `/admin/login`. The panel lists the collections in the content model. Each list has:
 
-- search over the visible text fields, filters and sort;
+- the access pattern to list through, and the filter fields that pattern names. A list has no free search or sort (ADR 0052);
 - bulk publish, unpublish and delete for the selected records;
 - a **New record** button when your role may create records;
 - a next-page link, because lists are paged by cursor.

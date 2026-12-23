@@ -273,14 +273,20 @@ func (h *handler) list(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not check permissions")
 		return
 	}
+	pat, err := h.svc.PatternOf(r.PathValue("type"), q.Pattern)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	// A hidden field may not filter a read or order it: either would reveal its value.
 	var hidden []fieldProblem
-	for f := range q.Filter {
+	for f := range q.Equal {
 		if rules[f] == identity.FieldHidden {
-			hidden = append(hidden, fieldProblem{Field: "filter[" + f + "]", Message: "is not visible to your role"})
+			hidden = append(hidden, fieldProblem{Field: f, Message: "is not visible to your role"})
 		}
 	}
-	if rules[q.Sort] == identity.FieldHidden {
-		hidden = append(hidden, fieldProblem{Field: "sort", Message: "is not visible to your role"})
+	if pat.Sort != "" && rules[pat.Sort] == identity.FieldHidden {
+		hidden = append(hidden, fieldProblem{Field: "pattern", Message: "orders by a field that is not visible to your role"})
 	}
 	if len(hidden) > 0 {
 		writeProblems(w, hidden)

@@ -39,7 +39,7 @@ func TestCount_MatchesTheListForTheSameFilters(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: Count error = %v", c.name, err)
 		}
-		page, err := svc.ListPage(ctx, "articles", c.publicOnly, content.ListQuery{OwnedBy: c.ownedBy, Limit: content.MaxLimit})
+		page, err := svc.ListPage(ctx, "articles", c.publicOnly, content.ListQuery{Pattern: "all", OwnedBy: c.ownedBy, Limit: 100})
 		if err != nil {
 			t.Fatalf("%s: ListPage error = %v", c.name, err)
 		}

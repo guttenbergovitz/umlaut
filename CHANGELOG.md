@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+Lists read through declared access patterns (ADR 0052). This is a breaking change to the v1 list API.
+
+### Changed
+
+- **Breaking:** `GET /api/v1/{type}` takes `pattern=` and the equality fields of that pattern as query
+  parameters. `sort`, `filter[…]` and `q` are refused with `400`, and so is a list with no pattern. `all` is
+  every collection's implicit pattern, in ID order.
+- **Breaking:** a page holds 20 records by default (it was 50); the maximum stays 100 and can be set per
+  collection with `list.max_page_size`.
+- **Breaking:** `GET /api/v1/{type}/options` takes `pattern=` and `id=`; the text match on `q` is removed.
+- The admin list shows the collection's access patterns instead of free sort and search. The palette finds a
+  record by its ID, and a relation picker offers the first 50 records in ID order and finds one by ID.
+
+### Added
+
+- `access_patterns` and `list` in the content model: up to three patterns per collection, each an equality
+  filter or a single sort on indexable fields, and the page size and shown fields of a list.
+
 ## v0.9.0
 
 Signed-in users can set up a second factor from the account page. It needs `UMLAUT_TOTP_KEY`.

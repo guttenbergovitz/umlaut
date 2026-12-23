@@ -116,7 +116,7 @@ func writeSummary(w http.ResponseWriter, rec content.Record, t target) {
 }
 
 // pickerOptions lists the records a picker offers: a plain array of id and label, filtered by the
-// relation's filter (ADR 0024) as a JSON object, searched by the text typed.
+// relation's filter (ADR 0024) as a JSON object. Text search is not offered (ADR 0052): id picks one record.
 func (h *handler) pickerOptions(w http.ResponseWriter, r *http.Request) {
 	s := sessionFrom(r.Context())
 	typ := r.PathValue("type")
@@ -133,7 +133,8 @@ func (h *handler) pickerOptions(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	opts, err := h.data.Options(r.Context(), typ, content.OptionQuery{
-		Text:    r.URL.Query().Get("q"),
+		Pattern: schema.ImplicitPattern,
+		ID:      r.URL.Query().Get("id"),
 		OwnedBy: ownedBy(t),
 		Filter:  filter,
 		Hidden:  hiddenFields(t.rules),

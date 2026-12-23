@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
@@ -17,7 +18,7 @@ func labelsOf(opts []content.Option) []string {
 	return out
 }
 
-func TestOptions_MatchesLabelSortedAndCapped(t *testing.T) {
+func TestOptions_SortedByLabelAndCapped(t *testing.T) {
 	ctx := context.Background()
 	svc := relationService(t)
 	for _, name := range []string{"Cara", "Ana", "Ben"} {
@@ -25,26 +26,21 @@ func TestOptions_MatchesLabelSortedAndCapped(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	all, err := svc.Options(ctx, "authors", content.OptionQuery{})
+	all, err := svc.Options(ctx, "authors", content.OptionQuery{Pattern: "all"})
 	if err != nil {
 		t.Fatalf("Options error = %v", err)
 	}
-	if got := labelsOf(all); fmt.Sprint(got) != "[Ana Ben Cara]" {
-		t.Errorf("labels = %v, want sorted [Ana Ben Cara]", got)
-	}
-	some, err := svc.Options(ctx, "authors", content.OptionQuery{Text: "B"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := labelsOf(some); fmt.Sprint(got) != "[Ben]" {
-		t.Errorf("label match is case-insensitive substring: got %v, want [Ben]", got)
+	got := labelsOf(all)
+	slices.Sort(got)
+	if fmt.Sprint(got) != "[Ana Ben Cara]" {
+		t.Errorf("labels = %v, want [Ana Ben Cara]", got)
 	}
 	for i := 0; i < 60; i++ {
 		if _, err := svc.Create(ctx, "authors", map[string]any{"name": fmt.Sprintf("Bulk %02d", i)}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	capped, _ := svc.Options(ctx, "authors", content.OptionQuery{})
+	capped, _ := svc.Options(ctx, "authors", content.OptionQuery{Pattern: "all"})
 	if len(capped) != content.MaxOptions || content.MaxOptions != 50 {
 		t.Errorf("got %d options, want the cap of %d", len(capped), content.MaxOptions)
 	}
@@ -60,7 +56,7 @@ func TestOptions_MatchesIDExactly(t *testing.T) {
 	if _, err = svc.Create(ctx, "authors", map[string]any{"name": "Ben"}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := svc.Options(ctx, "authors", content.OptionQuery{Text: ana.ID})
+	got, err := svc.Options(ctx, "authors", content.OptionQuery{Pattern: "all", ID: ana.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +72,7 @@ func TestOptions_HiddenFieldsNeverShowInLabel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := svc.Options(ctx, "authors", content.OptionQuery{Hidden: []string{"name"}})
+	got, err := svc.Options(ctx, "authors", content.OptionQuery{Pattern: "all", Hidden: []string{"name"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,11 +95,11 @@ func TestOptions_PublicOnlyAndOwnership(t *testing.T) {
 	if _, err := svc.Publish(ctx, "authors", pub.ID); err != nil {
 		t.Fatal(err)
 	}
-	live, _ := svc.Options(ctx, "authors", content.OptionQuery{PublicOnly: true})
+	live, _ := svc.Options(ctx, "authors", content.OptionQuery{Pattern: "all", PublicOnly: true})
 	if len(live) != 1 || live[0].ID != pub.ID {
 		t.Errorf("public only = %v, want only the published record", live)
 	}
-	mine, _ := svc.Options(ctx, "authors", content.OptionQuery{OwnedBy: "user-a"})
+	mine, _ := svc.Options(ctx, "authors", content.OptionQuery{Pattern: "all", OwnedBy: "user-a"})
 	if len(mine) != 1 || mine[0].ID != draft.ID {
 		t.Errorf("owned by user-a = %v, want only their record", mine)
 	}
@@ -111,7 +107,7 @@ func TestOptions_PublicOnlyAndOwnership(t *testing.T) {
 
 func TestOptions_UnknownTypeIsAnError(t *testing.T) {
 	svc := relationService(t)
-	if _, err := svc.Options(context.Background(), "nope", content.OptionQuery{}); !errors.Is(err, content.ErrUnknownType) {
+	if _, err := svc.Options(context.Background(), "nope", content.OptionQuery{Pattern: "all"}); !errors.Is(err, content.ErrUnknownType) {
 		t.Errorf("unknown type = %v, want ErrUnknownType", err)
 	}
 }

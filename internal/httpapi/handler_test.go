@@ -156,12 +156,12 @@ func TestList_PublicCallerSeesOnlyPublishedRecords(t *testing.T) {
 	do(t, h, "POST", "/api/v1/articles", `{"title":"Draft"}`, token)
 	do(t, h, "POST", "/api/v1/articles/"+live["id"].(string)+"/publish", "", token)
 
-	rec := do(t, h, "GET", "/api/v1/articles", "", "")
+	rec := do(t, h, "GET", "/api/v1/articles?pattern=all", "", "")
 	items, _ := decode(t, rec)["items"].([]any)
 	if len(items) != 1 {
 		t.Fatalf("public list has %d items, want 1", len(items))
 	}
-	adminItems, _ := decode(t, do(t, h, "GET", "/api/v1/articles", "", token))["items"].([]any)
+	adminItems, _ := decode(t, do(t, h, "GET", "/api/v1/articles?pattern=all", "", token))["items"].([]any)
 	if len(adminItems) != 2 {
 		t.Fatalf("admin list has %d items, want 2", len(adminItems))
 	}

@@ -13,13 +13,13 @@ paths:
     parameters:
       - $ref: '#/components/parameters/Type'
     get:
-      summary: List records of a collection
+      summary: List records of a collection through a declared access pattern (ADR 0052). A list with no pattern, an undeclared one, or a free sort, filter or search is refused with 400.
       operationId: listRecords
       parameters:
+        - $ref: '#/components/parameters/Pattern'
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/Sort'
-        - $ref: '#/components/parameters/Filter'
+        - $ref: '#/components/parameters/Equal'
       responses:
         '200':
           description: One page of records. Drafts are included only for the admin token.
@@ -413,19 +413,22 @@ paths:
           $ref: '#/components/responses/NotFound'
   /api/v1/{type}/options:
     get:
-      summary: Picker lookup (up to 50 matches). Matches the label containing q, or the ID equal to q, and shows what the list shows to the caller. Labels never use hidden fields.
+      summary: Picker lookup (up to 50 choices) from a declared access pattern. Takes the pattern and its equality fields as a list does; id picks one record. There is no text search (ADR 0052). Shows what the list shows to the caller. Labels never use hidden fields.
       parameters:
         - name: type
           in: path
           required: true
           schema: {type: string}
-        - name: q
+        - $ref: '#/components/parameters/Pattern'
+        - name: id
           in: query
           required: false
+          description: The ID of one record to pick.
           schema: {type: string}
+        - $ref: '#/components/parameters/Equal'
       responses:
         '200':
-          description: Items sorted by label, each with its id and label.
+          description: Choices in the order of the pattern (ID order for all), each with its id and label.
           content:
             application/json:
               schema:
@@ -765,11 +768,18 @@ components:
       schema:
         type: integer
         minimum: 1
+    Pattern:
+      name: pattern
+      in: query
+      required: true
+      description: Access pattern of the collection, declared in the content model. "all" is every collection's implicit pattern, records in ID order. The pattern sets the order and which filter fields apply.
+      schema:
+        type: string
     Limit:
       name: limit
       in: query
       required: false
-      description: Page size, from 1 to 100. Defaults to 50.
+      description: Page size, from 1 to the collection's maximum (100 by default). Defaults to the collection's page size (20 by default).
       schema:
         type: integer
         minimum: 1
@@ -781,19 +791,12 @@ components:
       description: next_cursor of the previous page. Opaque; do not construct it.
       schema:
         type: string
-    Sort:
-      name: sort
+    Equal:
+      name: equal
       in: query
       required: false
-      description: Field to order by. Prefix with - for descending. Orders by id when omitted.
-      schema:
-        type: string
-    Filter:
-      name: filter
-      in: query
-      required: false
-      description: Keep records whose field equals the value, for example filter[status]=live.
-      style: deepObject
+      description: One query parameter per equality field of the chosen pattern, named by the field, for example status=live. Each field the pattern names is required; no other field is accepted.
+      style: form
       explode: true
       schema:
         type: object

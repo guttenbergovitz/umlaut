@@ -24,7 +24,7 @@ func TestTokensAdmin_ListHidesValuesAndRevokeWorks(t *testing.T) {
 	if rec := do(t, h, "DELETE", "/api/v1/tokens/"+id, "", token); rec.Code != http.StatusNoContent {
 		t.Fatalf("revoke = %d, want 204", rec.Code)
 	}
-	if rec := do(t, h, "GET", "/api/v1/articles", "", ed); rec.Code != http.StatusUnauthorized {
+	if rec := do(t, h, "GET", "/api/v1/articles?pattern=all", "", ed); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("revoked token = %d, want 401", rec.Code)
 	}
 	if rec := do(t, h, "DELETE", "/api/v1/tokens/nope", "", token); rec.Code != http.StatusNotFound {

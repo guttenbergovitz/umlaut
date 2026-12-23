@@ -111,14 +111,14 @@ func TestList_PublicViewOnlyShowsPublishedRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	public, err := svc.ListPage(ctx, "articles", true, ListQuery{Limit: MaxLimit})
+	public, err := svc.ListPage(ctx, "articles", true, ListQuery{Pattern: "all", Limit: 100})
 	if err != nil {
 		t.Fatalf("public ListPage error = %v", err)
 	}
 	if len(public.Items) != 1 || public.Items[0].ID != live.ID {
 		t.Fatalf("public ListPage = %v, want only the published record", public.Items)
 	}
-	all, err := svc.ListPage(ctx, "articles", false, ListQuery{Limit: MaxLimit})
+	all, err := svc.ListPage(ctx, "articles", false, ListQuery{Pattern: "all", Limit: 100})
 	if err != nil {
 		t.Fatalf("admin ListPage error = %v", err)
 	}
@@ -154,7 +154,7 @@ func TestService_CreatesAreSafeFromConcurrentGoroutines(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	all, err := svc.ListPage(ctx, "articles", false, ListQuery{Limit: MaxLimit})
+	all, err := svc.ListPage(ctx, "articles", false, ListQuery{Pattern: "all", Limit: 100})
 	if err != nil {
 		t.Fatalf("ListPage error = %v", err)
 	}

@@ -18,23 +18,18 @@ const (
 	MaxLimit     = 100
 )
 
-// ListQuery selects, orders and pages the records of one collection.
+// ListQuery selects, orders and pages the records of one collection through one access pattern
+// (ADR 0052). The pattern gives the filter fields, the sort and the direction; the caller gives only
+// the values of the pattern's filter fields.
 type ListQuery struct {
-	// Filter keeps records whose fields equal the given values, written as text as they
-	// arrive from a URL. Each value is read as the type of its field.
-	Filter map[string]string
-	// Search keeps records with the text somewhere in SearchFields, ignoring case. Empty keeps all.
-	Search string
-	// SearchFields names the text fields Search reads. Nil means every text field of the type. A
-	// caller passes only the fields the viewer may see, so a search cannot reveal a hidden value.
-	SearchFields []string
-	// Sort names the field to order by. Empty orders by ID.
-	Sort string
-	// Desc reverses the order.
-	Desc bool
+	// Pattern names the access pattern. Required. "all" is every collection's implicit pattern.
+	Pattern string
+	// Equal gives the value of each field the pattern filters on, written as text as it arrives
+	// from a URL. It must name exactly those fields.
+	Equal map[string]string
 	// OwnedBy keeps only records created by this user. Empty keeps every record.
 	OwnedBy string
-	// Limit is the page size. Zero means DefaultLimit.
+	// Limit is the page size. Zero means the collection's default page size.
 	Limit int
 	// Cursor is the NextCursor of the previous page, or empty for the first page.
 	Cursor string
@@ -65,10 +60,10 @@ type cursorKey struct {
 	ID string `json:"id"`
 }
 
-// ListPage returns one page of a collection. With publicOnly set, only published records
-// are considered. The filter, sort and paging run over the records from the repository:
-// the proof of concept keeps them in memory. Move them into the repository when a backend
-// needs it.
+// ListPage returns one page of a collection through an access pattern. With publicOnly set, only
+// published records are considered. The pattern is checked first, so an undeclared read is refused
+// before any record is loaded. The matching and paging still run over the records from the
+// repository; a backend that can answer the pattern from an index moves that work into the repository.
 func (s *Service) ListPage(ctx context.Context, typ string, publicOnly bool, q ListQuery) (Page, error) {
 	coll, err := s.collection(typ)
 	if err != nil {
@@ -98,51 +93,63 @@ func (s *Service) ListPage(ctx context.Context, typ string, publicOnly bool, q L
 	return page, nil
 }
 
-// listPlan is a validated list query: the typed filter, the sort field and the paging position.
-type listPlan struct {
-	limit        int
-	sortField    string
-	desc         bool
-	ownedBy      string
-	filter       map[string]any
-	search       string
-	searchFields []string
-	after        *Record
+// PatternOf returns the access pattern a list of a type would use, so a caller can check who may see
+// its fields before the read runs. An unknown pattern is a QueryError.
+func (s *Service) PatternOf(typ, name string) (schema.AccessPattern, error) {
+	coll, err := s.collection(typ)
+	if err != nil {
+		return schema.AccessPattern{}, err
+	}
+	if name == "" {
+		return schema.AccessPattern{}, &QueryError{Errors: []schema.FieldError{{Field: "pattern", Message: "is required"}}}
+	}
+	pat, ok := coll.Pattern(name)
+	if !ok {
+		return schema.AccessPattern{}, &QueryError{Errors: []schema.FieldError{{Field: "pattern", Message: "is not declared for this type"}}}
+	}
+	return pat, nil
 }
 
-// planList validates a query and turns its parameters into typed values. Every problem is
-// reported together, as a QueryError.
+// listPlan is a validated list query: the pattern's typed filter, sort and direction, and the paging position.
+type listPlan struct {
+	limit     int
+	sortField string
+	desc      bool
+	ownedBy   string
+	filter    map[string]any
+	after     *Record
+}
+
+// planList validates a query against the pattern it names and turns it into typed values. Every
+// problem is reported together, as a QueryError.
 func planList(coll schema.Collection, q ListQuery) (listPlan, error) {
 	var problems []schema.FieldError
-	p := listPlan{limit: q.Limit, desc: q.Desc, ownedBy: q.OwnedBy, sortField: q.Sort}
-	if p.limit == 0 {
-		p.limit = DefaultLimit
+	if q.Pattern == "" {
+		problems = append(problems, schema.FieldError{Field: "pattern", Message: "is required"})
+		return listPlan{}, &QueryError{Errors: problems}
 	}
-	if p.limit < 1 || p.limit > MaxLimit {
-		problems = append(problems, schema.FieldError{Field: "limit", Message: fmt.Sprintf("must be from 1 to %d", MaxLimit)})
+	pat, ok := coll.Pattern(q.Pattern)
+	if !ok {
+		problems = append(problems, schema.FieldError{Field: "pattern", Message: "is not declared for this type"})
+		return listPlan{}, &QueryError{Errors: problems}
 	}
+	problems = checkEqual(pat, q.Equal, problems)
+	list := coll.EffectiveList()
+	p := listPlan{ownedBy: q.OwnedBy, sortField: pat.Sort, desc: pat.Direction == "desc", limit: q.Limit}
 	if p.sortField == "" {
 		p.sortField = "id"
 	}
-	if _, ok := coll.Fields[p.sortField]; !ok && p.sortField != "id" {
-		problems = append(problems, schema.FieldError{Field: "sort", Message: "is not a field of this type"})
+	if p.limit == 0 {
+		p.limit = list.PageSize
 	}
-	p.filter, problems = typedFilter(coll, q.Filter, problems)
-	p.search = strings.ToLower(strings.TrimSpace(q.Search))
-	p.searchFields = q.SearchFields
-	if p.searchFields == nil {
-		for name, f := range coll.Fields {
-			if isTextType(f.Type) {
-				p.searchFields = append(p.searchFields, name)
-			}
-		}
-		slices.Sort(p.searchFields)
+	if p.limit < 1 || p.limit > list.MaxPageSize {
+		problems = append(problems, schema.FieldError{Field: "limit", Message: fmt.Sprintf("must be from 1 to %d", list.MaxPageSize)})
 	}
-	for _, name := range p.searchFields {
-		if f, ok := coll.Fields[name]; !ok || !isTextType(f.Type) {
-			problems = append(problems, schema.FieldError{Field: "search", Message: "names " + name + ", which is not a text field of this type"})
-		}
+	equal := map[string]string{}
+	for _, name := range pat.Equal {
+		equal[name] = q.Equal[name]
 	}
+	p.filter, problems = typedFilter(coll, equal, problems)
 	if q.Cursor != "" {
 		key, err := decodeCursor(q.Cursor)
 		if err != nil {
@@ -157,6 +164,26 @@ func planList(coll schema.Collection, q ListQuery) (listPlan, error) {
 	return p, nil
 }
 
+// checkEqual requires exactly the pattern's filter fields: each must be given, and no other field may be.
+func checkEqual(pat schema.AccessPattern, given map[string]string, problems []schema.FieldError) []schema.FieldError {
+	names := make([]string, 0, len(given))
+	for name := range given {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		if !slices.Contains(pat.Equal, name) {
+			problems = append(problems, schema.FieldError{Field: name, Message: "is not a filter field of pattern " + pat.Name})
+		}
+	}
+	for _, name := range pat.Equal {
+		if given[name] == "" {
+			problems = append(problems, schema.FieldError{Field: name, Message: "is required by pattern " + pat.Name})
+		}
+	}
+	return problems
+}
+
 // typedFilter reads each filter value as the type of its field. The names are visited in order so
 // the problem list is stable.
 func typedFilter(coll schema.Collection, raw map[string]string, problems []schema.FieldError) (map[string]any, []schema.FieldError) {
@@ -169,7 +196,7 @@ func typedFilter(coll schema.Collection, raw map[string]string, problems []schem
 	for _, name := range names {
 		v, msg := coll.ParseFilter(name, raw[name])
 		if msg != "" {
-			problems = append(problems, schema.FieldError{Field: "filter[" + name + "]", Message: msg})
+			problems = append(problems, schema.FieldError{Field: name, Message: msg})
 			continue
 		}
 		typed[name] = v
@@ -186,25 +213,7 @@ func (p listPlan) keeps(rec Record, publicOnly bool) bool {
 	if p.ownedBy != "" && rec.CreatedBy != p.ownedBy {
 		return false
 	}
-	if p.search != "" && !p.matchesSearch(rec) {
-		return false
-	}
 	return matchesFilter(rec, p.filter)
-}
-
-// matchesSearch says whether one of the search fields of rec holds the search text.
-func (p listPlan) matchesSearch(rec Record) bool {
-	for _, name := range p.searchFields {
-		if s, ok := rec.Data[name].(string); ok && strings.Contains(strings.ToLower(s), p.search) {
-			return true
-		}
-	}
-	return false
-}
-
-// isTextType says whether a field holds text that search can read.
-func isTextType(t schema.FieldType) bool {
-	return t == schema.Text || t == schema.Textarea || t == schema.Slug
 }
 
 // less orders records by the sort field, then by ID, in the plan's direction.

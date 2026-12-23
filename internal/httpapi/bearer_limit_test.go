@@ -17,7 +17,7 @@ import (
 // doFrom is do from a given client address, with the bearer token as given.
 func doFrom(t *testing.T, h http.Handler, remote, bearer string) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/articles", strings.NewReader(""))
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/articles?pattern=all", strings.NewReader(""))
 	req.RemoteAddr = remote
 	req.Header.Set("Authorization", "Bearer "+bearer)
 	rec := httptest.NewRecorder()
