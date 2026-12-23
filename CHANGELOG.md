@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.9.0
+
+Signed-in users can set up a second factor from the account page. It needs `UMLAUT_TOTP_KEY`.
 
 ### Added
 
