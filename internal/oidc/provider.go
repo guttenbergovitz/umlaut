@@ -37,6 +37,33 @@ type Identity struct {
 	EmailVerified bool
 }
 
+// Flow holds the server-side values bound to one pending OIDC sign-in (ADR 0047).
+type Flow struct {
+	Nonce    string    `json:"nonce"`
+	Verifier string    `json:"verifier"`
+	Expires  time.Time `json:"expires"`
+}
+
+// FlowStore keeps pending OIDC sign-ins between Begin and Complete. Implementations must make Take
+// atomic and single-use, and be safe for concurrent callers across instances (ADR 0051).
+type FlowStore interface {
+	Put(ctx context.Context, state string, f Flow) error
+	Take(ctx context.Context, now time.Time, state string) (Flow, error)
+}
+
+// Option customises a Provider created by New.
+type Option func(*Provider)
+
+// WithFlowStore replaces the default in-memory flow store so pending sign-ins survive across
+// multiple processes or Lambda instances. Passing nil keeps the default store.
+func WithFlowStore(s FlowStore) Option {
+	return func(p *Provider) {
+		if s != nil {
+			p.flows = s
+		}
+	}
+}
+
 // Provider runs the authorisation code flow with PKCE (S256), a server-side state and nonce, and verified
 // ID tokens (ADR 0047). Discovery is lazy: a provider that is down blocks SSO only, not the server.
 type Provider struct {
@@ -46,12 +73,23 @@ type Provider struct {
 
 	mu    sync.Mutex
 	prov  *gooidc.Provider
-	flows *flowStore
+	flows FlowStore
 }
 
 // New returns a provider for cfg. It makes no network call.
-func New(cfg Config) *Provider {
-	return &Provider{cfg: cfg, now: time.Now, client: func(ctx context.Context) context.Context { return ctx }, flows: newFlowStore()}
+func New(cfg Config, opts ...Option) *Provider {
+	p := &Provider{
+		cfg:    cfg,
+		now:    time.Now,
+		client: func(ctx context.Context) context.Context { return ctx },
+	}
+	mem := newFlowStore()
+	mem.now = func() time.Time { return p.now() }
+	p.flows = mem
+	for _, opt := range opts {
+		opt(p)
+	}
+	return p
 }
 
 // Policy returns how external sign-ins create accounts.
@@ -103,7 +141,8 @@ func (p *Provider) Begin(ctx context.Context) (string, error) {
 		return "", err
 	}
 	verifier := oauth2.GenerateVerifier()
-	if err := p.flows.put(p.now(), state, flow{nonce: nonce, verifier: verifier}); err != nil {
+	f := Flow{Nonce: nonce, Verifier: verifier, Expires: p.now().Add(flowTTL)}
+	if err := p.flows.Put(ctx, state, f); err != nil {
 		return "", err
 	}
 	return p.oauth(prov).AuthCodeURL(state,
@@ -115,7 +154,7 @@ func (p *Provider) Begin(ctx context.Context) (string, error) {
 // Complete finishes a sign-in: it takes the state (single use), exchanges the code, and verifies the ID
 // token's signature, issuer, audience, expiry and nonce.
 func (p *Provider) Complete(ctx context.Context, state, code string) (Identity, error) {
-	f, err := p.flows.take(p.now(), state)
+	f, err := p.flows.Take(ctx, p.now(), state)
 	if err != nil {
 		return Identity{}, err
 	}
@@ -123,7 +162,7 @@ func (p *Provider) Complete(ctx context.Context, state, code string) (Identity, 
 	if err != nil {
 		return Identity{}, err
 	}
-	tok, err := p.oauth(prov).Exchange(p.client(ctx), code, oauth2.VerifierOption(f.verifier))
+	tok, err := p.oauth(prov).Exchange(p.client(ctx), code, oauth2.VerifierOption(f.Verifier))
 	if err != nil {
 		return Identity{}, fmt.Errorf("exchange code: %w", err)
 	}
@@ -136,7 +175,7 @@ func (p *Provider) Complete(ctx context.Context, state, code string) (Identity, 
 	if err != nil {
 		return Identity{}, fmt.Errorf("verify ID token: %w", err)
 	}
-	if idTok.Nonce != f.nonce {
+	if idTok.Nonce != f.Nonce {
 		return Identity{}, ErrInvalidNonce
 	}
 	var claims struct {
@@ -166,43 +205,45 @@ func verified(v any) bool {
 	return false
 }
 
-type flow struct {
-	nonce    string
-	verifier string
-	expires  time.Time
-}
-
-// flowStore holds pending sign-ins. A state is taken once and never reused.
+// flowStore holds pending sign-ins in process memory. A state is taken once and never reused.
 type flowStore struct {
 	mu    sync.Mutex
-	flows map[string]flow
+	now   func() time.Time
+	flows map[string]Flow
 }
 
-func newFlowStore() *flowStore { return &flowStore{flows: map[string]flow{}} }
+func newFlowStore() *flowStore {
+	return &flowStore{now: time.Now, flows: map[string]Flow{}}
+}
 
-func (s *flowStore) put(now time.Time, state string, f flow) error {
+var _ FlowStore = (*flowStore)(nil)
+
+func (s *flowStore) Put(_ context.Context, state string, f Flow) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	now := s.now()
 	for k, v := range s.flows {
-		if now.After(v.expires) {
+		if now.After(v.Expires) {
 			delete(s.flows, k)
 		}
 	}
 	if len(s.flows) >= maxFlows {
 		return ErrTooManyFlows
 	}
-	f.expires = now.Add(flowTTL)
+	if f.Expires.IsZero() {
+		f.Expires = now.Add(flowTTL)
+	}
 	s.flows[state] = f
 	return nil
 }
 
-func (s *flowStore) take(now time.Time, state string) (flow, error) {
+func (s *flowStore) Take(_ context.Context, now time.Time, state string) (Flow, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	f, ok := s.flows[state]
 	delete(s.flows, state)
-	if !ok || now.After(f.expires) {
-		return flow{}, ErrInvalidState
+	if !ok || now.After(f.Expires) {
+		return Flow{}, ErrInvalidState
 	}
 	return f, nil
 }
