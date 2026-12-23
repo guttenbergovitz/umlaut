@@ -4,7 +4,7 @@ description: "The stages of the work, what each one delivers, and what is built 
 weight: 25
 ---
 
-The roadmap follows the full product scope (ADR 0009). It is ordered in stages, and each area's status is
+The roadmap follows the AWS-first direction (ADR 0051), not full parity with the reference CMS. It is ordered in stages, and each area's status is
 generated from the [parity list](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/product/parity.md),
 so the pages below match what the code does. The [status table](status/) lists every area, and the "Next up"
 section there gives the first open items of each.
@@ -37,10 +37,9 @@ image fields that use the library (builds on ADR 0027).
 
 Built: cursor paging, filtering and sorting on list reads.
 
-Open here: localisation of fields and whole editions per type (ADR 0032, 0033, decided), GraphQL alongside
-REST (ADR 0034, decided), lookup by slug (ADR 0038, decided), `has_next` in list responses (ADR 0041, decided),
-signed webhooks (ADR 0035, decided), full-text search (ADR 0036, decided), and the conditional request and
-link headers of the API standards alignment (ADR 0049, decided).
+Open here: localisation of fields and whole editions per type (ADR 0032, 0033, decided), lookup by slug
+(ADR 0038, decided), `has_next` in list responses (ADR 0041, decided), signed webhooks (ADR 0035, decided),
+and the conditional request and link headers of the API standards alignment (ADR 0049, decided).
 
 Localisation comes before the delivery contract is final, because a locale changes what a read returns.
 
@@ -63,4 +62,8 @@ the gate.
 
 ## Not in scope
 
-umlaut does not render public pages or ship a site theme. Consumers render their own pages from the API.
+umlaut does not render public pages or ship a site theme. Consumers render their own pages from the published
+snapshots or the API.
+
+Not planned under ADR 0051: GraphQL (ADR 0034 is superseded in part), full-text search over records (ADR 0036 is
+superseded in part), and arbitrary filtering of records. Lists use declared access patterns instead.

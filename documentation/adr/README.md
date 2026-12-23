@@ -49,9 +49,9 @@ Routine implementation choices do not need one.
 | 0031 | Images, tables and embeds in rich text | Accepted |
 | 0032 | Localisation model and storage | Accepted |
 | 0033 | Localisation policy per content type | Accepted |
-| 0034 | GraphQL alongside REST | Accepted |
+| 0034 | GraphQL alongside REST | Superseded in part by 0051 |
 | 0035 | Webhooks and delivery history | Accepted |
-| 0036 | Full-text search | Accepted |
+| 0036 | Full-text search | Superseded in part by 0051 |
 | 0037 | Content export and projections | Accepted |
 | 0038 | Slug uniqueness and lookup | Accepted |
 | 0039 | Slug claims enforced by storage | Accepted |
