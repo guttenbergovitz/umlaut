@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.12.0
+
+Adds `richtext` inside `blocks` and `group` entries, `image` and `file` media reference fields, and
+field-level editor metadata (`label`, `help`, `hidden`).
+
+### Added
+
+- `richtext` is now allowed inside `blocks` variants and `group` entries, and media delete blocker
+  checks inspect `richtext.MediaIDs` inside nested `group` and `blocks` fields.
+- `image` and `file` field types referencing the built-in `media` library (supporting `multiple: true`,
+  reusing the relation picker in the admin panel, enforcing `image/` MIME types for `image` fields, and
+  blocking deletion of referenced media records).
+- Field editor metadata in YAML schema (`label`, `help`, `hidden`) with `DisplayLabel` fallback, rendered
+  help text in the admin editor, and hidden fields excluded from form saves so stored values stay intact.
+
 ## v0.11.0
 
 Adds publication timestamps, soft delete (`Trash`), static `llms.txt` and Markdown snapshot outputs, and
