@@ -1,6 +1,6 @@
 ---
 title: "Content model"
-description: "17 of 24 done."
+description: "19 of 24 done."
 weight: 10
 stage: "1"
 ---
@@ -23,10 +23,10 @@ stage: "1"
 - [x] Taxonomies and optional hierarchical vocabularies, assigned through relations (flat and hierarchical; loops refused)
 - [x] Record labels: collection label as a field or {field} pattern, then title, name, ID
 - [x] Reference pickers and list labels over an options route (up to 50 matches, by label or ID)
-- [ ] Field labels, help text and editor visibility
+- [x] Field labels, help text and editor visibility
 - [ ] Field placement and derived defaults
 - [x] Slug generation from a source field (ASCII words; suffix -2, -3 on collision; explicit slugs kept)
-- [ ] Slug uniqueness, enforced by storage
+- [x] Slug uniqueness, enforced by storage
 - [x] Schema change gate for breaking changes
 - [ ] Schema split across several files
 - [ ] Reusable content components
