@@ -301,21 +301,29 @@ func (s *Service) validate(ctx context.Context, typ, self string, coll schema.Co
 		}
 	}
 	for name, f := range coll.Fields {
-		if f.Type != schema.Relation {
+		if f.Type != schema.Relation && !f.IsMediaRef() {
 			continue
 		}
+		to := f.Target()
 		for _, id := range relationIDs(data[name]) {
-			target, err := s.repo.Get(ctx, f.To, id)
+			target, err := s.repo.Get(ctx, to, id)
 			if errors.Is(err, ErrNotFound) {
-				problems = append(problems, schema.FieldError{Field: name, Message: "must name an existing " + f.To + " record"})
+				problems = append(problems, schema.FieldError{Field: name, Message: "must name an existing " + to + " record"})
 				break
 			}
 			if err != nil {
 				return err
 			}
+			if f.Type == schema.Image {
+				mime, _ := target.Data["mime"].(string)
+				if !strings.HasPrefix(mime, "image/") {
+					problems = append(problems, schema.FieldError{Field: name, Message: "must name an image media record"})
+					break
+				}
+			}
 			// A filtered relation accepts only records that meet its filter (ADR 0024).
-			if !schema.MatchesFilter(target.Data, f.Filter) {
-				problems = append(problems, schema.FieldError{Field: name, Message: "must name a " + f.To + " record that matches the filter"})
+			if f.Type == schema.Relation && !schema.MatchesFilter(target.Data, f.Filter) {
+				problems = append(problems, schema.FieldError{Field: name, Message: "must name a " + to + " record that matches the filter"})
 				break
 			}
 		}
@@ -426,7 +434,7 @@ func (s *Service) checkDeleteBlockers(ctx context.Context, typ, id string) error
 		coll := s.model.Collections[cname]
 		for _, fname := range slices.Sorted(maps.Keys(coll.Fields)) {
 			f := coll.Fields[fname]
-			isRel := f.Type == schema.Relation && f.To == typ
+			isRel := (f.Type == schema.Relation || f.IsMediaRef()) && f.Target() == typ
 			isMediaScan := typ == schema.MediaType && (f.Type == schema.RichText || f.Type == schema.Group || f.Type == schema.Blocks)
 			if !isRel && !isMediaScan {
 				continue

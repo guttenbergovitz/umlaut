@@ -67,12 +67,13 @@ func (h *handler) loadTarget(ctx context.Context, s session, typ string, act ide
 func (h *handler) lockUnreadableRelations(ctx context.Context, s session, coll schema.Collection, rules map[string]identity.FieldRule) (map[string]identity.FieldRule, error) {
 	out, cloned := rules, false
 	for name, f := range coll.Fields {
-		if f.Type != schema.Relation || rules[name] == identity.FieldHidden {
+		if (f.Type != schema.Relation && !f.IsMediaRef()) || rules[name] == identity.FieldHidden {
 			continue
 		}
-		scope, err := h.accounts.Scope(ctx, s.user, f.To, identity.ActionRead)
+		to := f.Target()
+		scope, err := h.accounts.Scope(ctx, s.user, to, identity.ActionRead)
 		if err != nil {
-			return nil, fmt.Errorf("scope of %s: %w", f.To, err)
+			return nil, fmt.Errorf("scope of %s: %w", to, err)
 		}
 		if scope != identity.ScopeNone {
 			continue

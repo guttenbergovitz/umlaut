@@ -316,7 +316,7 @@ func (h *handler) saveRecord(w http.ResponseWriter, r *http.Request, typ, id str
 func editableFields(coll schema.Collection, rules map[string]identity.FieldRule) map[string]schema.Field {
 	out := map[string]schema.Field{}
 	for name, f := range coll.Fields {
-		editable := editorKinds[f.Type] || structuredKinds[f.Type] || f.Type == schema.Relation
+		editable := editorKinds[f.Type] || structuredKinds[f.Type] || f.Type == schema.Relation || f.IsMediaRef()
 		if editable && rules[name] != identity.FieldReadOnly && rules[name] != identity.FieldHidden {
 			out[name] = f
 		}
@@ -330,7 +330,7 @@ func formValues(form url.Values, coll schema.Collection, rules map[string]identi
 	data := map[string]any{}
 	raw := map[string]string{}
 	for name, f := range editableFields(coll, rules) {
-		if f.Type == schema.Relation {
+		if f.Type == schema.Relation || f.IsMediaRef() {
 			// A multiple relation always posts a list, so an empty list clears it.
 			if f.Multiple {
 				data[name] = distinctIDs(form[name])
