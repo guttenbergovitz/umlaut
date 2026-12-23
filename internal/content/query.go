@@ -73,6 +73,20 @@ func (s *Service) ListPage(ctx context.Context, typ string, publicOnly bool, q L
 	if err != nil {
 		return Page{}, err
 	}
+	if pr, ok := s.repo.(PatternRepository); ok {
+		var rows []Record
+		rows, err = pr.ListMatching(ctx, typ, plan.match(publicOnly))
+		if err != nil {
+			return Page{}, err
+		}
+		page := plan.cut(rows)
+		if publicOnly {
+			for i := range page.Items {
+				page.Items[i] = page.Items[i].public()
+			}
+		}
+		return page, nil
+	}
 	all, err := s.repo.List(ctx, typ)
 	if err != nil {
 		return Page{}, err

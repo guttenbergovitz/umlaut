@@ -101,3 +101,11 @@ as ADR 0051 says.
   per declared pattern, within the index limit.
 - The limits are starting values. The DynamoDB spike measures read and write units against them, and
   the numbers may change before release.
+
+## Implementation note
+
+The SQLite backend answers a pattern read with one query on an expression index per declared pattern
+(`umlaut_<type>_<pattern>`, over the equality fields, the sort field and the ID). The index is created at
+start, after the model gate, and dropped when the model stops declaring the pattern. The memory repository
+keeps the in-service match. Picker lookups still read the type through the service: they are not yet
+pattern-indexed on SQLite.

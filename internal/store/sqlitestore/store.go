@@ -224,25 +224,7 @@ func (s *Store) List(ctx context.Context, typ string) ([]content.Record, error) 
 	if err != nil {
 		return nil, fmt.Errorf("list records: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var out []content.Record
-	for rows.Next() {
-		var id, data, owner string
-		var published int
-		var live sql.NullString
-		if err := rows.Scan(&id, &published, &data, &owner, &live); err != nil {
-			return nil, fmt.Errorf("scan record: %w", err)
-		}
-		rec, err := decode(id, typ, published, data, owner, live)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, rec)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list records: %w", err)
-	}
-	return out, nil
+	return scanRecords(rows, typ)
 }
 
 // decode turns a stored row into a record. Numbers come back as float64, the JSON default.
