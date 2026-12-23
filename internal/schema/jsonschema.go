@@ -86,6 +86,8 @@ func scalarSchema(f Field) map[string]any {
 		return map[string]any{"type": "string", "format": "date-time"}
 	case Group:
 		return objectSchema(f.Fields)
+	case RichText:
+		return map[string]any{"type": "object", "required": []string{"type"}, "properties": map[string]any{"type": map[string]any{"const": "doc"}}}
 	}
 	return map[string]any{}
 }
