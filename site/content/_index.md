@@ -11,5 +11,7 @@ umlaut is built for teams that run many landing pages, campaign microsites and s
 The public site is static files: consumers build their pages from the published snapshots umlaut writes,
 and visitors never reach the CMS. The editor runs only when someone edits (ADR 0051).
 
+Teams without a cloud account run the same binary with SQLite on their own server.
+
 It is deliberately smaller than a general CMS. GraphQL, full-text search and arbitrary filtering of records
 are not planned. Lists use declared access patterns. See the [roadmap](roadmap/) for what is built and what is next.
