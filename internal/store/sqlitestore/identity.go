@@ -20,9 +20,18 @@ const identitySchema = `CREATE TABLE IF NOT EXISTS users (
 	login         TEXT NOT NULL,
 	display_name  TEXT NOT NULL,
 	password_hash TEXT NOT NULL,
+	email         TEXT NOT NULL DEFAULT '',
 	role          TEXT NOT NULL,
 	status        TEXT NOT NULL,
 	created_at    TEXT NOT NULL
+)`
+
+// linkSchema ties external identities (OpenID Connect issuer and subject, ADR 0047) to users.
+const linkSchema = `CREATE TABLE IF NOT EXISTS identity_links (
+	issuer  TEXT NOT NULL,
+	subject TEXT NOT NULL,
+	user_id TEXT NOT NULL REFERENCES users(id),
+	PRIMARY KEY (issuer, subject)
 )`
 
 // tokenSchema holds personal API tokens as digests only (ADR 0012).
@@ -72,10 +81,10 @@ func (s *identityStore) CreateUser(ctx context.Context, u identity.User) (identi
 		return identity.User{}, identity.ErrLoginTaken
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO users
-		(id, login_key, login, display_name, password_hash, role, status, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		(id, login_key, login, display_name, password_hash, email, role, status, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		u.ID, strings.ToLower(u.Login), u.Login, u.DisplayName, u.PasswordHash,
-		u.Role, string(u.Status), u.CreatedAt.Format(timeLayout)); err != nil {
+		strings.ToLower(u.Email), u.Role, string(u.Status), u.CreatedAt.Format(timeLayout)); err != nil {
 		return identity.User{}, fmt.Errorf("insert user: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -86,9 +95,9 @@ func (s *identityStore) CreateUser(ctx context.Context, u identity.User) (identi
 
 func (s *identityStore) UpdateUser(ctx context.Context, u identity.User) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE users
-		SET display_name = ?, password_hash = ?, role = ?, status = ?
+		SET display_name = ?, password_hash = ?, email = ?, role = ?, status = ?
 		WHERE id = ?`,
-		u.DisplayName, u.PasswordHash, u.Role, string(u.Status), u.ID)
+		u.DisplayName, u.PasswordHash, u.Email, u.Role, string(u.Status), u.ID)
 	if err != nil {
 		return fmt.Errorf("update user: %w", err)
 	}
@@ -98,12 +107,12 @@ func (s *identityStore) UpdateUser(ctx context.Context, u identity.User) error {
 	return nil
 }
 
-const userColumns = `id, login, display_name, password_hash, role, status, created_at`
+const userColumns = `id, login, display_name, password_hash, email, role, status, created_at`
 
 func scanUser(row interface{ Scan(...any) error }) (identity.User, error) {
 	var u identity.User
 	var status, created string
-	if err := row.Scan(&u.ID, &u.Login, &u.DisplayName, &u.PasswordHash, &u.Role, &status, &created); err != nil {
+	if err := row.Scan(&u.ID, &u.Login, &u.DisplayName, &u.PasswordHash, &u.Email, &u.Role, &status, &created); err != nil {
 		return identity.User{}, err
 	}
 	u.Status = identity.Status(status)
@@ -117,6 +126,45 @@ func scanUser(row interface{ Scan(...any) error }) (identity.User, error) {
 
 func (s *identityStore) GetUser(ctx context.Context, id string) (identity.User, error) {
 	u, err := scanUser(s.db.QueryRowContext(ctx, `SELECT `+userColumns+` FROM users WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return identity.User{}, identity.ErrNotFound
+	}
+	return u, err
+}
+
+func (s *identityStore) UserByEmail(ctx context.Context, email string) (identity.User, error) {
+	if email == "" {
+		return identity.User{}, identity.ErrNotFound
+	}
+	u, err := scanUser(s.db.QueryRowContext(ctx,
+		`SELECT `+userColumns+` FROM users WHERE email = ? AND email <> '' LIMIT 1`, strings.ToLower(email)))
+	if errors.Is(err, sql.ErrNoRows) {
+		return identity.User{}, identity.ErrNotFound
+	}
+	return u, err
+}
+
+func (s *identityStore) LinkIdentity(ctx context.Context, l identity.Link) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO identity_links (issuer, subject, user_id) VALUES (?, ?, ?)
+		ON CONFLICT (issuer, subject) DO NOTHING`, l.Issuer, l.Subject, l.UserID)
+	if err != nil {
+		return fmt.Errorf("link identity: %w", err)
+	}
+	var owner string
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT user_id FROM identity_links WHERE issuer = ? AND subject = ?`, l.Issuer, l.Subject).Scan(&owner); err != nil {
+		return fmt.Errorf("read link: %w", err)
+	}
+	if owner != l.UserID {
+		return identity.ErrIdentityLinked
+	}
+	return nil
+}
+
+func (s *identityStore) UserByIdentity(ctx context.Context, issuer, subject string) (identity.User, error) {
+	u, err := scanUser(s.db.QueryRowContext(ctx,
+		`SELECT `+userColumns+` FROM users WHERE id = (SELECT user_id FROM identity_links WHERE issuer = ? AND subject = ?)`,
+		issuer, subject))
 	if errors.Is(err, sql.ErrNoRows) {
 		return identity.User{}, identity.ErrNotFound
 	}

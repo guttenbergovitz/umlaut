@@ -13,9 +13,9 @@ weight: 5
 | Localisation | 3 | 0 | 5 | 0% |
 | Media | 2 | 7 | 12 | 58% |
 | Editorial workflow | 2 | 7 | 17 | 41% |
-| Access and administration | 1 | 13 | 22 | 59% |
+| Access and administration | 1 | 14 | 22 | 63% |
 | Delivery | 3 | 0 | 12 | 0% |
-| Integrations and operations | 5 | 0 | 15 | 0% |
+| Integrations and operations | 5 | 1 | 15 | 6% |
 | Quality | 6 | 3 | 7 | 42% |
 
 ## Next up in each area

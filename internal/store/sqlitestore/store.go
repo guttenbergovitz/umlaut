@@ -71,9 +71,13 @@ func Open(path string) (*Store, error) {
 	// One connection serialises access, which SQLite needs for writes and keeps the
 	// proof of concept simple. Raise it with a measurement, not a guess.
 	db.SetMaxOpenConns(1)
-	if _, err := db.ExecContext(context.Background(), schema+";\n"+identitySchema+";\n"+tokenSchema+";\n"+roleSchema+";\n"+grantSchema+";\n"+fieldSchema+";\n"+auditSchema+";\n"+sessionSchema+";\n"+totpSchema+";\n"+recoverySchema); err != nil {
+	if _, err := db.ExecContext(context.Background(), schema+";\n"+identitySchema+";\n"+linkSchema+";\n"+tokenSchema+";\n"+roleSchema+";\n"+grantSchema+";\n"+fieldSchema+";\n"+auditSchema+";\n"+sessionSchema+";\n"+totpSchema+";\n"+recoverySchema); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("create schema: %w", err)
+	}
+	if err := addUserEmailColumn(context.Background(), db); err != nil {
+		_ = db.Close()
+		return nil, err
 	}
 	if err := addOwnerColumn(context.Background(), db); err != nil {
 		_ = db.Close()
@@ -372,6 +376,22 @@ func pruneRevisions(ctx context.Context, tx *sql.Tx, typ, id string) error {
 			`DELETE FROM revisions WHERE type = ? AND id = ? AND seq = ?`, typ, id, seqs[i]); err != nil {
 			return fmt.Errorf("prune revision: %w", err)
 		}
+	}
+	return nil
+}
+
+// addUserEmailColumn adds the e-mail column to databases created before ADR 0047. Existing users have none.
+func addUserEmailColumn(ctx context.Context, db *sql.DB) error {
+	var n int
+	if err := db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM pragma_table_info('users') WHERE name = 'email'`).Scan(&n); err != nil {
+		return fmt.Errorf("inspect users: %w", err)
+	}
+	if n > 0 {
+		return nil
+	}
+	if _, err := db.ExecContext(ctx, `ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''`); err != nil {
+		return fmt.Errorf("add email: %w", err)
 	}
 	return nil
 }
