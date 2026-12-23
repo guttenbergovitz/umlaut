@@ -140,7 +140,7 @@ func buildMatch(typ string, m content.Match) (expr, error) {
 	if m.SortField != "id" {
 		order = join(order, t(", id"), t(dir))
 	}
-	return join(t("SELECT id, published, data, created_by, live, first_published_at, last_published_at, deleted_at FROM records WHERE"), where,
+	return join(t("SELECT id, published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations FROM records WHERE"), where,
 		order, t("LIMIT"), v(m.Limit)), nil
 }
 
@@ -235,11 +235,11 @@ func scanRecords(rows *sql.Rows, typ string) ([]content.Record, error) {
 	for rows.Next() {
 		var id, data, owner string
 		var published int
-		var live, firstPub, lastPub, deleted sql.NullString
-		if err := rows.Scan(&id, &published, &data, &owner, &live, &firstPub, &lastPub, &deleted); err != nil {
+		var live, firstPub, lastPub, deleted, translations sql.NullString
+		if err := rows.Scan(&id, &published, &data, &owner, &live, &firstPub, &lastPub, &deleted, &translations); err != nil {
 			return nil, fmt.Errorf("scan record: %w", err)
 		}
-		rec, err := decode(id, typ, published, data, owner, live, firstPub, lastPub, deleted)
+		rec, err := decode(id, typ, published, data, owner, live, firstPub, lastPub, deleted, translations)
 		if err != nil {
 			return nil, err
 		}

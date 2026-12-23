@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.14.0
+
+Adds the localisation model, per-type policies, overlay resolver, and storage persistence across
+memory, SQLite, and DynamoDB (ADR 0032, ADR 0033).
+
+### Added
+
+- Top-level `locales` configuration (`default`, `supported`, `fallbacks` with cycle detection),
+  per-type `localisation` policies (`shared`, `fields`, `document`; editorial `fallback` default
+  `chain`; `public_fallback` default `none`), and `localized: true` on fields in `fields` mode.
+- `content.Record.Translations` overlays and `content.ResolveLocale` supporting overlay merge,
+  document editions, and strict `public_fallback: none` behaviour.
+- Persisted `Translations` across `MemoryRepository`, `sqlitestore` (idempotent `translations` column
+  migration), and `dynamostore`.
+
 ## v0.13.0
 
 Wires DynamoDB, S3 media storage, and DynamoDB-backed OIDC flow state into `umlaut serve`, and syncs
