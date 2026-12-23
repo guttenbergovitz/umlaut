@@ -35,6 +35,7 @@ type editorField struct {
 	Kind      schema.FieldType
 	InputType string
 	Value     string
+	Help      string
 	Checked   bool
 	Options   []string
 	ReadOnly  bool
@@ -317,7 +318,7 @@ func editableFields(coll schema.Collection, rules map[string]identity.FieldRule)
 	out := map[string]schema.Field{}
 	for name, f := range coll.Fields {
 		editable := editorKinds[f.Type] || structuredKinds[f.Type] || f.Type == schema.Relation || f.IsMediaRef()
-		if editable && rules[name] != identity.FieldReadOnly && rules[name] != identity.FieldHidden {
+		if editable && !f.Hidden && rules[name] != identity.FieldReadOnly && rules[name] != identity.FieldHidden {
 			out[name] = f
 		}
 	}
@@ -421,15 +422,16 @@ func newEditorView(coll schema.Collection, rules map[string]identity.FieldRule, 
 	names := slices.Sorted(maps.Keys(coll.Fields))
 	for _, name := range names {
 		f := coll.Fields[name]
-		if !editorKinds[f.Type] || rules[name] == identity.FieldHidden {
+		if !editorKinds[f.Type] || f.Hidden || rules[name] == identity.FieldHidden {
 			continue
 		}
 		v.Fields = append(v.Fields, editorField{
 			Name:      name,
-			Caption:   name,
+			Caption:   f.DisplayLabel(name),
 			Kind:      f.Type,
 			InputType: inputType(f.Type),
 			Value:     raw[name],
+			Help:      f.Help,
 			Checked:   raw[name] == "on",
 			Options:   f.Options,
 			ReadOnly:  rules[name] == identity.FieldReadOnly,

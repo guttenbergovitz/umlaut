@@ -68,7 +68,7 @@ func selectedIDs(v any) []string {
 func relationFields(coll schema.Collection, rules map[string]identity.FieldRule) map[string]schema.Field {
 	out := map[string]schema.Field{}
 	for name, f := range coll.Fields {
-		if (f.Type == schema.Relation || f.IsMediaRef()) && rules[name] != identity.FieldHidden {
+		if (f.Type == schema.Relation || f.IsMediaRef()) && !f.Hidden && rules[name] != identity.FieldHidden {
 			f.To = f.Target()
 			out[name] = f
 		}

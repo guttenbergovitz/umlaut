@@ -85,6 +85,20 @@ type Field struct {
 	Fields map[string]Field `yaml:"fields"`
 	// Blocks declares the block types of a blocks field, each with its own fields.
 	Blocks map[string]Field `yaml:"blocks"`
+	// Label is the human-readable caption shown in the admin editor (defaults to the field name).
+	Label string `yaml:"label"`
+	// Help is optional guidance shown beneath the field in the admin editor.
+	Help string `yaml:"help"`
+	// Hidden omits the field from the admin editor without removing it from the schema or API.
+	Hidden bool `yaml:"hidden"`
+}
+
+// DisplayLabel returns the field's configured label, or fallback when none is set.
+func (f Field) DisplayLabel(fallback string) string {
+	if f.Label != "" {
+		return f.Label
+	}
+	return fallback
 }
 
 // Collection is a named set of fields.
