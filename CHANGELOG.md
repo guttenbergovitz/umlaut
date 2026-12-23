@@ -1,14 +1,18 @@
 # Changelog
 
-## Unreleased
+## v0.10.0
 
-Lists read through declared access patterns (ADR 0052). This is a breaking change to the v1 list API.
+Lists read through declared access patterns (ADR 0052). This release also adds optional OpenID Connect
+sign-in, rich text (`richtext`) with a TipTap 3 editor, the opt-in `seo: true` preset, durable auth-state
+interfaces for multi-instance Lambda, and the AWS-first scope decision (ADR 0053).
 
 ### Changed
 
-- Documentation: the home page and the guide are rewritten around the problem umlaut solves. The guide is
-  split into a user guide (editors and administrators) and a developer guide (content model and API). Old
-  `/guide/` addresses redirect.
+- Documentation: the home page, introduction, fit check, architecture, decisions and field types pages
+  are polished in `en-GB` and aligned with ADRs 0051–0053. The guide is split into a user guide (editors
+  and administrators) and a developer guide (content model and API). Old `/guide/` addresses redirect.
+- Roadmap trimmed to the AWS-first scope (ADR 0053); out-of-scope reference-CMS items are removed from
+  the active checklist and conditional integrations are separated (`49 / 112`, `43%`).
 - **Breaking:** `GET /api/v1/{type}` takes `pattern=` and the equality fields of that pattern as query
   parameters. `sort`, `filter[…]` and `q` are refused with `400`, and so is a list with no pattern. `all` is
   every collection's implicit pattern, in ID order.
@@ -17,8 +21,19 @@ Lists read through declared access patterns (ADR 0052). This is a breaking chang
 - **Breaking:** `GET /api/v1/{type}/options` takes `pattern=` and `id=`; the text match on `q` is removed.
 - The admin list shows the collection's access patterns instead of free sort and search. The palette finds a
   record by its ID, and a relation picker offers the first 50 records in ID order and finds one by ID.
+
 ### Added
 
+- Structured `richtext` field (ADR 0030, ADR 0031): strict ProseMirror JSON validator, safe HTML renderer,
+  `image` block nodes with `MediaIDs` deletion protection, schema integration, and a lean self-hosted
+  TipTap 3 editor bundle (`internal/ui/assets/richtext.js`, no tables or embeds) mounted in the admin editor.
+- Opt-in `seo: true` preset on collections (expanding `seo_title`, `seo_description`, `seo_canonical`, and
+  `seo_noindex` with collision checks).
+- Externalised auth-state seams for multi-instance Lambda: `oidc.FlowStore` with `oidc.WithFlowStore`,
+  `identity.RateLimitStore`, and DynamoDB adapters (`dynamostore.FlowStore`, `dynamostore.RateLimitStore`)
+  inside the existing identity table with TTL attributes.
+- ADR 0053 documenting the AWS-first scope trim (in-scope, out-of-scope, and conditional groups) and the
+  decision not to embed `bbolt` in front of DynamoDB.
 - Public snapshot: publishing, unpublishing or deleting writes the public copy of published records to a
   directory (`serve --snapshot-dir`) or an S3 bucket (`serve --snapshot-s3`): one JSON object per record,
   an index per type, and a manifest. Failed writes are reported and retried by publishing again.
@@ -30,7 +45,6 @@ Lists read through declared access patterns (ADR 0052). This is a breaking chang
   load the whole type. Picker lookups use the same indexes.
 - `access_patterns` and `list` in the content model: up to three patterns per collection, each an equality
   filter or a single sort on indexable fields, and the page size and shown fields of a list.
-
 - Optional single sign-on through OpenID Connect (ADR 0047): authorisation code with PKCE, server-side state
   and nonce, verified ID tokens, and linking by a verified e-mail address. Configured with the
   `UMLAUT_OIDC_*` variables; the password sign-in stays available. Auto-provisioning is off by default and
@@ -38,6 +52,11 @@ Lists read through declared access patterns (ADR 0052). This is a breaking chang
 
 ### Fixed
 
+- `dynamostore`: `waitTable` now uses a `time.Timer` and selects on `ctx.Done()` so cancellation returns
+  promptly instead of sleeping.
+- `oidc`: `Provider.ensure` no longer holds `p.mu` while executing the discovery HTTP call.
+- `cmd/umlaut`: simplified deferred cleanup in `buildApp` and moved the `buildServer` doc comment directly
+  above its declaration.
 - Slug claims are stored with their record in one transaction. Before, a record was written and then its claims,
   so two writers could briefly both hold a record with the same slug, and a crash between the two left a record
   without its claims. A refused claim now leaves no record and no change behind. The claims are checked by the
