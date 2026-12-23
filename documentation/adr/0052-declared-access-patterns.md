@@ -120,12 +120,16 @@ byte order is the service's order (nil, boolean, number, string), so a page is a
 sort key and nulls fall first ascending and last descending as they do on SQLite. Filters for the public
 view and for own scope are filter expressions, and a read loops until it has its page.
 
-Verified on LocalStack (`task dev:test-dynamo`): pattern walks, public walks, null order both ways, refusal of
-a read no index serves, record round trip and not-found errors, and slug claims. Not verified: AWS itself,
-read and write units, and the eventual consistency of index reads, which LocalStack does not reproduce.
+The identity repository (`dynamostore/identity.go`) is on DynamoDB too: users and logins, tokens with digest
+and per-user indexes, roles, grants and field rules, audit, sessions, second factor and recovery codes. It
+passes the same contract suites as memory and SQLite (`contracttest`), on LocalStack.
 
-Not in the spike: the identity repository (29 methods), singletons and revisions. The contract suites in
-`internal/identity/contracttest` have not been run against DynamoDB, so the bead stays open.
+Verified on LocalStack (`task dev:test-dynamo`): pattern walks, public walks, null order both ways, refusal of
+a read no index serves, record round trip, not-found errors, slug claims, and the full identity contract.
+Not verified: AWS itself, read and write units, and the eventual consistency of index reads, which LocalStack
+does not reproduce.
+
+Not in the spike: singletons and revisions. Those return `errNotInSpike`.
 
 Open decisions:
 

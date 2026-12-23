@@ -56,6 +56,8 @@ type API interface {
 	CreateTable(ctx context.Context, in *dynamodb.CreateTableInput, opts ...func(*dynamodb.Options)) (*dynamodb.CreateTableOutput, error)
 	DescribeTable(ctx context.Context, in *dynamodb.DescribeTableInput, opts ...func(*dynamodb.Options)) (*dynamodb.DescribeTableOutput, error)
 	DeleteTable(ctx context.Context, in *dynamodb.DeleteTableInput, opts ...func(*dynamodb.Options)) (*dynamodb.DeleteTableOutput, error)
+	UpdateItem(ctx context.Context, in *dynamodb.UpdateItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error)
+	TransactWriteItems(ctx context.Context, in *dynamodb.TransactWriteItemsInput, opts ...func(*dynamodb.Options)) (*dynamodb.TransactWriteItemsOutput, error)
 }
 
 // Store is a content.Repository for records on DynamoDB, with the pattern reads of content.PatternRepository.
@@ -141,11 +143,16 @@ func (s *Store) DeleteTables(ctx context.Context) error {
 
 // waitActive polls until the table and its indexes are active.
 func (s *Store) waitActive(ctx context.Context, typ string) error {
+	return waitTable(ctx, s.api, s.table(typ))
+}
+
+// waitTable polls until a table and its indexes are active.
+func waitTable(ctx context.Context, api API, name string) error {
 	deadline := time.Now().Add(2 * time.Minute)
 	for {
-		out, err := s.api.DescribeTable(ctx, &dynamodb.DescribeTableInput{TableName: str(s.table(typ))})
+		out, err := api.DescribeTable(ctx, &dynamodb.DescribeTableInput{TableName: str(name)})
 		if err != nil {
-			return fmt.Errorf("describe table %s: %w", s.table(typ), err)
+			return fmt.Errorf("describe table %s: %w", name, err)
 		}
 		ready := out.Table.TableStatus == types.TableStatusActive
 		for _, g := range out.Table.GlobalSecondaryIndexes {
@@ -155,7 +162,7 @@ func (s *Store) waitActive(ctx context.Context, typ string) error {
 			return nil
 		}
 		if time.Now().After(deadline) {
-			return fmt.Errorf("table %s is not active", s.table(typ))
+			return fmt.Errorf("table %s is not active", name)
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
@@ -317,7 +324,7 @@ func (s *Store) ListMatching(ctx context.Context, typ string, m content.Match) (
 	}
 	in := &dynamodb.QueryInput{
 		TableName:        str(s.table(typ)),
-		ScanIndexForward: aws(!m.Desc),
+		ScanIndexForward: boolPtr(!m.Desc),
 	}
 	op := ">"
 	if m.Desc {
@@ -588,7 +595,7 @@ func sval(s string) types.AttributeValue { return &types.AttributeValueMemberS{V
 
 func str(s string) *string { return &s }
 
-func aws(b bool) *bool { return &b }
+func boolPtr(b bool) *bool { return &b }
 
 func newID() (string, error) {
 	var b [16]byte
