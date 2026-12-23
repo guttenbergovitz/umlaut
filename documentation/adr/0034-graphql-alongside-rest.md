@@ -1,6 +1,6 @@
 # 0034 GraphQL alongside REST
 
-- Status: Accepted
+- Status: Superseded in part by 0051 (not planned)
 - Date: 2026-12-22
 
 ## Context

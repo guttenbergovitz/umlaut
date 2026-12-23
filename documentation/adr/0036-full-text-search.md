@@ -1,6 +1,6 @@
 # 0036 Full-text search
 
-- Status: Accepted
+- Status: Superseded in part by 0051 (not planned)
 - Date: 2026-12-22
 
 ## Context
