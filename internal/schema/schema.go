@@ -538,7 +538,7 @@ func checkEntryFields(cname, fname string, fields map[string]Field) error {
 	}
 	for sname, sf := range fields {
 		switch sf.Type {
-		case Text, Textarea, Number, Boolean, Date, Datetime:
+		case Text, Textarea, RichText, Number, Boolean, Date, Datetime:
 		case Select:
 			if len(sf.Options) == 0 {
 				return fmt.Errorf("collection %s field %s.%s: select needs options", cname, fname, sname)

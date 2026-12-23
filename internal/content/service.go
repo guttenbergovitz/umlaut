@@ -427,8 +427,8 @@ func (s *Service) checkDeleteBlockers(ctx context.Context, typ, id string) error
 		for _, fname := range slices.Sorted(maps.Keys(coll.Fields)) {
 			f := coll.Fields[fname]
 			isRel := f.Type == schema.Relation && f.To == typ
-			isRT := typ == schema.MediaType && f.Type == schema.RichText
-			if !isRel && !isRT {
+			isMediaScan := typ == schema.MediaType && (f.Type == schema.RichText || f.Type == schema.Group || f.Type == schema.Blocks)
+			if !isRel && !isMediaScan {
 				continue
 			}
 			recs, err := s.repo.List(ctx, cname)
@@ -439,13 +439,62 @@ func (s *Service) checkDeleteBlockers(ctx context.Context, typ, id string) error
 				if cname == typ && rec.ID == id {
 					continue
 				}
-				if (isRel && refersTo(rec.Data[fname], id)) || (isRT && slices.Contains(richtext.MediaIDs(rec.Data[fname]), id)) {
+				if (isRel && refersTo(rec.Data[fname], id)) || (isMediaScan && slices.Contains(fieldMediaIDs(f, rec.Data[fname]), id)) {
 					return &ReferencedError{Type: cname, ID: rec.ID, Field: fname}
 				}
 			}
 		}
 	}
 	return nil
+}
+
+// fieldMediaIDs collects media record IDs referenced by richtext fields, including those nested
+// inside group and blocks entries.
+func fieldMediaIDs(f schema.Field, v any) []string {
+	switch f.Type {
+	case schema.RichText:
+		return richtext.MediaIDs(v)
+	case schema.Group:
+		return entryMediaIDs(f.Fields, v)
+	case schema.Blocks:
+		items, _ := v.([]any)
+		var out []string
+		for _, item := range items {
+			m, ok := item.(map[string]any)
+			if !ok {
+				continue
+			}
+			bt, _ := m["type"].(string)
+			b, ok := f.Blocks[bt]
+			if !ok {
+				continue
+			}
+			for name, sf := range b.Fields {
+				if sf.Type == schema.RichText {
+					out = append(out, richtext.MediaIDs(m[name])...)
+				}
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+func entryMediaIDs(fields map[string]schema.Field, v any) []string {
+	items, _ := v.([]any)
+	var out []string
+	for _, item := range items {
+		m, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		for name, sf := range fields {
+			if sf.Type == schema.RichText {
+				out = append(out, richtext.MediaIDs(m[name])...)
+			}
+		}
+	}
+	return out
 }
 
 // relationIDs returns the IDs a relation value names, for a single reference or a list.
