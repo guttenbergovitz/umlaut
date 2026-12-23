@@ -131,13 +131,14 @@ does not reproduce.
 
 Not in the spike: singletons and revisions. Those return `errNotInSpike`.
 
-Open decisions:
+Decisions:
 
-- The base partition `r` puts every record of a type in one partition. DynamoDB limits a partition to 1,000
-  writes a second, so a busy type hits that before a table does. The fix needs a fourth index for `all`
-  (a partition by ID), which the three-index limit does not allow. Decide the limit or the key first.
-- Index reads are eventually consistent on AWS. A record published a moment ago can be missing from a
-  pattern list for a short time; the admin list and the public site may disagree briefly.
-- The sort key joins the encoded value and the ID with `#`. A text value that holds `#` can order
-  differently from SQLite on ties. Use a length prefix if that matters.
-
+- Hot partition. Accepted. The base table keeps one partition `r` per type. Editorial write rates are
+  human-paced, far below the ~1000 WCU/s per partition limit. Sharding the base table was rejected: it
+  would make `all` a merge of ten keyset streams. Ceiling: revisit when a type sustains more than 100
+  writes/s. Growth path: shard the index keys (not the base table) by a hash of the ID. Measure on AWS
+  before deploy. GSI partitions have the same limit: an index on `status=published` is one hot partition.
+- Index consistency. Accepted. Public pages do not read the database: they are static files on S3 and
+  CloudFront, generated at publish time from the record. Admin pattern lists may lag by about a second
+  after a write. The editor opens the record from the base table (strongly consistent); `all` reads the
+  base table and is always current. Pattern lists may briefly miss a just-written record.
