@@ -16,6 +16,8 @@ import (
 	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/guttenbergovitz/umlaut/internal/richtext"
 )
 
 // FieldType names the kind of value a field holds.
@@ -36,6 +38,8 @@ const (
 	Group FieldType = "group"
 	// Blocks holds a list of entries; each names its block with "type" and follows that block's fields.
 	Blocks FieldType = "blocks"
+	// RichText holds a validated ProseMirror JSON document tree (ADR 0030).
+	RichText FieldType = "richtext"
 )
 
 // slugPattern allows lowercase words joined by single hyphens.
@@ -220,7 +224,7 @@ func checkField(model *Model, cname string, c Collection, fname string, f Field)
 // select options, a slug's source, a relation's target.
 func checkFieldType(model *Model, cname string, c Collection, fname string, f Field) error {
 	switch f.Type {
-	case Text, Textarea, Number, Boolean, Date, Datetime:
+	case Text, Textarea, Number, Boolean, Date, Datetime, RichText:
 		return nil
 	case Blocks:
 		return checkBlocks(cname, fname, f)
@@ -387,6 +391,10 @@ func checkValue(f Field, v any) string {
 		}
 		if f.MaxLength > 0 && len(s) > f.MaxLength {
 			return fmt.Sprintf("is longer than %d characters", f.MaxLength)
+		}
+	case RichText:
+		if err := richtext.Validate(v); err != nil {
+			return err.Error()
 		}
 	}
 	return ""

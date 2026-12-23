@@ -1,0 +1,174 @@
+package richtext
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestRenderHTML_RendersAllowedSubsetAndEscapesText(t *testing.T) {
+	doc := map[string]any{
+		"type": "doc",
+		"content": []any{
+			map[string]any{
+				"type":    "heading",
+				"attrs":   map[string]any{"level": float64(2)},
+				"content": []any{map[string]any{"type": "text", "text": "Zażółć & <script>"}},
+			},
+			map[string]any{
+				"type": "paragraph",
+				"content": []any{
+					map[string]any{
+						"type": "text",
+						"text": "Hello",
+						"marks": []any{
+							map[string]any{"type": "bold"},
+							map[string]any{"type": "italic"},
+						},
+					},
+					map[string]any{"type": "hardBreak"},
+					map[string]any{
+						"type": "text",
+						"text": "docs",
+						"marks": []any{
+							map[string]any{"type": "link", "attrs": map[string]any{"href": "https://example.com/a?x=1&y=2"}},
+						},
+					},
+				},
+			},
+			map[string]any{
+				"type":  "orderedList",
+				"attrs": map[string]any{"start": float64(3)},
+				"content": []any{
+					map[string]any{
+						"type": "listItem",
+						"content": []any{
+							map[string]any{"type": "paragraph", "content": []any{map[string]any{"type": "text", "text": "item"}}},
+						},
+					},
+				},
+			},
+			map[string]any{
+				"type": "bulletList",
+				"content": []any{
+					map[string]any{
+						"type": "listItem",
+						"content": []any{
+							map[string]any{"type": "paragraph", "content": []any{map[string]any{"type": "text", "text": "dot"}}},
+						},
+					},
+				},
+			},
+			map[string]any{
+				"type": "blockquote",
+				"content": []any{
+					map[string]any{"type": "paragraph", "content": []any{map[string]any{"type": "text", "text": "quote"}}},
+				},
+			},
+		},
+	}
+
+	got, err := RenderHTML(doc)
+	if err != nil {
+		t.Fatalf("RenderHTML error = %v", err)
+	}
+	want := `<h2>Zażółć &amp; &lt;script&gt;</h2>` +
+		`<p><em><strong>Hello</strong></em><br><a href="https://example.com/a?x=1&amp;y=2">docs</a></p>` +
+		`<ol start="3"><li><p>item</p></li></ol>` +
+		`<ul><li><p>dot</p></li></ul>` +
+		`<blockquote><p>quote</p></blockquote>`
+	if got != want {
+		t.Fatalf("RenderHTML =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestValidate_RejectsUnsupportedNodesMarksAndAttributes(t *testing.T) {
+	cases := []struct {
+		name     string
+		doc      any
+		wantPath string
+	}{
+		{"not an object", "hello", "expected a document object"},
+		{"wrong root type", map[string]any{"type": "paragraph"}, "type:"},
+		{"extra root attr", map[string]any{"type": "doc", "foo": 1}, "foo:"},
+		{
+			"heading level 1",
+			map[string]any{"type": "doc", "content": []any{
+				map[string]any{"type": "heading", "attrs": map[string]any{"level": float64(1)}},
+			}},
+			"content[0].attrs.level",
+		},
+		{
+			"unsupported block",
+			map[string]any{"type": "doc", "content": []any{
+				map[string]any{"type": "codeBlock"},
+			}},
+			"content[0].type",
+		},
+		{
+			"unsupported mark",
+			map[string]any{"type": "doc", "content": []any{
+				map[string]any{"type": "paragraph", "content": []any{
+					map[string]any{"type": "text", "text": "x", "marks": []any{map[string]any{"type": "underline"}}},
+				}},
+			}},
+			"content[0].content[0].marks[0].type",
+		},
+		{
+			"javascript href",
+			map[string]any{"type": "doc", "content": []any{
+				map[string]any{"type": "paragraph", "content": []any{
+					map[string]any{"type": "text", "text": "x", "marks": []any{
+						map[string]any{"type": "link", "attrs": map[string]any{"href": "javascript:alert(1)"}},
+					}},
+				}},
+			}},
+			"content[0].content[0].marks[0].attrs.href",
+		},
+		{
+			"extra link attr",
+			map[string]any{"type": "doc", "content": []any{
+				map[string]any{"type": "paragraph", "content": []any{
+					map[string]any{"type": "text", "text": "x", "marks": []any{
+						map[string]any{"type": "link", "attrs": map[string]any{"href": "/ok", "target": "_blank"}},
+					}},
+				}},
+			}},
+			"target",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := Validate(tc.doc)
+			if err == nil {
+				t.Fatalf("Validate succeeded, want error containing %q", tc.wantPath)
+			}
+			if !strings.Contains(err.Error(), tc.wantPath) {
+				t.Fatalf("Validate error = %q, want substring %q", err.Error(), tc.wantPath)
+			}
+		})
+	}
+}
+
+func TestValidHref(t *testing.T) {
+	cases := []struct {
+		href string
+		want bool
+	}{
+		{"https://example.com/path", true},
+		{"http://example.com", true},
+		{"/about", true},
+		{"#section-1", true},
+		{"//evil.com", false},
+		{"javascript:alert(1)", false},
+		{"mailto:a@b.com", false},
+		{"https://example.com/a b", false},
+		{"https://example.com/%ZZ", false},
+		{"", false},
+	}
+	for _, tc := range cases {
+		if got := ValidHref(tc.href); got != tc.want {
+			t.Errorf("ValidHref(%q) = %v, want %v", tc.href, got, tc.want)
+		}
+	}
+}
