@@ -1,6 +1,6 @@
 ---
 title: "Editorial workflow"
-description: "7 of 13 done."
+description: "9 of 13 done."
 weight: 50
 stage: "2"
 ---
@@ -13,9 +13,9 @@ stage: "2"
 - [x] Revision history on every write
 - [x] Restore an earlier revision (recorded as a new revision)
 - [x] Discard changes made after the last publication
-- [ ] First and last publication times on each record, as RFC 3339 timestamps
+- [x] First and last publication times on each record, as RFC 3339 timestamps
 - [x] Retention limit for revisions that keeps the latest publication
-- [ ] Optimistic concurrency: refuse a save over a newer version
+- [x] Optimistic concurrency: refuse a save over a newer version
 - [ ] Approval step before publication
 - [ ] Soft delete (trash) with a retention period
 - [x] Audit log of who changed what (roles, accounts, grants, field rules, tokens, failed and rate-limited sign-ins; read at GET /api/v1/audit)

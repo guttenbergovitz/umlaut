@@ -1,6 +1,6 @@
 ---
 title: "Media"
-description: "7 of 12 done."
+description: "8 of 12 done."
 weight: 40
 stage: "2"
 ---
@@ -16,7 +16,7 @@ stage: "2"
 - [x] Editor preview with focal point and crop controls, file facts and public URL (ADR 0029)
 - [x] Read-only file fields in the media editor, and submit-on-choice upload (ADR 0029)
 - [ ] Low-quality placeholder preset
-- [ ] File and image fields that reference the library
+- [x] File and image fields that reference the library
 - [ ] Inline upload and picker inside editorial fields
 - [ ] Downloadable documents
 - [ ] Private storage for uploads from public forms
