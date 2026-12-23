@@ -194,6 +194,13 @@ func (s *Store) item(rec content.Record) (map[string]types.AttributeValue, error
 	if rec.DeletedAt != nil {
 		out["deleted_at"] = sval(rec.DeletedAt.UTC().Format(time.RFC3339Nano))
 	}
+	if len(rec.Translations) > 0 {
+		tr, err := json.Marshal(rec.Translations)
+		if err != nil {
+			return nil, fmt.Errorf("encode translations of %s: %w", rec.ID, err)
+		}
+		out["translations"] = sval(string(tr))
+	}
 	if rec.Live != nil {
 		live, err := json.Marshal(rec.Live)
 		if err != nil {
@@ -565,6 +572,11 @@ func decode(it map[string]types.AttributeValue, typ string) (content.Record, err
 	if live := attrS(it, "live"); live != "" {
 		if err := json.Unmarshal([]byte(live), &rec.Live); err != nil {
 			return content.Record{}, fmt.Errorf("decode live version of %s: %w", id, err)
+		}
+	}
+	if tr := attrS(it, "translations"); tr != "" {
+		if err := json.Unmarshal([]byte(tr), &rec.Translations); err != nil {
+			return content.Record{}, fmt.Errorf("decode translations of %s: %w", id, err)
 		}
 	}
 	return rec, nil
