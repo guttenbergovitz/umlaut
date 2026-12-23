@@ -1,11 +1,13 @@
 # Feature list for full parity
 
-Scope: full parity (ADR 0009). Each line is one feature. `[x]` means it works in umlaut
+Scope: the AWS-first direction (ADR 0051), not full parity with the reference CMS. Each line is one feature. `[x]` means it works in umlaut
 today with tests; `[ ]` means it does not exist yet. Phases are in `parity.md` history only;
 the order of work is set when items are turned into issues.
 
 The list is built from the decisions and features the reference CMS already has. Each
 item is refined with its acceptance criteria before work starts.
+
+Not planned under ADR 0051: GraphQL, full-text search over records and translations, and arbitrary filtering of records. Lists use declared access patterns instead.
 
 ## 1. Content model
 
@@ -116,14 +118,12 @@ item is refined with its acceptance criteria before work starts.
 
 ## 7. Delivery
 
-- [ ] GraphQL API: reads, lists and mutations
 - [ ] REST API: lists, reads, writes and publish
 - [ ] Published OpenAPI 3.1 description, with generated client types
 - [ ] Relation expansion in REST
 - [ ] Errors in the problem-detail format (RFC 9457) with field paths
 - [ ] Sane API defaults and RFC 3339 timestamps everywhere
 - [x] Filter, sort and paging on list reads (REST, next cursor)
-- [ ] List paging that reports has_next and grouped list options in GraphQL
 - [ ] Explicit publish contract; partial updates; field visibility rules
 - [ ] Public content queries with a shared typed interface
 - [ ] Query public content by inverse reference
@@ -134,7 +134,6 @@ item is refined with its acceptance criteria before work starts.
 ## 8. Integrations and operations
 
 - [ ] Webhooks on content events, signed, with delivery history for administrators
-- [ ] Full-text search over records and translations
 - [ ] Storage backends: SQLite, PostgreSQL, MariaDB
 - [ ] Optional object storage for media
 - [ ] Optional Git-backed content layer

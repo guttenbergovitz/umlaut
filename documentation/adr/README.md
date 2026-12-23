@@ -27,7 +27,7 @@ Routine implementation choices do not need one.
 | 0006 | A single admin token for the proof of concept | Accepted |
 | 0007 | SQLite driver for the durable store | Accepted |
 | 0008 | Multiple storage backends behind one repository contract | Proposed |
-| 0009 | Product scope is full parity with the reference CMS | Accepted |
+| 0009 | Product scope is full parity with the reference CMS | Superseded in part by 0051 |
 | 0012 | Users, roles and permissions | Accepted |
 | 0013 | Browser sessions and CSRF protection | Proposed |
 | 0014 | Singleton types | Accepted |
@@ -66,3 +66,4 @@ Routine implementation choices do not need one.
 | 0048 | Password reset and TOTP sign-in | Accepted |
 | 0049 | API standards alignment | Accepted |
 | 0050 | Published snapshot | Accepted |
+| 0051 | AWS-first serverless positioning | Accepted |
