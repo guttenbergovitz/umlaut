@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.13.0
+
+Wires DynamoDB, S3 media storage, and DynamoDB-backed OIDC flow state into `umlaut serve`, and syncs
+the parity checklist with recent releases (`63 / 112`, `56%`).
+
+### Added
+
+- `cmd/umlaut serve` flags `--dynamodb-prefix` (mutually exclusive with `--db`) and
+  `--dynamodb-ensure-tables`, automatically wiring `oidc.WithFlowStore(dynamostore.NewFlowStore(...))`
+  when DynamoDB mode is active.
+- `UMLAUT_MEDIA_S3_BUCKET` and `UMLAUT_MEDIA_S3_PREFIX` environment variables to store media originals
+  in S3 via `internal/media/s3store`.
+
+### Changed
+
+- Synced `documentation/product/parity.md`, generated roadmap pages, `site/data/progress.yaml`, and
+  `README.md` to reflect shipped capabilities (`63 / 112`, `56%`).
+
 ## v0.12.0
 
 Adds `richtext` inside `blocks` and `group` entries, `image` and `file` media reference fields, and
