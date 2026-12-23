@@ -1,6 +1,6 @@
 ---
 title: "Integrations and operations"
-description: "0 of 15 done."
+description: "1 of 15 done."
 weight: 80
 stage: "5"
 ---
@@ -20,6 +20,6 @@ stage: "5"
 - [ ] Health endpoint
 - [ ] Documentation site with decision records
 - [ ] Second factor (TOTP) for administrators: enrol, verify, recovery codes
-- [ ] Sign-in through an external OpenID Connect provider, mapped to local roles
+- [x] Sign-in through an external OpenID Connect provider, mapped to local roles
 - [ ] Assistant settings and a draft action that creates drafts only
 - [ ] Machine-interface settings with per-token scopes

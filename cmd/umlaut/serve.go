@@ -23,6 +23,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/identity/memory"
 	"github.com/guttenbergovitz/umlaut/internal/media"
 	"github.com/guttenbergovitz/umlaut/internal/media/derive"
+	"github.com/guttenbergovitz/umlaut/internal/oidc"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"github.com/guttenbergovitz/umlaut/internal/snapshot"
 	"github.com/guttenbergovitz/umlaut/internal/store/sqlitestore"
@@ -144,7 +145,16 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		return app{}, err
 	}
 	mux := http.NewServeMux()
-	mux.Handle("/admin/", admin.New(ids, svc, proxies, admin.WithMedia(mediaSvc)))
+	ssoCfg, ssoOn, err := oidc.ConfigFromEnv(getenv)
+	if err != nil {
+		cleanup()
+		return app{}, err
+	}
+	adminOpts := []admin.Option{admin.WithMedia(mediaSvc)}
+	if ssoOn {
+		adminOpts = append(adminOpts, admin.WithSSO(oidc.New(ssoCfg)))
+	}
+	mux.Handle("/admin/", admin.New(ids, svc, proxies, adminOpts...))
 	if getenv("UMLAUT_CATALOGUE") == "1" {
 		mux.Handle("GET /dev/catalogue", catalogueHandler())
 	}

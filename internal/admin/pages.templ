@@ -14,6 +14,9 @@ templ loginPage(v loginView) {
 }
 
 templ loginForm(v loginView) {
+	if v.SSO {
+		@ui.Button(ui.ButtonProps{Label: "Sign in with single sign-on", Variant: ui.ButtonPrimary, Symbol: "login", Href: "/admin/sso/start"})
+	}
 	<form method="post" action="/admin/login">
 		@ui.TextField(ui.TextFieldProps{ID: "login", Caption: "Username", Type: "text", Value: v.Login})
 		@ui.TextField(ui.TextFieldProps{ID: "password", Caption: "Password", Type: "password"})

@@ -9,13 +9,28 @@ aliases:
 Several people edit, but not all of them should publish, or see every field. This page sets who may do what, per content type and per field. A token lets a program act within the role it was given.
 
 **Use this when** more than one person or program writes to umlaut.
-**Not here** you need single sign-on. Sign-in is by password and authenticator app for now; OIDC is planned.
+**Not here** you need a directory of users or a second login system for each program. Single sign-on is below.
 
 ## Users and sessions
 
 Users sign in to the panel with a login and password. Sessions carry a CSRF token; every form checks it. Repeated failed sign-ins are rate limited per client address. Behind a proxy, list its addresses in `UMLAUT_TRUSTED_PROXIES` so the forwarded client address counts.
 
 The first administrator comes from `UMLAUT_ADMIN_USERNAME` and `UMLAUT_ADMIN_PASSWORD`, and is created once.
+
+## Single sign-on
+
+Set `UMLAUT_OIDC_ISSUER_URL`, `UMLAUT_OIDC_CLIENT_ID`, `UMLAUT_OIDC_CLIENT_SECRET` and `UMLAUT_OIDC_REDIRECT_URL` together. Setting only some of them stops the server. The sign-in page then shows a single sign-on button. The password form stays, so you can always get in when the provider is down.
+
+An editor signs in through the provider in one of two ways:
+
+- the external identity is already linked to their account, or
+- the provider says the e-mail address is verified, and an account has that address. The link is then stored, so the next sign-in needs no e-mail.
+
+Set the address on an account with `umlaut admin set-email --db <file> --login <login> --email <address>`. A subject alone never matches an account.
+
+With `UMLAUT_OIDC_AUTO_PROVISION=true`, an unknown verified address gets a new account in `UMLAUT_OIDC_DEFAULT_ROLE`. That role cannot be `admin`; administrators are still created by hand.
+
+Anything else is refused and written to the audit log. The refusal page does not say which addresses have accounts. Second factors are the provider's job on these sign-ins.
 
 ## Roles and permissions
 

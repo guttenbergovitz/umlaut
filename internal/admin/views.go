@@ -5,4 +5,6 @@ package admin
 type loginView struct {
 	Login string
 	Error string
+	// SSO shows the single sign-on button.
+	SSO bool
 }

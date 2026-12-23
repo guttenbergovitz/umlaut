@@ -109,7 +109,7 @@ Not planned under ADR 0051: GraphQL, full-text search over records and translati
 - [x] Last active administrator cannot be disabled or demoted
 - [ ] Password reset by e-mail
 - [ ] Two-factor sign-in with a one-time code
-- [ ] Optional single sign-on through OpenID Connect, with local break-glass login
+- [x] Optional single sign-on through OpenID Connect, with local break-glass login
 - [x] Command-line tools: reset an admin password (`umlaut admin reset-password --password-stdin`)
 - [x] Create the first admin (through the serve environment, UMLAUT_ADMIN_USERNAME and UMLAUT_ADMIN_PASSWORD)
 - [ ] Command-line tools: start a new project
@@ -146,7 +146,7 @@ Not planned under ADR 0051: GraphQL, full-text search over records and translati
 - [ ] Documentation site with decision records
 
 - [ ] Second factor (TOTP) for administrators: enrol, verify, recovery codes
-- [ ] Sign-in through an external OpenID Connect provider, mapped to local roles
+- [x] Sign-in through an external OpenID Connect provider, mapped to local roles
 - [ ] Assistant settings and a draft action that creates drafts only
 - [ ] Machine-interface settings with per-token scopes
 

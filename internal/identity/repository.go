@@ -13,6 +13,16 @@ var ErrNotFound = errors.New("not found")
 // ErrLoginTaken is returned when a login is already used, ignoring case.
 var ErrLoginTaken = errors.New("login already taken")
 
+// ErrIdentityLinked means an external identity already belongs to another user.
+var ErrIdentityLinked = errors.New("external identity already linked to another user")
+
+// Link ties an external identity (OpenID Connect issuer and subject, ADR 0047) to a user.
+type Link struct {
+	Issuer  string
+	Subject string
+	UserID  string
+}
+
 // ErrRoleExists is returned when a role slug is already taken, including by a built-in role.
 var ErrRoleExists = errors.New("role already exists")
 
@@ -56,9 +66,11 @@ type User struct {
 	Login        string
 	DisplayName  string
 	PasswordHash string
-	Role         string
-	Status       Status
-	CreatedAt    time.Time
+	// Email is the lower-case address used to link an external identity (ADR 0047). Empty when unset.
+	Email     string
+	Role      string
+	Status    Status
+	CreatedAt time.Time
 
 	// bridge marks the static administrator token's actor (see StaticAdmin).
 	bridge bool
@@ -94,6 +106,13 @@ type Repository interface {
 	GetUserByLogin(ctx context.Context, login string) (User, error)
 	// ListUsers returns every user, ordered by login.
 	ListUsers(ctx context.Context) ([]User, error)
+	// UserByEmail returns the user with this e-mail address, ignoring case, or ErrNotFound.
+	UserByEmail(ctx context.Context, email string) (User, error)
+	// LinkIdentity links an external identity (issuer and subject) to a user. It returns ErrIdentityLinked when
+	// the identity already belongs to another user.
+	LinkIdentity(ctx context.Context, l Link) error
+	// UserByIdentity returns the user linked to an external identity, or ErrNotFound.
+	UserByIdentity(ctx context.Context, issuer, subject string) (User, error)
 	// CreateToken stores a token for a user, assigns its ID and returns the stored copy.
 	CreateToken(ctx context.Context, t Token) (Token, error)
 	// TokenByHash returns the token with this digest, revoked or not, or ErrNotFound.

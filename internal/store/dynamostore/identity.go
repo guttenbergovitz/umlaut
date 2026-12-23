@@ -718,3 +718,68 @@ func randomID() string {
 	}
 	return id
 }
+
+// --- external identity links (ADR 0047) ---
+
+// linkKey is the sort key of a link: the issuer and subject, separated by a newline no issuer contains.
+func linkKey(issuer, subject string) string { return issuer + "\n" + subject }
+
+// UserByEmail scans the user documents. Accounts are few and this runs only at sign-in through the
+// provider, so an index is not worth its write cost yet.
+func (s *IdentityStore) UserByEmail(ctx context.Context, email string) (identity.User, error) {
+	if email == "" {
+		return identity.User{}, identity.ErrNotFound
+	}
+	users, err := s.ListUsers(ctx)
+	if err != nil {
+		return identity.User{}, err
+	}
+	for _, u := range users {
+		if strings.EqualFold(u.Email, email) {
+			return u, nil
+		}
+	}
+	return identity.User{}, identity.ErrNotFound
+}
+
+// LinkIdentity writes the link in one conditional put. A link that already points at this user is kept.
+func (s *IdentityStore) LinkIdentity(ctx context.Context, l identity.Link) error {
+	if _, err := s.GetUser(ctx, l.UserID); err != nil {
+		return err
+	}
+	w := s.plainWrite("link", linkKey(l.Issuer, l.Subject), map[string]types.AttributeValue{"uid": sval(l.UserID)})
+	w.Put.ConditionExpression = str("attribute_not_exists(sk)")
+	if err := s.transact(ctx, w); err != nil {
+		if !transactionFailed(err, 0) {
+			return fmt.Errorf("link identity: %w", err)
+		}
+		owner, err := s.linkOwner(ctx, l.Issuer, l.Subject)
+		if err != nil {
+			return err
+		}
+		if owner != l.UserID {
+			return identity.ErrIdentityLinked
+		}
+	}
+	return nil
+}
+
+func (s *IdentityStore) linkOwner(ctx context.Context, issuer, subject string) (string, error) {
+	res, err := s.api.GetItem(ctx, &dynamodb.GetItemInput{TableName: str(s.table), Key: keyOf("link", linkKey(issuer, subject))})
+	if err != nil {
+		return "", fmt.Errorf("get link: %w", err)
+	}
+	if res.Item == nil {
+		return "", identity.ErrNotFound
+	}
+	return attrS(res.Item, "uid"), nil
+}
+
+// UserByIdentity returns the user behind a linked identity.
+func (s *IdentityStore) UserByIdentity(ctx context.Context, issuer, subject string) (identity.User, error) {
+	owner, err := s.linkOwner(ctx, issuer, subject)
+	if err != nil {
+		return identity.User{}, err
+	}
+	return s.GetUser(ctx, owner)
+}

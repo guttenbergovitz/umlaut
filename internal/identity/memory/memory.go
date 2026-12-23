@@ -20,6 +20,7 @@ type Repo struct {
 	codes    map[string]map[string]bool // user ID -> recovery digest -> used
 	users    map[string]identity.User
 	logins   map[string]string // lower-case login -> user ID
+	links    map[string]string // issuer + NUL + subject -> user ID
 	tokens   map[string]identity.Token
 	byHash   map[string]string // digest -> token ID
 	roles    map[string]identity.Role
@@ -36,6 +37,7 @@ func New() *Repo {
 		totp:     map[string]identity.TOTPCredential{},
 		codes:    map[string]map[string]bool{},
 		logins:   map[string]string{},
+		links:    map[string]string{},
 		tokens:   map[string]identity.Token{},
 		byHash:   map[string]string{},
 		roles:    map[string]identity.Role{},
@@ -162,6 +164,44 @@ func (r *Repo) GetUser(_ context.Context, id string) (identity.User, error) {
 		return identity.User{}, identity.ErrNotFound
 	}
 	return u, nil
+}
+
+func (r *Repo) UserByEmail(_ context.Context, email string) (identity.User, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if email == "" {
+		return identity.User{}, identity.ErrNotFound
+	}
+	for _, u := range r.users {
+		if strings.EqualFold(u.Email, email) {
+			return u, nil
+		}
+	}
+	return identity.User{}, identity.ErrNotFound
+}
+
+func (r *Repo) LinkIdentity(_ context.Context, l identity.Link) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.users[l.UserID]; !ok {
+		return identity.ErrNotFound
+	}
+	key := l.Issuer + "\x00" + l.Subject
+	if owner, ok := r.links[key]; ok && owner != l.UserID {
+		return identity.ErrIdentityLinked
+	}
+	r.links[key] = l.UserID
+	return nil
+}
+
+func (r *Repo) UserByIdentity(_ context.Context, issuer, subject string) (identity.User, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	id, ok := r.links[issuer+"\x00"+subject]
+	if !ok {
+		return identity.User{}, identity.ErrNotFound
+	}
+	return r.users[id], nil
 }
 
 func (r *Repo) GetUserByLogin(_ context.Context, login string) (identity.User, error) {

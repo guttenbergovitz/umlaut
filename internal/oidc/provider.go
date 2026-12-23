@@ -1,0 +1,210 @@
+package oidc
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"strconv"
+	"sync"
+	"time"
+
+	gooidc "github.com/coreos/go-oidc/v3/oidc"
+	"golang.org/x/oauth2"
+
+	"github.com/guttenbergovitz/umlaut/internal/identity"
+)
+
+// Refusals. Callers show a generic message; the reason goes to the log only.
+var (
+	ErrInvalidState = errors.New("sign-in state is unknown, used or expired")
+	ErrInvalidNonce = errors.New("ID token nonce does not match the sign-in")
+	ErrTooManyFlows = errors.New("too many sign-ins are pending; try again shortly")
+)
+
+// flowTTL bounds how long a user has to finish the provider's sign-in page.
+const flowTTL = 10 * time.Minute
+
+// maxFlows bounds memory for sign-ins that are started and never finished.
+const maxFlows = 10000
+
+// Identity is what a verified ID token says about the user.
+type Identity struct {
+	Issuer        string
+	Subject       string
+	Email         string
+	EmailVerified bool
+}
+
+// Provider runs the authorisation code flow with PKCE (S256), a server-side state and nonce, and verified
+// ID tokens (ADR 0047). Discovery is lazy: a provider that is down blocks SSO only, not the server.
+type Provider struct {
+	cfg    Config
+	now    func() time.Time
+	client func(context.Context) context.Context
+
+	mu    sync.Mutex
+	prov  *gooidc.Provider
+	flows *flowStore
+}
+
+// New returns a provider for cfg. It makes no network call.
+func New(cfg Config) *Provider {
+	return &Provider{cfg: cfg, now: time.Now, client: func(ctx context.Context) context.Context { return ctx }, flows: newFlowStore()}
+}
+
+// Policy returns how external sign-ins create accounts.
+func (p *Provider) Policy() identity.SSOPolicy { return p.cfg.Policy }
+
+// ensure runs discovery once it succeeds. A failure is retried on the next call.
+func (p *Provider) ensure(ctx context.Context) (*gooidc.Provider, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.prov != nil {
+		return p.prov, nil
+	}
+	prov, err := gooidc.NewProvider(p.client(ctx), p.cfg.Issuer)
+	if err != nil {
+		return nil, fmt.Errorf("discover %s: %w", p.cfg.Issuer, err)
+	}
+	p.prov = prov
+	return prov, nil
+}
+
+func (p *Provider) oauth(prov *gooidc.Provider) *oauth2.Config {
+	return &oauth2.Config{
+		ClientID:     p.cfg.ClientID,
+		ClientSecret: p.cfg.ClientSecret,
+		RedirectURL:  p.cfg.RedirectURL,
+		Endpoint:     prov.Endpoint(),
+		Scopes:       []string{gooidc.ScopeOpenID, "email"},
+	}
+}
+
+// Begin starts a sign-in and returns the provider's authorisation URL.
+func (p *Provider) Begin(ctx context.Context) (string, error) {
+	prov, err := p.ensure(ctx)
+	if err != nil {
+		return "", err
+	}
+	state, err := randomString()
+	if err != nil {
+		return "", err
+	}
+	nonce, err := randomString()
+	if err != nil {
+		return "", err
+	}
+	verifier := oauth2.GenerateVerifier()
+	if err := p.flows.put(p.now(), state, flow{nonce: nonce, verifier: verifier}); err != nil {
+		return "", err
+	}
+	return p.oauth(prov).AuthCodeURL(state,
+		oauth2.S256ChallengeOption(verifier),
+		oauth2.SetAuthURLParam("nonce", nonce),
+	), nil
+}
+
+// Complete finishes a sign-in: it takes the state (single use), exchanges the code, and verifies the ID
+// token's signature, issuer, audience, expiry and nonce.
+func (p *Provider) Complete(ctx context.Context, state, code string) (Identity, error) {
+	f, err := p.flows.take(p.now(), state)
+	if err != nil {
+		return Identity{}, err
+	}
+	prov, err := p.ensure(ctx)
+	if err != nil {
+		return Identity{}, err
+	}
+	tok, err := p.oauth(prov).Exchange(p.client(ctx), code, oauth2.VerifierOption(f.verifier))
+	if err != nil {
+		return Identity{}, fmt.Errorf("exchange code: %w", err)
+	}
+	raw, ok := tok.Extra("id_token").(string)
+	if !ok {
+		return Identity{}, errors.New("token response has no ID token")
+	}
+	verifier := prov.Verifier(&gooidc.Config{ClientID: p.cfg.ClientID, Now: p.now})
+	idTok, err := verifier.Verify(p.client(ctx), raw)
+	if err != nil {
+		return Identity{}, fmt.Errorf("verify ID token: %w", err)
+	}
+	if idTok.Nonce != f.nonce {
+		return Identity{}, ErrInvalidNonce
+	}
+	var claims struct {
+		Email         string `json:"email"`
+		EmailVerified any    `json:"email_verified"`
+	}
+	if err := idTok.Claims(&claims); err != nil {
+		return Identity{}, fmt.Errorf("read claims: %w", err)
+	}
+	return Identity{
+		Issuer:        idTok.Issuer,
+		Subject:       idTok.Subject,
+		Email:         claims.Email,
+		EmailVerified: verified(claims.EmailVerified),
+	}, nil
+}
+
+// verified accepts the boolean some providers send and the string others send.
+func verified(v any) bool {
+	switch t := v.(type) {
+	case bool:
+		return t
+	case string:
+		b, err := strconv.ParseBool(t)
+		return err == nil && b
+	}
+	return false
+}
+
+type flow struct {
+	nonce    string
+	verifier string
+	expires  time.Time
+}
+
+// flowStore holds pending sign-ins. A state is taken once and never reused.
+type flowStore struct {
+	mu    sync.Mutex
+	flows map[string]flow
+}
+
+func newFlowStore() *flowStore { return &flowStore{flows: map[string]flow{}} }
+
+func (s *flowStore) put(now time.Time, state string, f flow) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for k, v := range s.flows {
+		if now.After(v.expires) {
+			delete(s.flows, k)
+		}
+	}
+	if len(s.flows) >= maxFlows {
+		return ErrTooManyFlows
+	}
+	f.expires = now.Add(flowTTL)
+	s.flows[state] = f
+	return nil
+}
+
+func (s *flowStore) take(now time.Time, state string) (flow, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f, ok := s.flows[state]
+	delete(s.flows, state)
+	if !ok || now.After(f.expires) {
+		return flow{}, ErrInvalidState
+	}
+	return f, nil
+}
+
+func randomString() (string, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", fmt.Errorf("random: %w", err)
+	}
+	return base64.RawURLEncoding.EncodeToString(b), nil
+}

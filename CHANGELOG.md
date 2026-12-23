@@ -31,6 +31,11 @@ Lists read through declared access patterns (ADR 0052). This is a breaking chang
 - `access_patterns` and `list` in the content model: up to three patterns per collection, each an equality
   filter or a single sort on indexable fields, and the page size and shown fields of a list.
 
+- Optional single sign-on through OpenID Connect (ADR 0047): authorisation code with PKCE, server-side state
+  and nonce, verified ID tokens, and linking by a verified e-mail address. Configured with the
+  `UMLAUT_OIDC_*` variables; the password sign-in stays available. Auto-provisioning is off by default and
+  never creates an administrator. Set addresses with `umlaut admin set-email`.
+
 ### Fixed
 
 - Slug claims are stored with their record in one transaction. Before, a record was written and then its claims,
