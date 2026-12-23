@@ -129,7 +129,10 @@ a read no index serves, record round trip, not-found errors, slug claims, and th
 Not verified: AWS itself, read and write units, and the eventual consistency of index reads, which LocalStack
 does not reproduce.
 
-Not in the spike: singletons and revisions. Those return `errNotInSpike`.
+Singletons and revisions are on DynamoDB too. Revisions are items in the collection's table; the sequence
+counter is one item per record, advanced atomically; a record write and its revision are one transaction.
+The shared content contract (`Run`, `RunSingleton`, `RunDelete`) passes on LocalStack. Pruning to the
+retention bound runs after the write, so a failure there leaves one extra revision, never a lost one.
 
 Decisions:
 
