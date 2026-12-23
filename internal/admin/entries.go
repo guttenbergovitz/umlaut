@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"encoding/json"
 	"errors"
 	"maps"
 	"net/url"
@@ -219,6 +220,10 @@ func rawValue(kind schema.FieldType, v any) string {
 			if t, err := time.Parse(time.RFC3339, s); err == nil {
 				return t.UTC().Format(datetimeLocal)
 			}
+		}
+	case schema.RichText:
+		if b, err := json.Marshal(v); err == nil {
+			return string(b)
 		}
 	default:
 		if s, ok := v.(string); ok {

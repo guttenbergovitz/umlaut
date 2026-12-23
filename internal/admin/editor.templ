@@ -81,7 +81,36 @@ templ editorInput(f editorField) {
 		@ui.SelectField(ui.SelectFieldProps{ID: f.Name, Caption: f.Caption, Value: f.Value, Options: f.Options, Errors: f.Errors})
 	} else if f.Kind == schema.Textarea {
 		@ui.TextAreaField(ui.TextAreaFieldProps{ID: f.Name, Caption: f.Caption, Value: f.Value, Errors: f.Errors, ReadOnly: f.ReadOnly})
+	} else if f.Kind == schema.RichText {
+		@richTextField(f)
 	} else {
 		@ui.TextField(ui.TextFieldProps{ID: f.Name, Caption: f.Caption, Type: f.InputType, Value: f.Value, Errors: f.Errors, ReadOnly: f.ReadOnly})
 	}
+}
+
+templ richTextField(f editorField) {
+	<div class="field" data-richtext-editor>
+		<label for={ f.Name }>{ f.Caption }</label>
+		if !f.ReadOnly {
+			<div class="richtext-toolbar" role="toolbar" aria-label={ f.Caption + " formatting" }>
+				<button type="button" data-rt-action="bold">B</button>
+				<button type="button" data-rt-action="italic">I</button>
+				<button type="button" data-rt-action="h2">H2</button>
+				<button type="button" data-rt-action="h3">H3</button>
+				<button type="button" data-rt-action="h4">H4</button>
+				<button type="button" data-rt-action="bulletList">List</button>
+				<button type="button" data-rt-action="orderedList">1. List</button>
+				<button type="button" data-rt-action="blockquote">Quote</button>
+				<button type="button" data-rt-action="link">Link</button>
+			</div>
+			<div class="richtext-surface" data-richtext-surface></div>
+			<textarea id={ f.Name } name={ f.Name } hidden>{ f.Value }</textarea>
+			<script type="module" src="/admin/assets/richtext.js"></script>
+		} else {
+			<textarea id={ f.Name } name={ f.Name } readonly>{ f.Value }</textarea>
+		}
+		for _, msg := range f.Errors {
+			<p class="field-error">{ msg }</p>
+		}
+	</div>
 }

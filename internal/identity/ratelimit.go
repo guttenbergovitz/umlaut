@@ -1,9 +1,19 @@
 package identity
 
 import (
+	"context"
 	"sync"
 	"time"
 )
+
+// RateLimitStore persists sliding-window failure timestamps per key so sign-in and bearer limits
+// can be shared across multiple processes or Lambda instances (ADR 0051).
+// Implementations must be safe for concurrent use.
+type RateLimitStore interface {
+	Blocked(ctx context.Context, keys ...string) (time.Duration, bool, error)
+	RecordFailure(ctx context.Context, keys ...string) error
+	Clear(ctx context.Context, key string) error
+}
 
 // Limiter counts failed sign-ins in a sliding window per key (ADR 0012).
 // A key is blocked once it holds max failures inside the window. Callers pass both the

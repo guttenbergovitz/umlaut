@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/guttenbergovitz/umlaut/internal/richtext"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
 
@@ -323,7 +324,9 @@ func (s *Service) Delete(ctx context.Context, typ, id string) error {
 		coll := s.model.Collections[cname]
 		for _, fname := range slices.Sorted(maps.Keys(coll.Fields)) {
 			f := coll.Fields[fname]
-			if f.Type != schema.Relation || f.To != typ {
+			isRel := f.Type == schema.Relation && f.To == typ
+			isRT := typ == schema.MediaType && f.Type == schema.RichText
+			if !isRel && !isRT {
 				continue
 			}
 			recs, err := s.repo.List(ctx, cname)
@@ -334,7 +337,7 @@ func (s *Service) Delete(ctx context.Context, typ, id string) error {
 				if cname == typ && rec.ID == id {
 					continue
 				}
-				if refersTo(rec.Data[fname], id) {
+				if (isRel && refersTo(rec.Data[fname], id)) || (isRT && slices.Contains(richtext.MediaIDs(rec.Data[fname]), id)) {
 					return &ReferencedError{Type: cname, ID: rec.ID, Field: fname}
 				}
 			}

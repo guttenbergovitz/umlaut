@@ -16,6 +16,8 @@ import (
 	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/guttenbergovitz/umlaut/internal/richtext"
 )
 
 // FieldType names the kind of value a field holds.
@@ -36,6 +38,8 @@ const (
 	Group FieldType = "group"
 	// Blocks holds a list of entries; each names its block with "type" and follows that block's fields.
 	Blocks FieldType = "blocks"
+	// RichText holds a validated ProseMirror JSON document tree (ADR 0030).
+	RichText FieldType = "richtext"
 )
 
 // slugPattern allows lowercase words joined by single hyphens.
@@ -79,6 +83,8 @@ type Collection struct {
 	Label string `yaml:"label"`
 	// Singleton types hold at most one record (ADR 0014).
 	Singleton bool `yaml:"singleton"`
+	// SEO adds the standard search-engine metadata fields (ADR 0053).
+	SEO bool `yaml:"seo"`
 	// AccessPatterns are the reads a list may name (ADR 0052). The implicit pattern "all" always exists.
 	AccessPatterns []AccessPattern `yaml:"access_patterns"`
 	// List bounds the list reads of this collection (ADR 0052).
@@ -115,7 +121,14 @@ func Load(data []byte) (*Model, error) {
 	}
 	// Names are visited in order so that the same bad model always reports the same first error.
 	for _, cname := range slices.Sorted(maps.Keys(model.Collections)) {
-		if err := checkCollection(&model, cname, model.Collections[cname]); err != nil {
+		c := model.Collections[cname]
+		if c.SEO {
+			if err := applySEOPreset(cname, &c); err != nil {
+				return nil, err
+			}
+			model.Collections[cname] = c
+		}
+		if err := checkCollection(&model, cname, c); err != nil {
 			return nil, err
 		}
 	}
@@ -152,6 +165,30 @@ func builtinMedia() Collection {
 		"width":    {Type: Number},
 		"height":   {Type: Number},
 	}}
+}
+
+// seoPresetFields are the optional metadata fields added when a collection declares seo: true.
+func seoPresetFields() map[string]Field {
+	return map[string]Field{
+		"seo_title":       {Type: Text, MaxLength: 70},
+		"seo_description": {Type: Textarea, MaxLength: 160},
+		"seo_canonical":   {Type: Text, MaxLength: 2048},
+		"seo_noindex":     {Type: Boolean},
+	}
+}
+
+func applySEOPreset(cname string, c *Collection) error {
+	if c.Fields == nil {
+		c.Fields = map[string]Field{}
+	}
+	preset := seoPresetFields()
+	for _, name := range slices.Sorted(maps.Keys(preset)) {
+		if _, exists := c.Fields[name]; exists {
+			return fmt.Errorf("collection %q: field %q collides with seo preset", cname, name)
+		}
+		c.Fields[name] = preset[name]
+	}
+	return nil
 }
 
 func checkCollection(model *Model, cname string, c Collection) error {
@@ -220,7 +257,7 @@ func checkField(model *Model, cname string, c Collection, fname string, f Field)
 // select options, a slug's source, a relation's target.
 func checkFieldType(model *Model, cname string, c Collection, fname string, f Field) error {
 	switch f.Type {
-	case Text, Textarea, Number, Boolean, Date, Datetime:
+	case Text, Textarea, Number, Boolean, Date, Datetime, RichText:
 		return nil
 	case Blocks:
 		return checkBlocks(cname, fname, f)
@@ -387,6 +424,10 @@ func checkValue(f Field, v any) string {
 		}
 		if f.MaxLength > 0 && len(s) > f.MaxLength {
 			return fmt.Sprintf("is longer than %d characters", f.MaxLength)
+		}
+	case RichText:
+		if err := richtext.Validate(v); err != nil {
+			return err.Error()
 		}
 	}
 	return ""
