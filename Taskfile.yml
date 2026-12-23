@@ -68,6 +68,11 @@ tasks:
       - curl -sf http://localhost:4566/_localstack/health >/dev/null
       - AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-east-1 aws --endpoint-url=http://localhost:4566 s3 ls
 
+  dev:test-s3:
+    desc: Run the S3 media store tests against LocalStack (task dev:up first)
+    cmds:
+      - UMLAUT_S3_ENDPOINT=http://127.0.0.1:4566 go test -count=1 -v ./internal/media/s3store/
+
   dev:test-dynamo:
     desc: Run the DynamoDB spike tests against LocalStack (task dev:up first)
     cmds:
