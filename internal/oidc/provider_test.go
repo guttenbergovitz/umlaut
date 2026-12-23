@@ -281,3 +281,47 @@ func TestEnsure_DoesNotHoldLockDuringDiscovery(t *testing.T) {
 		t.Fatal("p.mu was held while waiting for OIDC discovery HTTP call")
 	}
 }
+
+func TestWithFlowStore_SharesStateAcrossProviders(t *testing.T) {
+	const issuer = "https://idp.example.test"
+	rt := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		body := `{"issuer":"` + issuer + `","authorization_endpoint":"` + issuer + `/a","token_endpoint":"` + issuer + `/t","jwks_uri":"` + issuer + `/j"}`
+		rec := httptest.NewRecorder()
+		rec.Header().Set("Content-Type", "application/json")
+		_, _ = rec.WriteString(body)
+		return rec.Result(), nil
+	})
+	shared := newFlowStore()
+	cfg := Config{Issuer: issuer, ClientID: "c", ClientSecret: "s", RedirectURL: "http://127.0.0.1/cb"}
+	newProv := func() *Provider {
+		p := New(cfg, WithFlowStore(shared))
+		p.client = func(ctx context.Context) context.Context {
+			return gooidc.ClientContext(ctx, &http.Client{Transport: rt})
+		}
+		return p
+	}
+
+	p1, p2 := newProv(), newProv()
+	rawURL, err := p1.Begin(context.Background())
+	if err != nil {
+		t.Fatalf("p1.Begin error = %v", err)
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := u.Query().Get("state")
+	if state == "" {
+		t.Fatal("missing state in authorisation URL")
+	}
+	got, err := p2.flows.Take(context.Background(), time.Now(), state)
+	if err != nil {
+		t.Fatalf("p2 Take error = %v", err)
+	}
+	if got.Nonce != u.Query().Get("nonce") || got.Verifier == "" {
+		t.Fatalf("shared flow = %+v", got)
+	}
+	if _, err := p1.flows.Take(context.Background(), time.Now(), state); !errors.Is(err, ErrInvalidState) {
+		t.Fatalf("replayed Take error = %v, want ErrInvalidState", err)
+	}
+}
