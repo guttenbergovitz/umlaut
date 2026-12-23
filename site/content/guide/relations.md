@@ -1,8 +1,13 @@
 ---
 title: "Relations"
-description: "Link records to other records, choose them with a search picker and create them inline."
+description: "Link records to other records with a picker that finds them by ID, and filter the choices."
 weight: 30
 ---
+
+Records point at other records, the way an article points at its author. The picker finds a record by its ID and offers the first 50 choices. It does not search text.
+
+**Use this when** a record belongs to, or refers to, another.
+**Not here** you need text search across records. Lists read through declared access patterns instead.
 
 A `relation` field points at records of the collection named in `to`.
 

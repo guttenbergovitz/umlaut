@@ -4,6 +4,11 @@ description: "Users, roles, permissions per content type, field rules, API token
 weight: 50
 ---
 
+Several people edit, but not all of them should publish, or see every field. This page sets who may do what, per content type and per field. A token lets a program act within the role it was given.
+
+**Use this when** more than one person or program writes to umlaut.
+**Not here** you need single sign-on. Sign-in is by password and authenticator app for now; OIDC is planned.
+
 ## Users and sessions
 
 Users sign in to the panel with a login and password. Sessions carry a CSRF token; every form checks it. Repeated failed sign-ins are rate limited per client address. Behind a proxy, list its addresses in `UMLAUT_TRUSTED_PROXIES` so the forwarded client address counts.
