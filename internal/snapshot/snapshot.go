@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -27,6 +28,7 @@ type Sink interface {
 const (
 	indexName   = "index.json"
 	manifestKey = "manifest.json"
+	llmsKey     = "llms.txt"
 )
 
 // Publisher implements content.Publisher on a Sink.
@@ -59,6 +61,11 @@ func (p *Publisher) Sync(ctx context.Context, typ string, live []content.Record)
 			return err
 		}
 		keep[key] = true
+		mdKey := typ + "/" + rec.ID + ".md"
+		if err := p.sink.Put(ctx, mdKey, formatMarkdown(typ, rec)); err != nil {
+			return err
+		}
+		keep[mdKey] = true
 		ids = append(ids, rec.ID)
 	}
 	index, err := json.Marshal(map[string]any{"type": typ, "count": len(ids), "ids": ids})
@@ -104,5 +111,45 @@ func (p *Publisher) writeManifest(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("encode manifest: %w", err)
 	}
-	return p.sink.Put(ctx, manifestKey, body)
+	if err := p.sink.Put(ctx, manifestKey, body); err != nil {
+		return err
+	}
+	return p.sink.Put(ctx, llmsKey, formatLLMsTxt(types))
+}
+
+func formatLLMsTxt(types []string) []byte {
+	var b strings.Builder
+	b.WriteString("# umlaut published content\n\n")
+	b.WriteString("Static snapshot objects generated at publish time. Each record is available as `.json` and `.md`.\n")
+	if len(types) > 0 {
+		b.WriteString("\n## Collections\n\n")
+		for _, typ := range types {
+			fmt.Fprintf(&b, "- [%s](%s/index.json)\n", typ, typ)
+		}
+	}
+	return []byte(b.String())
+}
+
+func formatMarkdown(typ string, rec content.Record) []byte {
+	var b strings.Builder
+	b.WriteString("---\n")
+	fmt.Fprintf(&b, "id: %q\n", rec.ID)
+	fmt.Fprintf(&b, "type: %q\n", typ)
+	if rec.FirstPublishedAt != nil {
+		fmt.Fprintf(&b, "first_published_at: %q\n", rec.FirstPublishedAt.UTC().Format(time.RFC3339))
+	}
+	if rec.LastPublishedAt != nil {
+		fmt.Fprintf(&b, "last_published_at: %q\n", rec.LastPublishedAt.UTC().Format(time.RFC3339))
+	}
+	b.WriteString("---\n\n")
+	if title, ok := rec.Data["title"].(string); ok && title != "" {
+		fmt.Fprintf(&b, "# %s\n\n", title)
+	}
+	for _, k := range slices.Sorted(maps.Keys(rec.Data)) {
+		if k == "title" {
+			continue
+		}
+		fmt.Fprintf(&b, "**%s:** %v\n\n", k, rec.Data[k])
+	}
+	return []byte(b.String())
 }
