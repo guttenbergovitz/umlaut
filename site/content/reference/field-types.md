@@ -21,5 +21,7 @@ These are the types the schema accepts today. The full description of each optio
 | `group` | a fixed set of fields kept together | `fields` |
 | `blocks` | an ordered list of typed entries | `blocks` (each with its own `fields`), `max_items` |
 
-Types decided but not built yet: `richtext`, `table`, `image`, `file`, `collection`, `video`, `location`.
-They appear in the [roadmap](../../roadmap/).
+Planned types not yet built: `richtext`, `image`, and `file` (see the [roadmap](../../roadmap/)).
+Under [ADR 0053](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0053-scope-trim-and-no-embedded-bbolt-cache.md),
+niche types such as `table`, `video`, and geocoded `location` are out of scope unless a concrete need
+justifies a separate ADR.
