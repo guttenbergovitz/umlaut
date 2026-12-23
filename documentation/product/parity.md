@@ -1,13 +1,18 @@
 # Feature list for full parity
 
-Scope: the AWS-first direction (ADR 0051), not full parity with the reference CMS. Each line is one feature. `[x]` means it works in umlaut
+Scope: the AWS-first direction (ADR 0051, ADR 0052, ADR 0053), not full parity with the reference CMS. Each line is one feature. `[x]` means it works in umlaut
 today with tests; `[ ]` means it does not exist yet. Phases are in `parity.md` history only;
 the order of work is set when items are turned into issues.
 
-The list is built from the decisions and features the reference CMS already has. Each
-item is refined with its acceptance criteria before work starts.
+The list is built from the decisions and features the reference CMS already has, trimmed to what
+serves landing-page estates, editorial roles, and static output. Each item is refined with its
+acceptance criteria before work starts.
 
-Not planned under ADR 0051: GraphQL, full-text search over records and translations, and arbitrary filtering of records. Lists use declared access patterns instead.
+Not planned (ADR 0051, ADR 0052, ADR 0053): GraphQL, full-text search over records and
+translations, arbitrary filtering/sorting of records, PostgreSQL and MariaDB backends, legacy public
+HTML routes (`/{type}/{id}`), complex multi-file data migrators with lease-fenced locks, full-store
+`verify` suites, embedded `bbolt` caching, and niche fields (`location` with geocoding, Mastodon
+oEmbed, complex tables, video embeds). Lists use declared access patterns instead.
 
 ## 1. Content model
 
@@ -31,7 +36,6 @@ Not planned under ADR 0051: GraphQL, full-text search over records and translati
 - [x] Slug generation from a source field (ASCII words; suffix -2, -3 on collision; explicit slugs kept)
 - [ ] Slug uniqueness, enforced by storage
 - [x] Schema change gate for breaking changes
-- [ ] Semantic schema diff and data migration
 - [ ] Schema split across several files
 - [ ] Reusable content components
 - [ ] Integration data fields and configuration constants
@@ -40,12 +44,8 @@ Not planned under ADR 0051: GraphQL, full-text search over records and translati
 ## 2. Rich content
 
 - [ ] Structured rich text, with a validated subset
-- [ ] Tables in rich text
 - [ ] Images inside rich text
-- [ ] Embeds in rich text (video, posts from allowlisted services)
 - [ ] Markdown authoring alongside structured rich text
-- [ ] Video field
-- [ ] Location field with geocoding and a map embed
 - [ ] Preset for search-engine metadata fields
 
 ## 3. Localisation
@@ -81,15 +81,11 @@ Not planned under ADR 0051: GraphQL, full-text search over records and translati
 - [ ] First and last publication times on each record, as RFC 3339 timestamps
 - [x] Retention limit for revisions that keeps the latest publication
 - [ ] Optimistic concurrency: refuse a save over a newer version
-- [ ] Scheduled publication and expiry
 - [ ] Approval step before publication
-- [ ] Scheduled revisions
 - [ ] Soft delete (trash) with a retention period
 - [x] Audit log of who changed what (roles, accounts, grants, field rules, tokens, failed and rate-limited sign-ins; read at GET /api/v1/audit)
 - [ ] Signed preview URLs so a separate frontend can show drafts
 - [ ] Navigation menus managed as content
-- [ ] Forms with submissions, including uploads
-- [ ] Browse and export form submissions
 
 ## 6. Access and administration
 
@@ -128,14 +124,15 @@ Not planned under ADR 0051: GraphQL, full-text search over records and translati
 - [ ] Public content queries with a shared typed interface
 - [ ] Query public content by inverse reference
 - [ ] Lookup by slug
-- [ ] Built-in public HTML routes with a documented transition policy
-- [ ] Machine interface for schema introspection, dry-run validation and draft authoring
+- [ ] Static `llms.txt` and Markdown output generated with the public snapshot
 
 ## 8. Integrations and operations
 
-- [ ] Webhooks on content events, signed, with delivery history for administrators
-- [ ] Storage backends: SQLite, PostgreSQL, MariaDB
-- [ ] Optional object storage for media
+- [ ] Storage backends: SQLite (default local) and DynamoDB (AWS-first serverless, ADR 0051)
+- [ ] Optional object storage for media (S3)
+- [ ] Deployable AWS serverless runtime (Lambda/IaC) wiring DynamoDB, S3 media, and snapshot publishing
+- [ ] Move in-memory OIDC flow state and sign-in rate limits out of process RAM for multi-instance Lambda
+- [ ] Measure DynamoDB RCU/WCU on real AWS before adding any in-memory TTL cache (ADR 0052, ADR 0053)
 - [ ] Optional Git-backed content layer
 - [ ] Backup and restore
 - [ ] Single executable; standalone default deployment; container image
@@ -147,15 +144,22 @@ Not planned under ADR 0051: GraphQL, full-text search over records and translati
 
 - [ ] Second factor (TOTP) for administrators: enrol, verify, recovery codes
 - [x] Sign-in through an external OpenID Connect provider, mapped to local roles
-- [ ] Assistant settings and a draft action that creates drafts only
-- [ ] Machine-interface settings with per-token scopes
 
 ## 9. Quality
 
 - [x] Shared contract tests for every storage backend in use (memory, SQLite), for records and identity
-- [ ] Shared contract tests for PostgreSQL and MariaDB (ADR 0008 not decided yet)
 - [x] Race detector in the gate
 - [ ] Shuffled test order in the gate (the task exists; not yet part of `check`)
 - [x] Vulnerability scan in the gate
 - [ ] Browser tests for the main editorial flows
 - [ ] Fuzzing for parsers and input handling
+
+## Conditional (ADR 0053 — require a separate ADR before implementation)
+
+These items are intentionally kept out of the active checklist until a concrete requirement
+triggers their own ADR:
+
+- Forms and public submissions (SMTP/SES notifications): run as a separate micro-Lambda + API Gateway rather than inside the static public plane or editor plane.
+- Webhooks on content events: publish to EventBridge/SQS rather than running a SQL outbox worker loop.
+- Scheduled publication and expiry / scheduled revisions: drive via EventBridge Scheduler rather than a background loop in the editor process.
+- MCP server and AI assistant draft actions: revisit after rich text, the snapshot contract, and the AWS runtime stabilise.

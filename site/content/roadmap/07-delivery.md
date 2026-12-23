@@ -1,6 +1,6 @@
 ---
 title: "Delivery"
-description: "0 of 12 done."
+description: "0 of 11 done."
 weight: 70
 stage: "3"
 ---
@@ -18,5 +18,4 @@ stage: "3"
 - [ ] Public content queries with a shared typed interface
 - [ ] Query public content by inverse reference
 - [ ] Lookup by slug
-- [ ] Built-in public HTML routes with a documented transition policy
-- [ ] Machine interface for schema introspection, dry-run validation and draft authoring
+- [ ] Static `llms.txt` and Markdown output generated with the public snapshot

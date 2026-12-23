@@ -1,6 +1,6 @@
 ---
 title: "Content model"
-description: "17 of 25 done."
+description: "17 of 24 done."
 weight: 10
 stage: "1"
 ---
@@ -28,7 +28,6 @@ stage: "1"
 - [x] Slug generation from a source field (ASCII words; suffix -2, -3 on collision; explicit slugs kept)
 - [ ] Slug uniqueness, enforced by storage
 - [x] Schema change gate for breaking changes
-- [ ] Semantic schema diff and data migration
 - [ ] Schema split across several files
 - [ ] Reusable content components
 - [ ] Integration data fields and configuration constants

@@ -68,3 +68,4 @@ Routine implementation choices do not need one.
 | 0050 | Published snapshot | Accepted |
 | 0051 | AWS-first serverless positioning | Accepted |
 | 0052 | Declared access patterns and list limits | Accepted |
+| 0053 | Scope trim under AWS-first positioning and no embedded bbolt cache | Accepted |
