@@ -24,6 +24,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/media"
 	"github.com/guttenbergovitz/umlaut/internal/media/derive"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
+	"github.com/guttenbergovitz/umlaut/internal/snapshot"
 	"github.com/guttenbergovitz/umlaut/internal/store/sqlitestore"
 )
 
@@ -59,6 +60,8 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	addr := fs.String("addr", "127.0.0.1:3000", "address to listen on")
 	dbPath := fs.String("db", "", "SQLite file for durable storage; empty keeps records in memory")
 	accept := fs.Bool("accept-schema-change", false, "start even when the model has breaking changes (ADR 0010)")
+	snapshotDir := fs.String("snapshot-dir", "", "write the public copy of published records to this directory")
+	snapshotS3 := fs.String("snapshot-s3", "", "write the public copy to this S3 bucket (AWS settings from the environment)")
 	if err := fs.Parse(args); err != nil {
 		return app{}, err
 	}
@@ -114,6 +117,18 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		return app{}, err
 	}
 	svc := content.NewService(model, repo)
+	sink, err := newSnapshotSink(context.Background(), *snapshotDir, *snapshotS3)
+	if err != nil {
+		cleanup()
+		return app{}, err
+	}
+	if sink != nil {
+		svc.SetPublisher(snapshot.New(sink))
+		if err = svc.SyncPublic(context.Background()); err != nil {
+			cleanup()
+			return app{}, fmt.Errorf("write public copy: %w", err)
+		}
+	}
 	conflicts, err := svc.ClaimExisting(context.Background())
 	if err != nil {
 		cleanup()
