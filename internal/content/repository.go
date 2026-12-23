@@ -59,6 +59,12 @@ type Record struct {
 	Live map[string]any
 	// CreatedBy is the ID of the user who created the record; empty when no user did.
 	CreatedBy string
+	// FirstPublishedAt is the UTC time of the record's first publication (RFC 3339 on storage/wire).
+	FirstPublishedAt *time.Time
+	// LastPublishedAt is the UTC time of the record's most recent publication (RFC 3339 on storage/wire).
+	LastPublishedAt *time.Time
+	// DeletedAt is set when the record is moved to Trash (soft delete). Nil means active.
+	DeletedAt *time.Time
 	// Claims, when not nil, are the slug claims this write sets (field -> value). Insert and Update store
 	// them in the same transaction as the record: a value another record holds refuses the whole write with a
 	// SlugClaimedError, and then nothing changes. Nil leaves the record's claims as they are. Stored records

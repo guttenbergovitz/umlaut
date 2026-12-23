@@ -230,11 +230,22 @@ func cloneData(in map[string]any) map[string]any {
 	return out
 }
 
+func cloneTimePtr(t *time.Time) *time.Time {
+	if t == nil {
+		return nil
+	}
+	v := *t
+	return &v
+}
+
 func cloneRecord(rec Record) Record {
 	rec.Data = cloneData(rec.Data)
 	if rec.Live != nil {
 		rec.Live = cloneData(rec.Live)
 	}
+	rec.FirstPublishedAt = cloneTimePtr(rec.FirstPublishedAt)
+	rec.LastPublishedAt = cloneTimePtr(rec.LastPublishedAt)
+	rec.DeletedAt = cloneTimePtr(rec.DeletedAt)
 	return rec
 }
 
