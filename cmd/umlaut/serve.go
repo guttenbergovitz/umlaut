@@ -88,6 +88,11 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 			_ = store.Close()
 			return app{}, gateErr
 		}
+		// The pattern indexes follow the model at every start (ADR 0052). Creating them is idempotent.
+		if idxErr := store.EnsureIndexes(context.Background(), model); idxErr != nil {
+			_ = store.Close()
+			return app{}, fmt.Errorf("access pattern indexes: %w", idxErr)
+		}
 		saveBaseline = commit
 		repo = store
 		idRepo = store.Identity()

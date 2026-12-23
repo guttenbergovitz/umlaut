@@ -17,6 +17,9 @@ Lists read through declared access patterns (ADR 0052). This is a breaking chang
 
 ### Added
 
+- SQLite answers a pattern read from an index on the declared fields, created at start for each pattern
+  of the model and dropped when the model no longer declares it. Pages are keyset pages, so a read does not
+  load the whole type.
 - `access_patterns` and `list` in the content model: up to three patterns per collection, each an equality
   filter or a single sort on indexable fields, and the page size and shown fields of a list.
 
