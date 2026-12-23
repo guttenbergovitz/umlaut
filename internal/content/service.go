@@ -32,6 +32,8 @@ type Service struct {
 	// writeMu serialises writes, so a reference check and the write it guards see the same
 	// records (ADR 0015). It covers one process; several processes need storage locking.
 	writeMu sync.Mutex
+	// publisher receives the public copy after a publish, unpublish or delete; nil writes none.
+	publisher Publisher
 }
 
 // ErrReferenced is returned when a record cannot be deleted because another record names it.
@@ -188,6 +190,9 @@ func (s *Service) Unpublish(ctx context.Context, typ, id string) (Record, error)
 	if err := s.repo.Update(ctx, rec); err != nil {
 		return Record{}, err
 	}
+	if err := s.syncPublic(ctx, typ); err != nil {
+		return rec, err
+	}
 	return rec, nil
 }
 
@@ -242,6 +247,9 @@ func (s *Service) Publish(ctx context.Context, typ, id string) (Record, error) {
 	rec.Live = cloneData(rec.Data)
 	if err := s.repo.Update(ctx, rec); err != nil {
 		return Record{}, err
+	}
+	if err := s.syncPublic(ctx, typ); err != nil {
+		return rec, err
 	}
 	return rec, nil
 }
@@ -336,7 +344,10 @@ func (s *Service) Delete(ctx context.Context, typ, id string) error {
 			}
 		}
 	}
-	return s.repo.Delete(ctx, typ, id)
+	if err := s.repo.Delete(ctx, typ, id); err != nil {
+		return err
+	}
+	return s.syncPublic(ctx, typ)
 }
 
 // relationIDs returns the IDs a relation value names, for a single reference or a list.
