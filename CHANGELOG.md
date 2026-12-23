@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Account page: set up a second factor. The key is shown once, a code from the app confirms it, and recovery
+  codes are shown once. The panel needs `UMLAUT_TOTP_KEY`; without it set-up is refused (ADR 0048).
+
 ## v0.8.0
 
 Accounts can require a second factor at sign-in. Guessed bearer tokens are rate limited, and two media bugs are fixed: PDFs were not served, and deleting a record left its original file on disk.
