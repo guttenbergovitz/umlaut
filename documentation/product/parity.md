@@ -123,7 +123,7 @@ Not planned under ADR 0051: GraphQL, full-text search over records and translati
 - [ ] Relation expansion in REST
 - [ ] Errors in the problem-detail format (RFC 9457) with field paths
 - [ ] Sane API defaults and RFC 3339 timestamps everywhere
-- [x] Filter, sort and paging on list reads (REST, next cursor)
+- [ ] Declared access patterns for list reads, replacing free filter and sort (ADR 0052). Cursor paging exists; the free filter and sort are to be removed
 - [ ] Explicit publish contract; partial updates; field visibility rules
 - [ ] Public content queries with a shared typed interface
 - [ ] Query public content by inverse reference

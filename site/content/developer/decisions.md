@@ -57,3 +57,4 @@ Each decision is a short record of the context, the options considered, the deci
 - [0049 API standards alignment](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0049-api-standards-alignment.md)
 - [0050 Published snapshot](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0050-published-snapshot.md)
 - [0051 AWS-first serverless positioning](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0051-aws-first-serverless-positioning.md)
+- [0052 Declared access patterns and list limits](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0052-declared-access-patterns.md)

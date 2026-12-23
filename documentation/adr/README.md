@@ -67,3 +67,4 @@ Routine implementation choices do not need one.
 | 0049 | API standards alignment | Accepted |
 | 0050 | Published snapshot | Accepted |
 | 0051 | AWS-first serverless positioning | Accepted |
+| 0052 | Declared access patterns and list limits | Accepted |
