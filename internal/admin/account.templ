@@ -4,7 +4,44 @@ import "github.com/guttenbergovitz/umlaut/internal/ui"
 
 templ accountBody(v accountView) {
 	@ui.Panel(ui.PanelProps{ID: "account-password", Title: "Change password", Body: accountPasswordForm(v)})
+	@ui.Panel(ui.PanelProps{ID: "account-second-factor", Title: "Second factor", Body: accountSecondFactor(v)})
 	@ui.Panel(ui.PanelProps{ID: "account-tokens", Title: "My tokens", Body: accountTokens(v)})
+}
+
+templ accountSecondFactor(v accountView) {
+	if v.SecondFactor == "on" {
+		<p>Your account asks for a code from your authenticator app at sign-in.</p>
+	}
+	if v.SecondFactor == "off" || v.SecondFactor == "pending" {
+		<form method="post" action="/admin/account/totp/enrol" class="account-totp-enrol">
+			<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+			@ui.Button(ui.ButtonProps{Label: "Set up second factor", Variant: ui.ButtonPrimary, Submit: true})
+		</form>
+	}
+	if v.Secret != "" {
+		<div class="new-totp" role="status">
+			<p>Add this key to your authenticator app, then enter the code it shows. The key is shown once.</p>
+			<code data-totp-secret={ v.Secret }>{ v.Secret }</code>
+			<form method="post" action="/admin/account/totp/confirm" class="account-totp-confirm">
+				<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+				@ui.TextField(ui.TextFieldProps{ID: "code", Caption: "Code from the app", Type: "text", Required: true})
+				@ui.Button(ui.ButtonProps{Label: "Confirm", Variant: ui.ButtonPrimary, Submit: true})
+			</form>
+		</div>
+	}
+	if v.SecondFactor == "pending" && v.Secret == "" && len(v.RecoveryCodes) == 0 {
+		<p>Setup is not finished. Start again to get a new key.</p>
+	}
+	if len(v.RecoveryCodes) > 0 {
+		<div class="recovery-codes" role="status">
+			<p>Save these recovery codes now. Each works once, and they are not shown again.</p>
+			<ul>
+				for _, c := range v.RecoveryCodes {
+					<li><code>{ c }</code></li>
+				}
+			</ul>
+		</div>
+	}
 }
 
 templ accountPasswordForm(v accountView) {

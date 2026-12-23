@@ -2,7 +2,9 @@ package identity
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"time"
 	"unicode/utf8"
 
 	"github.com/guttenbergovitz/umlaut/internal/identity/password"
@@ -94,4 +96,50 @@ func (s *Service) IssueOwnToken(ctx context.Context, actor User) (string, error)
 		return "", err
 	}
 	return s.IssueToken(ctx, fresh)
+}
+
+// SecondFactorState says where the caller's second factor stands.
+type SecondFactorState string
+
+const (
+	SecondFactorOff     SecondFactorState = "off"
+	SecondFactorPending SecondFactorState = "pending"
+	SecondFactorOn      SecondFactorState = "on"
+)
+
+// OwnSecondFactor reports the caller's second factor. The caller needs no extra right for it.
+func (s *Service) OwnSecondFactor(ctx context.Context, actor User) (SecondFactorState, error) {
+	fresh, err := s.ownAccount(ctx, actor)
+	if err != nil {
+		return "", err
+	}
+	cred, err := s.repo.GetTOTP(ctx, fresh.ID)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return SecondFactorOff, nil
+	case err != nil:
+		return "", err
+	case cred.Confirmed:
+		return SecondFactorOn, nil
+	default:
+		return SecondFactorPending, nil
+	}
+}
+
+// EnrolOwnTOTP starts the caller's second factor and returns its secret, shown once.
+func (s *Service) EnrolOwnTOTP(ctx context.Context, actor User) (string, error) {
+	fresh, err := s.ownAccount(ctx, actor)
+	if err != nil {
+		return "", err
+	}
+	return s.EnrolTOTP(ctx, fresh)
+}
+
+// ConfirmOwnTOTP confirms the caller's pending second factor with a code and returns the recovery codes.
+func (s *Service) ConfirmOwnTOTP(ctx context.Context, actor User, code string) ([]string, error) {
+	fresh, err := s.ownAccount(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	return s.ConfirmTOTP(ctx, fresh, code, time.Now())
 }

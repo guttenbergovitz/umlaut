@@ -13,6 +13,12 @@ import (
 type accountView struct {
 	CSRF  string
 	Alert string
+	// SecondFactor is "off", "pending" or "on".
+	SecondFactor string
+	// Secret is the second factor's key, set only in the response to a set-up request.
+	Secret string
+	// RecoveryCodes are set only in the response to a confirmation.
+	RecoveryCodes []string
 	// NewToken is set only in the response to an issue request. It is never stored or shown again.
 	NewToken string
 	Rows     []tokenRow
@@ -89,11 +95,16 @@ func (h *handler) revokeOwnToken(w http.ResponseWriter, r *http.Request) {
 
 // renderAccount shows the account page with an optional alert.
 func (h *handler) renderAccount(w http.ResponseWriter, r *http.Request, status int, alert string) {
-	h.renderAccountWith(w, r, status, alert, "")
+	h.renderAccountView(w, r, status, accountView{Alert: alert})
 }
 
 // renderAccountWith shows the account page; a non-empty newToken is shown once.
 func (h *handler) renderAccountWith(w http.ResponseWriter, r *http.Request, status int, alert, newToken string) {
+	h.renderAccountView(w, r, status, accountView{Alert: alert, NewToken: newToken})
+}
+
+// renderAccountView fills the caller's tokens and second factor into v and shows the page.
+func (h *handler) renderAccountView(w http.ResponseWriter, r *http.Request, status int, v accountView) {
 	ctx := r.Context()
 	s := sessionFrom(ctx)
 	tokens, err := h.accounts.OwnTokens(ctx, s.user)
@@ -101,7 +112,13 @@ func (h *handler) renderAccountWith(w http.ResponseWriter, r *http.Request, stat
 		h.fail(w, r, "", fmt.Errorf("own tokens: %w", err))
 		return
 	}
-	v := accountView{CSRF: s.csrf, Alert: alert, NewToken: newToken}
+	state, err := h.accounts.OwnSecondFactor(ctx, s.user)
+	if err != nil {
+		h.fail(w, r, "", fmt.Errorf("own second factor: %w", err))
+		return
+	}
+	v.CSRF = s.csrf
+	v.SecondFactor = string(state)
 	for _, tk := range tokens {
 		v.Rows = append(v.Rows, tokenRow{
 			ID:        tk.ID,
@@ -111,4 +128,52 @@ func (h *handler) renderAccountWith(w http.ResponseWriter, r *http.Request, stat
 		})
 	}
 	h.page(w, r, status, "Account", "account", accountBody(v))
+}
+
+// enrolOwnTOTP starts the caller's second factor and shows its key once, in this response only.
+func (h *handler) enrolOwnTOTP(w http.ResponseWriter, r *http.Request) {
+	s := sessionFrom(r.Context())
+	if err := h.writeForm(r, s); err != nil {
+		h.fail(w, r, "", err)
+		return
+	}
+	secret, err := h.accounts.EnrolOwnTOTP(r.Context(), s.user)
+	switch {
+	case err == nil:
+		w.Header().Set("Cache-Control", "no-store")
+		h.renderAccountView(w, r, http.StatusOK, accountView{Secret: secret})
+	case errors.Is(err, identity.ErrTOTPAlreadyOn):
+		h.renderAccount(w, r, http.StatusUnprocessableEntity, "The second factor is already on.")
+	case errors.Is(err, identity.ErrNoSecondFactorKey), errors.Is(err, identity.ErrTOTPKeyLength):
+		h.renderAccount(w, r, http.StatusUnprocessableEntity, "This server has no UMLAUT_TOTP_KEY, so a second factor cannot be set up.")
+	case errors.Is(err, identity.ErrUnauthenticated), errors.Is(err, identity.ErrForbidden):
+		h.fail(w, r, "", errNotAllowed)
+	default:
+		h.fail(w, r, "", fmt.Errorf("enrol own second factor: %w", err))
+	}
+}
+
+// confirmOwnTOTP confirms the pending second factor with a code and shows the recovery codes once.
+func (h *handler) confirmOwnTOTP(w http.ResponseWriter, r *http.Request) {
+	s := sessionFrom(r.Context())
+	if err := h.writeForm(r, s); err != nil {
+		h.fail(w, r, "", err)
+		return
+	}
+	codes, err := h.accounts.ConfirmOwnTOTP(r.Context(), s.user, r.PostForm.Get("code"))
+	switch {
+	case err == nil:
+		w.Header().Set("Cache-Control", "no-store")
+		h.renderAccountView(w, r, http.StatusOK, accountView{RecoveryCodes: codes})
+	case errors.Is(err, identity.ErrInvalidCode):
+		h.renderAccount(w, r, http.StatusUnprocessableEntity, "That code is not correct. Use the current code from your app.")
+	case errors.Is(err, identity.ErrTOTPNotEnrolled):
+		h.renderAccount(w, r, http.StatusUnprocessableEntity, "Start the setup first.")
+	case errors.Is(err, identity.ErrTOTPAlreadyOn):
+		h.renderAccount(w, r, http.StatusUnprocessableEntity, "The second factor is already on.")
+	case errors.Is(err, identity.ErrUnauthenticated), errors.Is(err, identity.ErrForbidden):
+		h.fail(w, r, "", errNotAllowed)
+	default:
+		h.fail(w, r, "", fmt.Errorf("confirm own second factor: %w", err))
+	}
 }
