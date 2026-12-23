@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -20,7 +21,7 @@ import (
 // editorKinds are the scalar field types this editor renders. Relation, group and blocks fields
 // have their own editors and are handled beside these.
 var editorKinds = map[schema.FieldType]bool{
-	schema.Text: true, schema.Textarea: true, schema.Slug: true, schema.Number: true,
+	schema.Text: true, schema.Textarea: true, schema.RichText: true, schema.Slug: true, schema.Number: true,
 	schema.Date: true, schema.Datetime: true, schema.Select: true, schema.Boolean: true,
 }
 
@@ -374,6 +375,11 @@ func typedValue(kind schema.FieldType, s string) any {
 	case schema.Datetime:
 		if t, err := time.ParseInLocation(datetimeLocal, s, time.UTC); err == nil {
 			return t.Format(time.RFC3339)
+		}
+	case schema.RichText:
+		var doc map[string]any
+		if err := json.Unmarshal([]byte(s), &doc); err == nil {
+			return doc
 		}
 	}
 	return s
