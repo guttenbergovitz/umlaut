@@ -58,6 +58,54 @@ func TestBlocks_RefusesWhatTheBlockDoesNotAllow(t *testing.T) {
 	}
 }
 
+func TestBlocks_AllowRichTextInsideBlockVariant(t *testing.T) {
+	m, err := Load([]byte(`collections:
+  pages:
+    fields:
+      title: {type: text, required: true}
+      sections:
+        type: blocks
+        repeatable: true
+        blocks:
+          prose:
+            fields:
+              body: {type: richtext, required: true}
+`))
+	if err != nil {
+		t.Fatalf("Load error = %v", err)
+	}
+	c := m.Collections["pages"]
+	ok := map[string]any{
+		"title": "Landing",
+		"sections": []any{
+			map[string]any{
+				"type": "prose",
+				"body": map[string]any{
+					"type": "doc",
+					"content": []any{
+						map[string]any{"type": "paragraph", "content": []any{map[string]any{"type": "text", "text": "Hi"}}},
+					},
+				},
+			},
+		},
+	}
+	if errs := c.Validate(ok); len(errs) != 0 {
+		t.Fatalf("valid richtext block = %v", errs)
+	}
+	bad := map[string]any{
+		"title": "Landing",
+		"sections": []any{
+			map[string]any{
+				"type": "prose",
+				"body": map[string]any{"type": "doc", "content": []any{map[string]any{"type": "script"}}},
+			},
+		},
+	}
+	if errs := c.Validate(bad); len(errs) == 0 {
+		t.Fatal("invalid richtext inside block was accepted")
+	}
+}
+
 func TestBlocks_LoadRules(t *testing.T) {
 	bad := map[string]string{
 		"blocks not repeatable": "collections:\n  a:\n    fields:\n      b: {type: blocks, blocks: {t: {fields: {n: {type: text}}}}}\n",
