@@ -3,10 +3,14 @@ package dynamostore
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
@@ -24,6 +28,20 @@ const (
 	// maxAttempts bounds the retries when a concurrent write changes a record between read and write.
 	maxAttempts = 5
 )
+
+// failedIndex is the position of the first item of a cancelled transaction whose condition failed, or -1.
+func failedIndex(err error) int {
+	var canceled *types.TransactionCanceledException
+	if !errors.As(err, &canceled) {
+		return -1
+	}
+	for i, r := range canceled.CancellationReasons {
+		if aws.ToString(r.Code) == "ConditionalCheckFailed" {
+			return i
+		}
+	}
+	return -1
+}
 
 // revKey is the sort key of revision seq of record id. Zero padding makes sort order sequence order.
 func revKey(id string, seq int) string { return fmt.Sprintf("%s#%010d", id, seq) }
@@ -137,9 +155,33 @@ func (s *Store) create(ctx context.Context, rec content.Record, singleton bool) 
 		}}},
 		types.TransactWriteItem{Put: &types.Put{TableName: table, Item: rev}},
 	)
+	// The claims are part of the transaction: a claim another record holds cancels the whole create.
+	fields := slices.Sorted(maps.Keys(rec.Claims))
+	claimsAt := len(items)
+	for _, field := range fields {
+		items = append(items, types.TransactWriteItem{Put: &types.Put{
+			TableName: table,
+			Item: map[string]types.AttributeValue{
+				"pk": sval("claim"), "id": sval(claimKey(rec.Type, field, rec.Claims[field])), "rid": sval(id),
+			},
+			ConditionExpression: str("attribute_not_exists(id)"),
+		}})
+	}
+	if len(fields) > 0 {
+		body, merr := json.Marshal(rec.Claims)
+		if merr != nil {
+			return content.Record{}, fmt.Errorf("encode claims of %s: %w", id, merr)
+		}
+		items = append(items, types.TransactWriteItem{Put: &types.Put{TableName: table, Item: map[string]types.AttributeValue{
+			"pk": sval("claims"), "id": sval(recordClaimsKey(rec.Type, id)), "claims": sval(string(body)),
+		}}})
+	}
 	_, err = s.api.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: items})
 	if singleton && transactionFailed(err, 0) {
 		return content.Record{}, content.ErrSingletonExists
+	}
+	if at := failedIndex(err); at >= claimsAt && at < claimsAt+len(fields) {
+		return content.Record{}, &content.SlugClaimedError{Field: fields[at-claimsAt]}
 	}
 	if err != nil {
 		return content.Record{}, fmt.Errorf("create record: %w", err)
@@ -182,6 +224,18 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 			return err
 		}
 		table := str(s.table(rec.Type))
+		// The claims are written first, because a claim another record holds must refuse the update before the
+		// record changes. This is not one transaction with the record: if the record write fails, the previous
+		// claims are restored on a best-effort basis.
+		var prev map[string]string
+		if rec.Claims != nil {
+			if prev, err = s.recordClaims(ctx, rec.Type, rec.ID); err != nil {
+				return err
+			}
+			if err = s.SetSlugClaims(ctx, rec.Type, rec.ID, rec.Claims); err != nil {
+				return err
+			}
+		}
 		_, err = s.api.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: []types.TransactWriteItem{
 			{Put: &types.Put{
 				TableName:                 table,
@@ -191,6 +245,9 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 			}},
 			{Put: &types.Put{TableName: table, Item: rev, ConditionExpression: str("attribute_not_exists(id)")}},
 		}})
+		if err != nil && rec.Claims != nil {
+			_ = s.SetSlugClaims(ctx, rec.Type, rec.ID, prev)
+		}
 		if transactionFailed(err, 0) {
 			continue
 		}

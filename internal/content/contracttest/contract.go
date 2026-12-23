@@ -16,6 +16,8 @@ func Run(t *testing.T, newRepo func(t *testing.T) content.Repository) {
 	t.Helper()
 	ctx := context.Background()
 
+	runAtomicClaims(t, newRepo)
+
 	t.Run("Insert_AssignsAnIDAndReturnsTheRecord", func(t *testing.T) {
 		repo := newRepo(t)
 		rec, err := repo.Insert(ctx, content.Record{Type: "articles", Data: map[string]any{"title": "Hi"}})

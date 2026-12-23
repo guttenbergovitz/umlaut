@@ -33,11 +33,25 @@ func (r *MemoryRepository) SetSlugClaims(ctx context.Context, typ, id string, cl
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if err := r.checkClaims(typ, id, claims); err != nil {
+		return err
+	}
+	r.setClaims(typ, id, claims)
+	return nil
+}
+
+// checkClaims reports the first value of claims that a record other than id holds. Caller holds the lock.
+func (r *MemoryRepository) checkClaims(typ, id string, claims map[string]string) error {
 	for field, value := range claims {
 		if owner, ok := r.claims[typ][field][value]; ok && owner != id {
 			return &SlugClaimedError{Field: field}
 		}
 	}
+	return nil
+}
+
+// setClaims replaces the claims of record id. Caller holds the lock and has checked them.
+func (r *MemoryRepository) setClaims(typ, id string, claims map[string]string) {
 	r.releaseClaims(typ, id)
 	for field, value := range claims {
 		if r.claims[typ] == nil {
@@ -48,7 +62,6 @@ func (r *MemoryRepository) SetSlugClaims(ctx context.Context, typ, id string, cl
 		}
 		r.claims[typ][field][value] = id
 	}
-	return nil
 }
 
 // releaseClaims drops every claim the record holds. The caller holds the lock.
@@ -81,8 +94,13 @@ func (r *MemoryRepository) insert(ctx context.Context, rec Record, singleton boo
 	if singleton && len(r.records[rec.Type]) > 0 {
 		return Record{}, ErrSingletonExists
 	}
+	if err := r.checkClaims(rec.Type, "", rec.Claims); err != nil {
+		return Record{}, err
+	}
 	r.next++
 	rec.ID = fmt.Sprintf("%08d", r.next)
+	r.setClaims(rec.Type, rec.ID, rec.Claims)
+	rec.Claims = nil
 	rec.Data = cloneData(rec.Data)
 	if rec.Live != nil {
 		rec.Live = cloneData(rec.Live)
@@ -106,6 +124,13 @@ func (r *MemoryRepository) Update(ctx context.Context, rec Record) error {
 	if _, ok := r.records[rec.Type][rec.ID]; !ok {
 		return ErrNotFound
 	}
+	if rec.Claims != nil {
+		if err := r.checkClaims(rec.Type, rec.ID, rec.Claims); err != nil {
+			return err
+		}
+		r.setClaims(rec.Type, rec.ID, rec.Claims)
+	}
+	rec.Claims = nil
 	rec.Data = cloneData(rec.Data)
 	if rec.Live != nil {
 		rec.Live = cloneData(rec.Live)

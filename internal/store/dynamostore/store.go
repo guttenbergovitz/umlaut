@@ -422,6 +422,21 @@ func (s *Store) SetSlugClaims(ctx context.Context, typ, id string, claims map[st
 	if err != nil {
 		return err
 	}
+	// Check every new claim before anything is released, so a refused set changes nothing.
+	for _, field := range slices.Sorted(maps.Keys(claims)) {
+		out, err := s.api.GetItem(ctx, &dynamodb.GetItemInput{
+			TableName: str(s.table(typ)),
+			Key: map[string]types.AttributeValue{
+				"pk": sval("claim"), "id": sval(claimKey(typ, field, claims[field])),
+			},
+		})
+		if err != nil {
+			return fmt.Errorf("check claim %s: %w", field, err)
+		}
+		if out.Item != nil && attrS(out.Item, "rid") != id {
+			return &content.SlugClaimedError{Field: field}
+		}
+	}
 	for field, value := range prev {
 		if claims[field] != value {
 			if err := s.releaseClaim(ctx, typ, id, field, value); err != nil {

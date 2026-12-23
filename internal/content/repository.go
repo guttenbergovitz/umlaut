@@ -59,6 +59,11 @@ type Record struct {
 	Live map[string]any
 	// CreatedBy is the ID of the user who created the record; empty when no user did.
 	CreatedBy string
+	// Claims, when not nil, are the slug claims this write sets (field -> value). Insert and Update store
+	// them in the same transaction as the record: a value another record holds refuses the whole write with a
+	// SlugClaimedError, and then nothing changes. Nil leaves the record's claims as they are. Stored records
+	// never carry Claims.
+	Claims map[string]string
 }
 
 // public is the record as a public reader sees it: its live version in place of the draft.
