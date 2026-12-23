@@ -35,6 +35,7 @@ type editorField struct {
 	Kind      schema.FieldType
 	InputType string
 	Value     string
+	Help      string
 	Checked   bool
 	Options   []string
 	ReadOnly  bool
@@ -316,8 +317,8 @@ func (h *handler) saveRecord(w http.ResponseWriter, r *http.Request, typ, id str
 func editableFields(coll schema.Collection, rules map[string]identity.FieldRule) map[string]schema.Field {
 	out := map[string]schema.Field{}
 	for name, f := range coll.Fields {
-		editable := editorKinds[f.Type] || structuredKinds[f.Type] || f.Type == schema.Relation
-		if editable && rules[name] != identity.FieldReadOnly && rules[name] != identity.FieldHidden {
+		editable := editorKinds[f.Type] || structuredKinds[f.Type] || f.Type == schema.Relation || f.IsMediaRef()
+		if editable && !f.Hidden && rules[name] != identity.FieldReadOnly && rules[name] != identity.FieldHidden {
 			out[name] = f
 		}
 	}
@@ -330,7 +331,7 @@ func formValues(form url.Values, coll schema.Collection, rules map[string]identi
 	data := map[string]any{}
 	raw := map[string]string{}
 	for name, f := range editableFields(coll, rules) {
-		if f.Type == schema.Relation {
+		if f.Type == schema.Relation || f.IsMediaRef() {
 			// A multiple relation always posts a list, so an empty list clears it.
 			if f.Multiple {
 				data[name] = distinctIDs(form[name])
@@ -421,15 +422,16 @@ func newEditorView(coll schema.Collection, rules map[string]identity.FieldRule, 
 	names := slices.Sorted(maps.Keys(coll.Fields))
 	for _, name := range names {
 		f := coll.Fields[name]
-		if !editorKinds[f.Type] || rules[name] == identity.FieldHidden {
+		if !editorKinds[f.Type] || f.Hidden || rules[name] == identity.FieldHidden {
 			continue
 		}
 		v.Fields = append(v.Fields, editorField{
 			Name:      name,
-			Caption:   name,
+			Caption:   f.DisplayLabel(name),
 			Kind:      f.Type,
 			InputType: inputType(f.Type),
 			Value:     raw[name],
+			Help:      f.Help,
 			Checked:   raw[name] == "on",
 			Options:   f.Options,
 			ReadOnly:  rules[name] == identity.FieldReadOnly,

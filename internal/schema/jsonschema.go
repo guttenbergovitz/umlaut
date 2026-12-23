@@ -51,8 +51,8 @@ func fieldSchema(f Field) map[string]any {
 	switch f.Type {
 	case Blocks:
 		return blocksSchema(f)
-	case Relation:
-		item := map[string]any{"type": "string", "description": "ID of a record of type " + f.To}
+	case Relation, Image, File:
+		item := map[string]any{"type": "string", "description": "ID of a record of type " + f.Target()}
 		if f.Multiple {
 			return listSchema(item, 0, true)
 		}

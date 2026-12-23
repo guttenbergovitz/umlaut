@@ -40,7 +40,24 @@ const (
 	Blocks FieldType = "blocks"
 	// RichText holds a validated ProseMirror JSON document tree (ADR 0030).
 	RichText FieldType = "richtext"
+	// Image holds the ID of an image record in the built-in media library (ADR 0053).
+	Image FieldType = "image"
+	// File holds the ID of any record in the built-in media library (ADR 0053).
+	File FieldType = "file"
 )
+
+// IsMediaRef reports whether the field references records in the built-in media library.
+func (f Field) IsMediaRef() bool {
+	return f.Type == Image || f.Type == File
+}
+
+// Target returns the target collection name for relation, image, and file fields.
+func (f Field) Target() string {
+	if f.IsMediaRef() {
+		return MediaType
+	}
+	return f.To
+}
 
 // slugPattern allows lowercase words joined by single hyphens.
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
@@ -68,6 +85,20 @@ type Field struct {
 	Fields map[string]Field `yaml:"fields"`
 	// Blocks declares the block types of a blocks field, each with its own fields.
 	Blocks map[string]Field `yaml:"blocks"`
+	// Label is the human-readable caption shown in the admin editor (defaults to the field name).
+	Label string `yaml:"label"`
+	// Help is optional guidance shown beneath the field in the admin editor.
+	Help string `yaml:"help"`
+	// Hidden omits the field from the admin editor without removing it from the schema or API.
+	Hidden bool `yaml:"hidden"`
+}
+
+// DisplayLabel returns the field's configured label, or fallback when none is set.
+func (f Field) DisplayLabel(fallback string) string {
+	if f.Label != "" {
+		return f.Label
+	}
+	return fallback
 }
 
 // Collection is a named set of fields.
@@ -243,10 +274,12 @@ func checkField(model *Model, cname string, c Collection, fname string, f Field)
 		return fmt.Errorf("collection %s field %s: max_items cannot be negative", cname, fname)
 	case f.MaxItems > 0 && !f.Repeatable:
 		return fmt.Errorf("collection %s field %s: max_items applies only to repeatable fields", cname, fname)
-	case f.Repeatable && (f.Type == Relation || f.Type == Slug):
-		return fmt.Errorf("collection %s field %s: %s cannot be repeatable; use multiple for relations", cname, fname, f.Type)
-	case f.Multiple && f.Type != Relation:
-		return fmt.Errorf("collection %s field %s: multiple applies only to relation", cname, fname)
+	case f.Repeatable && (f.Type == Relation || f.Type == Slug || f.IsMediaRef()):
+		return fmt.Errorf("collection %s field %s: %s cannot be repeatable; use multiple for references", cname, fname, f.Type)
+	case f.Multiple && f.Type != Relation && !f.IsMediaRef():
+		return fmt.Errorf("collection %s field %s: multiple applies only to relation, image or file", cname, fname)
+	case f.To != "" && f.Type != Relation:
+		return fmt.Errorf("collection %s field %s: to applies only to relation", cname, fname)
 	case f.MaxLength < 0:
 		return fmt.Errorf("collection %s field %s: max_length must not be negative", cname, fname)
 	}
@@ -257,7 +290,7 @@ func checkField(model *Model, cname string, c Collection, fname string, f Field)
 // select options, a slug's source, a relation's target.
 func checkFieldType(model *Model, cname string, c Collection, fname string, f Field) error {
 	switch f.Type {
-	case Text, Textarea, Number, Boolean, Date, Datetime, RichText:
+	case Text, Textarea, Number, Boolean, Date, Datetime, RichText, Image, File:
 		return nil
 	case Blocks:
 		return checkBlocks(cname, fname, f)
@@ -368,11 +401,11 @@ func checkValue(f Field, v any) string {
 		}
 		return ""
 	}
-	if f.Type == Relation && f.Multiple {
+	if (f.Type == Relation || f.IsMediaRef()) && f.Multiple {
 		return checkRelationList(v)
 	}
 	switch f.Type {
-	case Text, Textarea, Relation:
+	case Text, Textarea, Relation, Image, File:
 		s, ok := v.(string)
 		if !ok {
 			return "expected " + string(f.Type) + " (a string)"
@@ -538,7 +571,7 @@ func checkEntryFields(cname, fname string, fields map[string]Field) error {
 	}
 	for sname, sf := range fields {
 		switch sf.Type {
-		case Text, Textarea, Number, Boolean, Date, Datetime:
+		case Text, Textarea, RichText, Number, Boolean, Date, Datetime:
 		case Select:
 			if len(sf.Options) == 0 {
 				return fmt.Errorf("collection %s field %s.%s: select needs options", cname, fname, sname)
