@@ -91,6 +91,10 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, err
 	}
+	if err := addTranslationsColumn(context.Background(), db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	if _, err := db.ExecContext(context.Background(), appliedSchema); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("create applied model table: %w", err)
@@ -136,6 +140,10 @@ func (s *Store) insert(ctx context.Context, rec content.Record, singleton bool) 
 	if err != nil {
 		return content.Record{}, err
 	}
+	translations, err := nullTranslations(rec.Translations)
+	if err != nil {
+		return content.Record{}, err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return content.Record{}, fmt.Errorf("begin insert: %w", err)
@@ -151,9 +159,9 @@ func (s *Store) insert(ctx context.Context, rec content.Record, singleton bool) 
 		}
 	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO records (type, id, published, data, created_by, live, first_published_at, last_published_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO records (type, id, published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		rec.Type, id, boolToInt(rec.Published), string(data), rec.CreatedBy, live,
-		nullTime(rec.FirstPublishedAt), nullTime(rec.LastPublishedAt), nullTime(rec.DeletedAt)); err != nil {
+		nullTime(rec.FirstPublishedAt), nullTime(rec.LastPublishedAt), nullTime(rec.DeletedAt), translations); err != nil {
 		return content.Record{}, fmt.Errorf("insert record: %w", err)
 	}
 	if err := claimRows(ctx, tx, rec.Type, id, rec.Claims); err != nil {
@@ -179,16 +187,20 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 	if err != nil {
 		return err
 	}
+	translations, err := nullTranslations(rec.Translations)
+	if err != nil {
+		return err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin update: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 	res, err := tx.ExecContext(ctx,
-		`UPDATE records SET published = ?, data = ?, live = ?, first_published_at = ?, last_published_at = ?, deleted_at = ? WHERE type = ? AND id = ?`,
+		`UPDATE records SET published = ?, data = ?, live = ?, first_published_at = ?, last_published_at = ?, deleted_at = ?, translations = ? WHERE type = ? AND id = ?`,
 		boolToInt(rec.Published), string(data), live,
 		nullTime(rec.FirstPublishedAt), nullTime(rec.LastPublishedAt), nullTime(rec.DeletedAt),
-		rec.Type, rec.ID)
+		translations, rec.Type, rec.ID)
 	if err != nil {
 		return fmt.Errorf("update record: %w", err)
 	}
@@ -229,23 +241,23 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 func (s *Store) Get(ctx context.Context, typ, id string) (content.Record, error) {
 	var published int
 	var data, owner string
-	var live, firstPub, lastPub, deleted sql.NullString
+	var live, firstPub, lastPub, deleted, translations sql.NullString
 	err := s.db.QueryRowContext(ctx,
-		`SELECT published, data, created_by, live, first_published_at, last_published_at, deleted_at FROM records WHERE type = ? AND id = ?`, typ, id).
-		Scan(&published, &data, &owner, &live, &firstPub, &lastPub, &deleted)
+		`SELECT published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations FROM records WHERE type = ? AND id = ?`, typ, id).
+		Scan(&published, &data, &owner, &live, &firstPub, &lastPub, &deleted, &translations)
 	if errors.Is(err, sql.ErrNoRows) {
 		return content.Record{}, content.ErrNotFound
 	}
 	if err != nil {
 		return content.Record{}, fmt.Errorf("get record: %w", err)
 	}
-	return decode(id, typ, published, data, owner, live, firstPub, lastPub, deleted)
+	return decode(id, typ, published, data, owner, live, firstPub, lastPub, deleted, translations)
 }
 
 // List implements content.Repository.
 func (s *Store) List(ctx context.Context, typ string) ([]content.Record, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, published, data, created_by, live, first_published_at, last_published_at, deleted_at FROM records WHERE type = ? ORDER BY id`, typ)
+		`SELECT id, published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations FROM records WHERE type = ? ORDER BY id`, typ)
 	if err != nil {
 		return nil, fmt.Errorf("list records: %w", err)
 	}
@@ -253,7 +265,7 @@ func (s *Store) List(ctx context.Context, typ string) ([]content.Record, error) 
 }
 
 // decode turns a stored row into a record. Numbers come back as float64, the JSON default.
-func decode(id, typ string, published int, data, owner string, live, firstPub, lastPub, deleted sql.NullString) (content.Record, error) {
+func decode(id, typ string, published int, data, owner string, live, firstPub, lastPub, deleted, translations sql.NullString) (content.Record, error) {
 	var m map[string]any
 	if err := json.Unmarshal([]byte(data), &m); err != nil {
 		return content.Record{}, fmt.Errorf("decode record %s: %w", id, err)
@@ -273,7 +285,38 @@ func decode(id, typ string, published int, data, owner string, live, firstPub, l
 			return content.Record{}, fmt.Errorf("decode live version of %s: %w", id, err)
 		}
 	}
+	if translations.Valid && translations.String != "" {
+		if err := json.Unmarshal([]byte(translations.String), &rec.Translations); err != nil {
+			return content.Record{}, fmt.Errorf("decode translations of %s: %w", id, err)
+		}
+	}
 	return rec, nil
+}
+
+func nullTranslations(tr map[string]map[string]any) (sql.NullString, error) {
+	if len(tr) == 0 {
+		return sql.NullString{}, nil
+	}
+	b, err := json.Marshal(tr)
+	if err != nil {
+		return sql.NullString{}, fmt.Errorf("encode translations: %w", err)
+	}
+	return sql.NullString{String: string(b), Valid: true}, nil
+}
+
+func addTranslationsColumn(ctx context.Context, db *sql.DB) error {
+	var n int
+	if err := db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM pragma_table_info('records') WHERE name = 'translations'`).Scan(&n); err != nil {
+		return fmt.Errorf("inspect records for translations: %w", err)
+	}
+	if n > 0 {
+		return nil
+	}
+	if _, err := db.ExecContext(ctx, `ALTER TABLE records ADD COLUMN translations TEXT`); err != nil {
+		return fmt.Errorf("add translations: %w", err)
+	}
+	return nil
 }
 
 func nullTime(t *time.Time) sql.NullString {
