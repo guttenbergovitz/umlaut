@@ -305,8 +305,17 @@ func (h *handler) list(w http.ResponseWriter, r *http.Request) {
 	var next any // null on the last page
 	if page.NextCursor != "" {
 		next = page.NextCursor
+		w.Header().Set("Link", nextPageLink(r, page.NextCursor))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": out, "next_cursor": next})
+}
+
+// nextPageLink formats an RFC 8288 Link header pointing at the next cursor page while preserving
+// the current path and query parameters.
+func nextPageLink(r *http.Request, cursor string) string {
+	q := r.URL.Query()
+	q.Set("cursor", cursor)
+	return `<` + r.URL.Path + `?` + q.Encode() + `>; rel="next"`
 }
 
 func (h *handler) get(w http.ResponseWriter, r *http.Request) {
