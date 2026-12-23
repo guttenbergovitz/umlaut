@@ -4,6 +4,11 @@ description: "Read and write records over the versioned REST API."
 weight: 60
 ---
 
+The API is how your build and your apps read published content, and how integrations write drafts. It is versioned and has a contract, so a client can be built against the OpenAPI file instead of guessed at.
+
+**Use this when** a static build, an app or a script reads or writes content.
+**Not here** you need GraphQL or full-text search today. Neither is built.
+
 The API is at `/api/v1`. Its contract is [`contracts/openapi.yaml`](https://github.com/guttenbergovitz/umlaut/blob/main/contracts/openapi.yaml), OpenAPI 3.1, and a test fails when a route and the contract differ.
 
 ## Authentication

@@ -4,6 +4,11 @@ description: "Define collections and fields in YAML."
 weight: 10
 ---
 
+Your content types live in one YAML file. You review it like code, the server checks every record against it, and a change that would break stored data stops the server at start. Define each type once; your build turns the records into pages.
+
+**Use this when** you want a content model you can read, review and version.
+**Not here** you want to design the model in a browser. The model is a file.
+
 The content model is a YAML file passed with `--schema`. Each collection has a name, its fields and optional flags. The format is fixed by [ADR 0004](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0004-content-types-in-yaml.md); a complete example is in `contracts/content-types.example.yaml`.
 
 ```yaml

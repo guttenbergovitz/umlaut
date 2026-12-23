@@ -4,6 +4,11 @@ description: "Upload images and files, frame them with a focal point and crop, a
 weight: 40
 ---
 
+One library for the files your sites use. Each file keeps a stable URL, and a focal point and crop keep images framed on every screen size. Originals and the sizes made from them are kept apart, so a re-crop never touches the original.
+
+**Use this when** images and PDFs are shared across pages or sites.
+**Not here** you need a digital asset manager with tagging and rights management.
+
 umlaut keeps uploaded files in a media library. A file is a record of the built-in `media` type, with a title and alt text.
 
 ## Uploading
