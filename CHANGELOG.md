@@ -6,6 +6,9 @@ Lists read through declared access patterns (ADR 0052). This is a breaking chang
 
 ### Changed
 
+- Documentation: the home page and the guide are rewritten around the problem umlaut solves. The guide is
+  split into a user guide (editors and administrators) and a developer guide (content model and API). Old
+  `/guide/` addresses redirect.
 - **Breaking:** `GET /api/v1/{type}` takes `pattern=` and the equality fields of that pattern as query
   parameters. `sort`, `filter[…]` and `q` are refused with `400`, and so is a list with no pattern. `all` is
   every collection's implicit pattern, in ID order.
@@ -14,7 +17,6 @@ Lists read through declared access patterns (ADR 0052). This is a breaking chang
 - **Breaking:** `GET /api/v1/{type}/options` takes `pattern=` and `id=`; the text match on `q` is removed.
 - The admin list shows the collection's access patterns instead of free sort and search. The palette finds a
   record by its ID, and a relation picker offers the first 50 records in ID order and finds one by ID.
-
 ### Added
 
 - Public snapshot: publishing, unpublishing or deleting writes the public copy of published records to a
@@ -23,8 +25,6 @@ Lists read through declared access patterns (ADR 0052). This is a breaking chang
 - DynamoDB store: records, singletons, revisions and identity, tested against LocalStack. Not yet a
   deployable backend.
 - S3 store for original media files (`internal/media/s3store`), tested against LocalStack.
-- A DynamoDB record store, in a spike (`internal/store/dynamostore`, ADR 0052): pattern reads from
-  global secondary indexes, tested against LocalStack. Not yet a deployable backend.
 - SQLite answers a pattern read from an index on the declared fields, created at start for each pattern
   of the model and dropped when the model no longer declares it. Pages are keyset pages, so a read does not
   load the whole type. Picker lookups use the same indexes.
