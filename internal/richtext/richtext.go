@@ -9,11 +9,17 @@ import (
 	"html"
 	"math"
 	"net/url"
+	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
-const maxHrefBytes = 2048
+const (
+	maxHrefBytes    = 2048
+	maxAltChars     = 1000
+	maxCaptionChars = 500
+)
 
 // Validate checks that v is a valid ProseMirror document tree conforming to ADR 0030.
 // Errors name the failing path inside the document.
@@ -54,6 +60,43 @@ func RenderHTML(v any) (string, error) {
 	var b strings.Builder
 	renderBlocks(&b, sliceOf(doc["content"]))
 	return b.String(), nil
+}
+
+// MediaIDs returns the sorted, deduplicated media record IDs referenced by image blocks in v.
+func MediaIDs(v any) []string {
+	doc, ok := v.(map[string]any)
+	if !ok {
+		return nil
+	}
+	var ids []string
+	collectMediaIDs(&ids, sliceOf(doc["content"]))
+	slices.Sort(ids)
+	return slices.Compact(ids)
+}
+
+func collectMediaIDs(out *[]string, blocks []any) {
+	for _, raw := range blocks {
+		node, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		switch node["type"] {
+		case "image":
+			if attrs, ok := node["attrs"].(map[string]any); ok {
+				if id, ok := attrs["media"].(string); ok && id != "" {
+					*out = append(*out, id)
+				}
+			}
+		case "blockquote":
+			collectMediaIDs(out, sliceOf(node["content"]))
+		case "bulletList", "orderedList":
+			for _, li := range sliceOf(node["content"]) {
+				if m, ok := li.(map[string]any); ok {
+					collectMediaIDs(out, sliceOf(m["content"]))
+				}
+			}
+		}
+	}
 }
 
 // ValidHref reports whether href is an allowed link destination under ADR 0030:
@@ -148,9 +191,61 @@ func validateBlock(v any, path string) error {
 			return err
 		}
 		return validateBlockSlice(node["content"], path+".content")
+	case "image":
+		return validateImage(node, path)
 	default:
 		return fmt.Errorf("%s.type: unsupported block %q", path, t)
 	}
+}
+
+// validateImage checks an image block referencing a media record ID (ADR 0031).
+func validateImage(node map[string]any, path string) error {
+	if err := checkKeys(node, path, "type", "attrs"); err != nil {
+		return err
+	}
+	attrs, ok := node["attrs"].(map[string]any)
+	if !ok {
+		return fmt.Errorf("%s.attrs: expected an object", path)
+	}
+	if err := checkKeys(attrs, path+".attrs", "media", "alt", "caption"); err != nil {
+		return err
+	}
+	mediaID, ok := attrs["media"].(string)
+	if !ok || !validMediaID(mediaID) {
+		return fmt.Errorf("%s.attrs.media: expected a media record ID", path)
+	}
+	if rawAlt, has := attrs["alt"]; has {
+		alt, ok := rawAlt.(string)
+		if !ok {
+			return fmt.Errorf("%s.attrs.alt: expected a string", path)
+		}
+		if utf8.RuneCountInString(alt) > maxAltChars {
+			return fmt.Errorf("%s.attrs.alt: longer than %d characters", path, maxAltChars)
+		}
+	}
+	if rawCap, has := attrs["caption"]; has {
+		caption, ok := rawCap.(string)
+		if !ok {
+			return fmt.Errorf("%s.attrs.caption: expected a string", path)
+		}
+		if utf8.RuneCountInString(caption) > maxCaptionChars {
+			return fmt.Errorf("%s.attrs.caption: longer than %d characters", path, maxCaptionChars)
+		}
+	}
+	return nil
+}
+
+// validMediaID accepts a non-empty record identifier without URL or path characters.
+func validMediaID(id string) bool {
+	if id == "" || strings.Contains(id, "://") {
+		return false
+	}
+	for _, r := range id {
+		if unicode.IsSpace(r) || unicode.IsControl(r) || r == '/' || r == '\\' || r == '?' || r == '#' {
+			return false
+		}
+	}
+	return true
 }
 
 func validateListItems(raw any, path string) error {
@@ -364,6 +459,22 @@ func renderBlocks(b *strings.Builder, nodes []any) {
 			b.WriteString("<blockquote>")
 			renderBlocks(b, sliceOf(node["content"]))
 			b.WriteString("</blockquote>")
+		case "image":
+			attrs, _ := node["attrs"].(map[string]any)
+			mediaID, _ := attrs["media"].(string)
+			alt, _ := attrs["alt"].(string)
+			caption, _ := attrs["caption"].(string)
+			b.WriteString(`<figure><img src="/media/`)
+			b.WriteString(html.EscapeString(mediaID))
+			b.WriteString(`/large.webp" alt="`)
+			b.WriteString(html.EscapeString(alt))
+			b.WriteString(`">`)
+			if caption != "" {
+				b.WriteString("<figcaption>")
+				b.WriteString(html.EscapeString(caption))
+				b.WriteString("</figcaption>")
+			}
+			b.WriteString("</figure>")
 		}
 	}
 }
