@@ -31,6 +31,13 @@ Lists read through declared access patterns (ADR 0052). This is a breaking chang
 - `access_patterns` and `list` in the content model: up to three patterns per collection, each an equality
   filter or a single sort on indexable fields, and the page size and shown fields of a list.
 
+### Fixed
+
+- Slug claims are stored with their record in one transaction. Before, a record was written and then its claims,
+  so two writers could briefly both hold a record with the same slug, and a crash between the two left a record
+  without its claims. A refused claim now leaves no record and no change behind. The claims are checked by the
+  shared contract suite on every backend, and the DynamoDB update writes claims first (not one transaction).
+
 ## v0.9.0
 
 Signed-in users can set up a second factor from the account page. It needs `UMLAUT_TOTP_KEY`.

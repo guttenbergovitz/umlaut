@@ -10,6 +10,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
@@ -145,6 +147,9 @@ func (s *Store) insert(ctx context.Context, rec content.Record, singleton bool) 
 		rec.Type, id, boolToInt(rec.Published), string(data), rec.CreatedBy, live); err != nil {
 		return content.Record{}, fmt.Errorf("insert record: %w", err)
 	}
+	if err := claimRows(ctx, tx, rec.Type, id, rec.Claims); err != nil {
+		return content.Record{}, err
+	}
 	if err := appendRevision(ctx, tx, rec.Type, id, 1, rec.Published, rec.Published, string(data)); err != nil {
 		return content.Record{}, err
 	}
@@ -182,6 +187,14 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 	}
 	if n == 0 {
 		return content.ErrNotFound
+	}
+	if rec.Claims != nil {
+		if _, derr := tx.ExecContext(ctx, `DELETE FROM slug_claims WHERE type = ? AND record_id = ?`, rec.Type, rec.ID); derr != nil {
+			return fmt.Errorf("release slug claims: %w", derr)
+		}
+		if err = claimRows(ctx, tx, rec.Type, rec.ID, rec.Claims); err != nil {
+			return err
+		}
 	}
 	var last int
 	var wasPublished int
@@ -462,6 +475,23 @@ func (s *Store) SetSlugClaims(ctx context.Context, typ, id string, claims map[st
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit slug claims: %w", err)
+	}
+	return nil
+}
+
+// claimRows inserts the claims of record id inside tx. A value another record holds makes the claim fail with
+// a SlugClaimedError, and the caller's transaction then rolls back with the record write.
+func claimRows(ctx context.Context, tx *sql.Tx, typ, id string, claims map[string]string) error {
+	for _, field := range slices.Sorted(maps.Keys(claims)) {
+		res, err := tx.ExecContext(ctx,
+			`INSERT INTO slug_claims (type, field, value, record_id) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+			typ, field, claims[field], id)
+		if err != nil {
+			return fmt.Errorf("claim slug: %w", err)
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return &content.SlugClaimedError{Field: field}
+		}
 	}
 	return nil
 }

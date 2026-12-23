@@ -23,10 +23,9 @@ func claimsOf(coll schema.Collection, data map[string]any) map[string]string {
 	return claims
 }
 
-// claimSlugs moves the claims of record id to data. A value another record holds is reported
-// as the same validation error the application check gives, and then no claim changes.
-func (s *Service) claimSlugs(ctx context.Context, typ, id string, coll schema.Collection, data map[string]any) error {
-	err := s.repo.SetSlugClaims(ctx, typ, id, claimsOf(coll, data))
+// claimError reports a refused claim as the same validation error the application check gives. Other errors
+// pass through.
+func claimError(typ string, err error) error {
 	var claimed *SlugClaimedError
 	if errors.As(err, &claimed) {
 		return &ValidationError{Errors: []schema.FieldError{{
@@ -37,19 +36,22 @@ func (s *Service) claimSlugs(ctx context.Context, typ, id string, coll schema.Co
 	return err
 }
 
+// claimSlugs moves the claims of record id to data, in its own write. A value another record holds is refused
+// and then no claim changes.
+func (s *Service) claimSlugs(ctx context.Context, typ, id string, coll schema.Collection, data map[string]any) error {
+	return claimError(typ, s.repo.SetSlugClaims(ctx, typ, id, claimsOf(coll, data)))
+}
+
 // storeData gives rec the data and moves its claims to match. The claims move first, so a
 // refused claim leaves the stored record unchanged. If the write then fails, the old claims
 // are put back on a best-effort basis; the record itself is unchanged either way.
 func (s *Service) storeData(ctx context.Context, typ string, coll schema.Collection, rec Record, data map[string]any) (Record, error) {
-	if err := s.claimSlugs(ctx, typ, rec.ID, coll, data); err != nil {
-		return Record{}, err
-	}
-	prev := rec.Data
 	rec.Data = data
+	rec.Claims = claimsOf(coll, data)
 	if err := s.repo.Update(ctx, rec); err != nil {
-		_ = s.repo.SetSlugClaims(ctx, typ, rec.ID, claimsOf(coll, prev))
-		return Record{}, err
+		return Record{}, claimError(typ, err)
 	}
+	rec.Claims = nil
 	return rec, nil
 }
 

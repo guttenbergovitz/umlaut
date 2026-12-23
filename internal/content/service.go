@@ -97,7 +97,9 @@ func (s *Service) createRecord(ctx context.Context, typ string, data map[string]
 	if verr := s.validate(ctx, typ, "", coll, data); verr != nil {
 		return Record{}, verr
 	}
-	rec := Record{Type: typ, Data: data, CreatedBy: owner}
+	// The claims travel with the record: the repository stores both in one transaction, so a refused
+	// claim leaves no record behind.
+	rec := Record{Type: typ, Data: data, CreatedBy: owner, Claims: claimsOf(coll, data)}
 	var stored Record
 	if coll.Singleton {
 		stored, err = s.repo.InsertSingleton(ctx, rec)
@@ -105,13 +107,7 @@ func (s *Service) createRecord(ctx context.Context, typ string, data map[string]
 		stored, err = s.repo.Insert(ctx, rec)
 	}
 	if err != nil {
-		return Record{}, err
-	}
-	// The record exists before its claims are set, because the ID comes from the insert. A
-	// refused claim removes it again, so a losing create leaves nothing behind.
-	if err := s.claimSlugs(ctx, typ, stored.ID, coll, data); err != nil {
-		_ = s.repo.Delete(ctx, typ, stored.ID)
-		return Record{}, err
+		return Record{}, claimError(typ, err)
 	}
 	return stored, nil
 }
