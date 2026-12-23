@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	gooidc "github.com/coreos/go-oidc/v3/oidc"
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 )
@@ -228,5 +229,55 @@ func TestBegin_DiscoveryFailureIsRetried(t *testing.T) {
 	mu.Unlock()
 	if _, err := p.Begin(context.Background()); err != nil {
 		t.Fatalf("Begin after recovery error = %v", err)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestEnsure_DoesNotHoldLockDuringDiscovery(t *testing.T) {
+	entered := make(chan struct{}, 1)
+	release := make(chan struct{})
+	const issuer = "https://idp.example.test"
+	rt := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
+		<-release
+		body := `{"issuer":"` + issuer + `","authorization_endpoint":"` + issuer + `/a","token_endpoint":"` + issuer + `/t","jwks_uri":"` + issuer + `/j"}`
+		rec := httptest.NewRecorder()
+		rec.Header().Set("Content-Type", "application/json")
+		_, _ = rec.WriteString(body)
+		return rec.Result(), nil
+	})
+
+	p := New(Config{Issuer: issuer, ClientID: "c", ClientSecret: "s", RedirectURL: "http://127.0.0.1/cb"})
+	p.client = func(ctx context.Context) context.Context {
+		return gooidc.ClientContext(ctx, &http.Client{Transport: rt})
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := p.ensure(context.Background())
+		done <- err
+	}()
+
+	select {
+	case <-entered:
+	case err := <-done:
+		t.Fatalf("ensure returned before discovery request: %v", err)
+	}
+	locked := p.mu.TryLock()
+	if locked {
+		p.mu.Unlock()
+	}
+	close(release)
+
+	if err := <-done; err != nil {
+		t.Fatalf("ensure error = %v", err)
+	}
+	if !locked {
+		t.Fatal("p.mu was held while waiting for OIDC discovery HTTP call")
 	}
 }

@@ -22,11 +22,15 @@ The rules live in `internal/architecture/layers.go`. Add a rule there when a new
 | `internal/schema` | the content model: parsing the YAML contract and validating a record against it |
 | `internal/content` | records: create, update, draft, publish, unpublish, discard, revisions, lists, options |
 | `internal/store/sqlitestore` | the durable store, behind the repository interface (ADR 0007, 0008) |
-| `internal/identity` | users, roles, grants, field rules, sessions, API tokens, audit; password hashing with Argon2id |
+| `internal/store/dynamostore` | DynamoDB spike for records, singletons, revisions and identity, tested against LocalStack (ADR 0051, 0052) |
+| `internal/identity` | users, roles, grants, field rules, sessions, API tokens, audit; password hashing with Argon2id; TOTP second factor (ADR 0048) |
+| `internal/oidc` | OpenID Connect single sign-on client with PKCE, state, nonce and verified ID tokens (ADR 0047) |
 | `internal/httpapi` | the REST API under `/api/v1` and its problem responses (ADR 0021, 0023) |
 | `internal/admin` | the admin panel: pages, forms, the drawer and the media views (ADR 0017, 0019) |
 | `internal/ui` | the component kit, the stylesheets and the admin script (ADR 0016, 0018) |
 | `internal/media` | uploads, the original store, derivatives and their presets (ADR 0027, 0029, 0049) |
+| `internal/media/s3store` | S3 backend for original media files, tested against LocalStack |
+| `internal/snapshot` | public snapshot writer (directory or S3 sink) for static site generation (ADR 0050, 0051) |
 | `internal/webauth` | sign-in pieces shared by the API and the panel: client address, cookie and CSRF names, failure limit |
 | `internal/architecture` | the layer rules, used by tests only |
 
