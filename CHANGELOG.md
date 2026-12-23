@@ -17,6 +17,8 @@ Lists read through declared access patterns (ADR 0052). This is a breaking chang
 
 ### Added
 
+- A DynamoDB record store, in a spike (`internal/store/dynamostore`, ADR 0052): pattern reads from
+  global secondary indexes, tested against LocalStack. Not yet a deployable backend.
 - SQLite answers a pattern read from an index on the declared fields, created at start for each pattern
   of the model and dropped when the model no longer declares it. Pages are keyset pages, so a read does not
   load the whole type. Picker lookups use the same indexes.
