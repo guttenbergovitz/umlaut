@@ -3,8 +3,6 @@
 // the implicit pattern all is one query on the table. Each declared pattern is a global secondary index
 // whose partition key is the encoded equality values and whose sort key is the encoded sort value and the
 // ID; a pattern read is one query with a key condition, so the page is an exclusive start on that sort key.
-//
-// Not in the spike: singletons and revisions. Those methods return errNotInSpike.
 package dynamostore
 
 import (
@@ -25,9 +23,6 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	contentschema "github.com/guttenbergovitz/umlaut/internal/schema"
 )
-
-// errNotInSpike is returned by the parts of content.Repository the spike does not cover.
-var errNotInSpike = errors.New("dynamostore: singletons and revisions are not in the spike")
 
 // errNoIndex is returned for a read no declared pattern can serve. The service refuses such reads first,
 // so reaching it means the model and the table disagree.
@@ -217,47 +212,8 @@ func position(value any, id string) string {
 }
 
 // Insert stores a new record under a fresh ID and returns it.
-func (s *Store) Insert(ctx context.Context, rec content.Record) (content.Record, error) {
-	id, err := newID()
-	if err != nil {
-		return content.Record{}, err
-	}
-	rec.ID = id
-	return s.put(ctx, rec, true)
-}
 
 // Update replaces an existing record. It returns content.ErrNotFound for an unknown ID.
-func (s *Store) Update(ctx context.Context, rec content.Record) error {
-	_, err := s.put(ctx, rec, false)
-	return err
-}
-
-func (s *Store) put(ctx context.Context, rec content.Record, fresh bool) (content.Record, error) {
-	if _, ok := s.model.Collections[rec.Type]; !ok {
-		return content.Record{}, content.ErrUnknownType
-	}
-	it, err := s.item(rec)
-	if err != nil {
-		return content.Record{}, err
-	}
-	cond := "attribute_exists(id)"
-	if fresh {
-		cond = "attribute_not_exists(id)"
-	}
-	_, err = s.api.PutItem(ctx, &dynamodb.PutItemInput{
-		TableName:           str(s.table(rec.Type)),
-		Item:                it,
-		ConditionExpression: str(cond),
-	})
-	var failed *types.ConditionalCheckFailedException
-	if errors.As(err, &failed) {
-		return content.Record{}, content.ErrNotFound
-	}
-	if err != nil {
-		return content.Record{}, fmt.Errorf("put record %s: %w", rec.ID, err)
-	}
-	return rec, nil
-}
 
 // Get returns one record, or content.ErrNotFound.
 func (s *Store) Get(ctx context.Context, typ, id string) (content.Record, error) {
@@ -307,7 +263,7 @@ func (s *Store) Delete(ctx context.Context, typ, id string) error {
 	if err != nil {
 		return fmt.Errorf("delete claims of %s: %w", id, err)
 	}
-	return nil
+	return s.dropHistory(ctx, typ, id)
 }
 
 // List returns every record of a type in ID order: the implicit pattern all.
@@ -447,10 +403,6 @@ func (s *Store) patternEqual(typ, pattern string) []string {
 
 // Singletons and revisions are not in the spike.
 
-func (s *Store) InsertSingleton(context.Context, content.Record) (content.Record, error) {
-	return content.Record{}, errNotInSpike
-}
-
 // claimKey is the key of one slug claim: a value of one field of one type, held by one record.
 func claimKey(typ, field, value string) string {
 	return typ + "\x1f" + field + "\x1f" + value
@@ -559,10 +511,6 @@ func (s *Store) writeRecordClaims(ctx context.Context, typ, id string, claims ma
 		return fmt.Errorf("write claims of %s: %w", id, err)
 	}
 	return nil
-}
-
-func (s *Store) Revisions(context.Context, string, string) ([]content.Revision, error) {
-	return nil, errNotInSpike
 }
 
 // decode reads a stored item back into a record.

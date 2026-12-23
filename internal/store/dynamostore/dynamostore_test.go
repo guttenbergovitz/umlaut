@@ -32,6 +32,8 @@ func newTestStore(t *testing.T) (*Store, *contentschema.Model) {
 		t.Fatal(err)
 	}
 	labelled := strings.Replace(string(data), "    name: Articles\n", "    name: Articles\n    label: title\n", 1)
+	// The shared contract also writes a second type; the model needs it for its own table.
+	labelled = strings.Replace(labelled, "collections:\n", "collections:\n  pages:\n    name: Pages\n    fields:\n      title:\n        type: text\n", 1)
 	model, err := contentschema.Load([]byte(labelled))
 	if err != nil {
 		t.Fatal(err)
