@@ -79,6 +79,10 @@ type Collection struct {
 	Label string `yaml:"label"`
 	// Singleton types hold at most one record (ADR 0014).
 	Singleton bool `yaml:"singleton"`
+	// AccessPatterns are the reads a list may name (ADR 0052). The implicit pattern "all" always exists.
+	AccessPatterns []AccessPattern `yaml:"access_patterns"`
+	// List bounds the list reads of this collection (ADR 0052).
+	List ListLimits `yaml:"list"`
 }
 
 // Model is the whole content model.
@@ -160,6 +164,9 @@ func checkCollection(model *Model, cname string, c Collection) error {
 		}
 	}
 	if err := checkTaxonomy(cname, c); err != nil {
+		return err
+	}
+	if err := checkAccess(cname, c); err != nil {
 		return err
 	}
 	for _, fname := range slices.Sorted(maps.Keys(c.Fields)) {

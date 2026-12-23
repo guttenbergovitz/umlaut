@@ -54,7 +54,9 @@ articles:
 ```
 
 The schema loader rejects a pattern whose fields do not exist or whose field type cannot be indexed
-for equality or sort. A type without patterns has lookup by ID and by slug only.
+for equality or sort (text, number, boolean, select, date, datetime and slug). Every type also has the
+implicit pattern `all`: its records in ID order. That order is the primary key, so listing with `all`
+is a query on the key and needs no declared index. A type may not declare a pattern named `all`.
 
 **Reads.** The list API takes a pattern by name, `GET /api/v1/{type}?pattern=by_category&category=<id>`.
 A read that names no declared pattern is `400` with a problem response. There is no free `filter[field]`,
