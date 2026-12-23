@@ -103,6 +103,9 @@ func buildMatch(typ string, m content.Match) (expr, error) {
 	if m.PublicOnly {
 		conds = append(conds, t("published = 1"))
 	}
+	if m.ID != "" {
+		conds = append(conds, join(t("id ="), v(m.ID)))
+	}
 	if m.OwnedBy != "" {
 		conds = append(conds, join(t("created_by ="), v(m.OwnedBy)))
 	}

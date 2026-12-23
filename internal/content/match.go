@@ -7,6 +7,7 @@ import "context"
 // after After, and at most Limit of them.
 type Match struct {
 	Equal      map[string]any
+	ID         string
 	PublicOnly bool
 	OwnedBy    string
 	SortField  string
@@ -25,6 +26,22 @@ type PatternRepository interface {
 // repository orders by the same value, so its pages and the service's agree.
 func OrderValue(rec Record, field string) any {
 	return sortKey(rec, field)
+}
+
+// merged returns the equality conditions of a plan with the extra ones of a relation filter. ok is false
+// when the two name the same field: a repository cannot hold two conditions on one field.
+func merged(plan, extra map[string]any) (map[string]any, bool) {
+	out := make(map[string]any, len(plan)+len(extra))
+	for k, v := range plan {
+		out[k] = v
+	}
+	for k, v := range extra {
+		if _, taken := out[k]; taken {
+			return nil, false
+		}
+		out[k] = v
+	}
+	return out, true
 }
 
 // match turns a validated plan into the Match a repository answers. One extra row tells whether a

@@ -107,5 +107,5 @@ as ADR 0051 says.
 The SQLite backend answers a pattern read with one query on an expression index per declared pattern
 (`umlaut_<type>_<pattern>`, over the equality fields, the sort field and the ID). The index is created at
 start, after the model gate, and dropped when the model stops declaring the pattern. The memory repository
-keeps the in-service match. Picker lookups still read the type through the service: they are not yet
-pattern-indexed on SQLite.
+keeps the in-service match. Picker lookups use the same path, with the relation's own filter merged into the
+pattern's equality fields; a relation filter that names a pattern field falls back to the in-service match.
