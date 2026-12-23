@@ -9,11 +9,14 @@ require (
 	github.com/aws/aws-sdk-go-v2/credentials v1.22.3
 	github.com/aws/aws-sdk-go-v2/service/dynamodb v1.76.3
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.119.3
+	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/getkin/kin-openapi v0.154.0
+	github.com/go-jose/go-jose/v4 v4.1.8
 	github.com/guttenbergovitz/gorklet v1.2.2
 	github.com/ncruces/go-sqlite3 v0.39.0
 	golang.org/x/crypto v0.62.0
 	golang.org/x/image v0.45.0
+	golang.org/x/oauth2 v0.38.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 

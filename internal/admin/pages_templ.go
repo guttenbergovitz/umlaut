@@ -60,6 +60,12 @@ func loginForm(v loginView) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if v.SSO {
+			templ_7745c5c3_Err = ui.Button(ui.ButtonProps{Label: "Sign in with single sign-on", Variant: ui.ButtonPrimary, Symbol: "login", Href: "/admin/sso/start"}).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<form method=\"post\" action=\"/admin/login\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

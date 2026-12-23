@@ -38,6 +38,11 @@ func (s *Service) StartSession(ctx context.Context, login, pw, code string) (Sta
 	if err = s.CheckSecondFactor(ctx, u, code); err != nil {
 		return Started{}, err
 	}
+	return s.openSession(ctx, u, AuditEvent{Actor: u.Login, Action: "session.start", Target: u.Login})
+}
+
+// openSession stores a new session for u and records ev. The caller has checked the account.
+func (s *Service) openSession(ctx context.Context, u User, ev AuditEvent) (Started, error) {
 	token, err := randomToken()
 	if err != nil {
 		return Started{}, err
@@ -50,7 +55,7 @@ func (s *Service) StartSession(ctx context.Context, login, pw, code string) (Sta
 	if err := s.repo.CreateSession(ctx, sess); err != nil {
 		return Started{}, err
 	}
-	if err := s.Record(ctx, AuditEvent{Actor: u.Login, Action: "session.start", Target: u.Login}); err != nil {
+	if err := s.Record(ctx, ev); err != nil {
 		return Started{}, err
 	}
 	return Started{Token: token, CSRF: csrf, User: u}, nil

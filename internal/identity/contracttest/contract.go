@@ -16,6 +16,8 @@ func Run(t *testing.T, newRepo func(t *testing.T) identity.Repository) {
 	t.Helper()
 	ctx := context.Background()
 
+	runLinks(t, newRepo)
+
 	t.Run("CreateUser_AssignsAnIDAndReturnsTheUser", func(t *testing.T) {
 		repo := newRepo(t)
 		u, err := repo.CreateUser(ctx, identity.User{Login: "ann", Role: "editor", Status: identity.StatusActive, PasswordHash: "h"})

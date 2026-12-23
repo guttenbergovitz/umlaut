@@ -70,3 +70,21 @@ func TestAdminResetPassword_NeedsItsInputs(t *testing.T) {
 		t.Fatal("weak password accepted")
 	}
 }
+
+func TestAdminSetEmail_StoresTheAddressForSSO(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "umlaut.db")
+	bootstrapDB(t, path)
+	var out strings.Builder
+	if err := runAdmin([]string{"set-email", "--db", path, "--login", "root", "--email", "Root@Example.TEST"}, nil, &out); err != nil {
+		t.Fatalf("set-email = %v", err)
+	}
+	if !strings.Contains(out.String(), "e-mail set for root") {
+		t.Fatalf("output = %q", out.String())
+	}
+	if err := runAdmin([]string{"set-email", "--db", path, "--login", "nobody", "--email", "x@example.test"}, nil, io.Discard); err == nil {
+		t.Fatal("unknown login accepted")
+	}
+	if err := runAdmin([]string{"set-email", "--db", path, "--login", "root", "--email", "not-an-address"}, nil, io.Discard); err == nil {
+		t.Fatal("invalid address accepted")
+	}
+}

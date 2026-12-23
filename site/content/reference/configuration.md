@@ -26,6 +26,12 @@ weight: 10
 | `UMLAUT_MEDIA_PATH` | folder for originals and derivative cache; default `media` |
 | `UMLAUT_MEDIA_MAX_BYTES` | upload limit in bytes; default 20 MiB |
 | `UMLAUT_MEDIA_PRESETS` | YAML file replacing the built-in presets |
+| `UMLAUT_OIDC_ISSUER_URL` | OpenID Connect provider; with the three variables below, turns on single sign-on. Must be https (localhost may use http) |
+| `UMLAUT_OIDC_CLIENT_ID` | client ID registered with the provider |
+| `UMLAUT_OIDC_CLIENT_SECRET` | client secret registered with the provider |
+| `UMLAUT_OIDC_REDIRECT_URL` | `https://<host>/admin/sso/callback`, as registered with the provider |
+| `UMLAUT_OIDC_AUTO_PROVISION` | `true` creates an account for an unknown verified address; default `false` |
+| `UMLAUT_OIDC_DEFAULT_ROLE` | role of a provisioned account; required with auto-provisioning and never `admin` |
 
 Passwords and tokens belong in the environment or a secret store, not in the command line history.
 

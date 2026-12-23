@@ -77,6 +77,7 @@ type Own interface {
 }
 
 type Accounts interface {
+	SSOAccounts
 	Sessions
 	Permissions
 	Own
@@ -124,6 +125,7 @@ type handler struct {
 	trusted  []netip.Addr
 	limiter  *identity.Limiter
 	media    Media
+	sso      SSO
 }
 
 // New returns the admin panel's HTTP handler, mounted under /admin/. trusted lists the proxy
@@ -146,6 +148,8 @@ func New(accounts Accounts, data Content, trusted []netip.Addr, opts ...Option) 
 	}
 	mux.HandleFunc("GET /admin/login", h.loginForm)
 	mux.HandleFunc("POST /admin/login", h.signIn)
+	mux.HandleFunc("GET /admin/sso/start", h.ssoStart)
+	mux.HandleFunc("GET /admin/sso/callback", h.ssoCallback)
 	mux.HandleFunc("POST /admin/logout", h.requireSession(h.logout))
 	mux.HandleFunc("GET /admin/{$}", h.requireSession(h.home))
 	mux.HandleFunc("GET /admin/audit", h.requireSession(h.auditPage))
@@ -209,7 +213,7 @@ func (h *handler) requireSession(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func (h *handler) loginForm(w http.ResponseWriter, r *http.Request) {
-	render(w, r, http.StatusOK, loginPage(loginView{}))
+	render(w, r, http.StatusOK, h.loginPage(loginView{}))
 }
 
 func (h *handler) signIn(w http.ResponseWriter, r *http.Request) {
@@ -222,18 +226,18 @@ func (h *handler) signIn(w http.ResponseWriter, r *http.Request) {
 	if retry, blocked := h.limiter.Blocked(ipKey, userKey); blocked {
 		h.audit(r, "login.rate_limited", login)
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Max(1, math.Ceil(retry.Seconds())))))
-		render(w, r, http.StatusTooManyRequests, loginPage(loginView{Login: login, Error: "Too many failed sign-in attempts. Wait and try again."}))
+		render(w, r, http.StatusTooManyRequests, h.loginPage(loginView{Login: login, Error: "Too many failed sign-in attempts. Wait and try again."}))
 		return
 	}
 	started, err := h.accounts.StartSession(r.Context(), login, r.PostForm.Get("password"), r.PostForm.Get("code"))
 	switch {
 	case errors.Is(err, identity.ErrSecondFactorRequired):
-		render(w, r, http.StatusUnauthorized, loginPage(loginView{Login: login, Error: "Enter the code from your authenticator app or a recovery code."}))
+		render(w, r, http.StatusUnauthorized, h.loginPage(loginView{Login: login, Error: "Enter the code from your authenticator app or a recovery code."}))
 		return
 	case errors.Is(err, identity.ErrInvalidCredentials), errors.Is(err, identity.ErrInvalidCode):
 		h.audit(r, "login.failed", login)
 		h.limiter.RecordFailure(ipKey, userKey)
-		render(w, r, http.StatusUnauthorized, loginPage(loginView{Login: login, Error: "Login, password or code is wrong."}))
+		render(w, r, http.StatusUnauthorized, h.loginPage(loginView{Login: login, Error: "Login, password or code is wrong."}))
 		return
 	case err != nil:
 		http.Error(w, "could not start a session", http.StatusInternalServerError)
