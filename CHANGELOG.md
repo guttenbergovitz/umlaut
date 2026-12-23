@@ -17,6 +17,12 @@ Lists read through declared access patterns (ADR 0052). This is a breaking chang
 
 ### Added
 
+- Public snapshot: publishing, unpublishing or deleting writes the public copy of published records to a
+  directory (`serve --snapshot-dir`) or an S3 bucket (`serve --snapshot-s3`): one JSON object per record,
+  an index per type, and a manifest. Failed writes are reported and retried by publishing again.
+- DynamoDB store: records, singletons, revisions and identity, tested against LocalStack. Not yet a
+  deployable backend.
+- S3 store for original media files (`internal/media/s3store`), tested against LocalStack.
 - A DynamoDB record store, in a spike (`internal/store/dynamostore`, ADR 0052): pattern reads from
   global secondary indexes, tested against LocalStack. Not yet a deployable backend.
 - SQLite answers a pattern read from an index on the declared fields, created at start for each pattern
