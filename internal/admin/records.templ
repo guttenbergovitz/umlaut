@@ -12,22 +12,15 @@ templ recordsControls(v recordsView) {
 		@ui.Button(ui.ButtonProps{Label: "New record", Variant: ui.ButtonPrimary, Symbol: "plus", Href: "/admin/" + v.Type + "/new"})
 	}
 	<form method="get" action={ v.Path } class="ui-filter-bar">
-		@ui.TextField(ui.TextFieldProps{ID: "q", Caption: "Search", Type: "search", Value: v.Search})
+		<label class="field-label" for="pattern">Access pattern</label>
+		<select class="ui-select" id="pattern" name="pattern">
+			for _, name := range v.Patterns {
+				<option value={ name } selected?={ v.Pattern == name }>{ name }</option>
+			}
+		</select>
 		for _, f := range v.Filters {
 			@ui.TextField(ui.TextFieldProps{ID: "f." + f.Name, Caption: f.Name, Type: "text", Value: f.Value})
 		}
-		<label class="field-label" for="sort">Sort by</label>
-		<select class="ui-select" id="sort" name="sort">
-			<option value="" selected?={ v.Sort == "" }>ID</option>
-			for _, name := range v.Sortable {
-				<option value={ name } selected?={ v.Sort == name }>{ name }</option>
-			}
-		</select>
-		<label class="field-label" for="dir">Direction</label>
-		<select class="ui-select" id="dir" name="dir">
-			<option value="asc" selected?={ !v.Desc }>Ascending</option>
-			<option value="desc" selected?={ v.Desc }>Descending</option>
-		</select>
 		@ui.Button(ui.ButtonProps{Label: "Apply", Variant: ui.ButtonSecondary, Submit: true})
 	</form>
 	if v.Grid {

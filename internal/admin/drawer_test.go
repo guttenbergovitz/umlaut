@@ -113,12 +113,12 @@ func TestRecordEdit_RedirectsToTheRecordWhateverItsType(t *testing.T) {
 	}
 }
 
-func TestOptions_AdminListIsAPlainArrayWithTheFilter(t *testing.T) {
+func TestOptions_AdminListIsAPlainArrayPickedByID(t *testing.T) {
 	e := newRelationsEnv(t)
-	makeAuthor(t, e, "Ana")
+	ana := makeAuthor(t, e, "Ana")
 	makeAuthor(t, e, "Ben")
 	cookie := signIn(t, e, "root")
-	got := e.do(t, "GET", "/admin/authors/options?q=an", nil, cookie)
+	got := e.do(t, "GET", "/admin/authors/options?id="+ana, nil, cookie)
 	if got.Code != http.StatusOK {
 		t.Fatalf("options = %d: %s", got.Code, got.Body.String())
 	}
@@ -126,8 +126,8 @@ func TestOptions_AdminListIsAPlainArrayWithTheFilter(t *testing.T) {
 	if err := json.Unmarshal(got.Body.Bytes(), &opts); err != nil {
 		t.Fatalf("options answer is not a plain array: %v: %s", err, got.Body.String())
 	}
-	if len(opts) != 1 || opts[0].Label != "Ana" {
-		t.Errorf("search an = %v, want only Ana", opts)
+	if len(opts) != 1 || opts[0].Label != "Ana" || opts[0].ID != ana {
+		t.Errorf("by id = %v, want only Ana", opts)
 	}
 	all := e.do(t, "GET", "/admin/authors/options", nil, cookie)
 	if err := json.Unmarshal(all.Body.Bytes(), &opts); err != nil || len(opts) != 2 {

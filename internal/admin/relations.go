@@ -139,7 +139,8 @@ func (h *handler) relationViews(ctx context.Context, s session, coll schema.Coll
 			default:
 				var opts []content.Option
 				opts, err = h.data.Options(ctx, f.To, content.OptionQuery{
-					Text:    rv.Search,
+					Pattern: schema.ImplicitPattern,
+					ID:      rv.Search,
 					OwnedBy: ownedBy(tgt),
 					Filter:  f.Filter,
 					Hidden:  hiddenFields(tgt.rules),

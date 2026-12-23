@@ -131,7 +131,7 @@ func TestAccess_DisabledUserTokenIsUnauthorised(t *testing.T) {
 
 func TestAccess_UnknownBearerIsUnauthorisedEvenForPublicReads(t *testing.T) {
 	h, _, _ := newAccessServer(t)
-	if rec := do(t, h, "GET", "/api/v1/articles", "", "not-a-real-token"); rec.Code != http.StatusUnauthorized {
+	if rec := do(t, h, "GET", "/api/v1/articles?pattern=all", "", "not-a-real-token"); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("public read with a bogus token = %d, want 401", rec.Code)
 	}
 }
@@ -239,7 +239,7 @@ func TestAccess_OwnScopeLimitsAnAuthorToTheirOwnRecords(t *testing.T) {
 	if rec := do(t, h, "PUT", "/api/v1/articles/"+mineID, `{"title":"changed"}`, a); rec.Code != http.StatusOK {
 		t.Fatalf("author changes own record = %d, want 200", rec.Code)
 	}
-	page, _ := decodeList(t, do(t, h, "GET", "/api/v1/articles", "", a))
+	page, _ := decodeList(t, do(t, h, "GET", "/api/v1/articles?pattern=all", "", a))
 	if len(page) != 1 || page[0]["id"] != mineID {
 		t.Fatalf("author list = %v, want only their own record", page)
 	}

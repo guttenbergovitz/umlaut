@@ -54,7 +54,9 @@ articles:
 ```
 
 The schema loader rejects a pattern whose fields do not exist or whose field type cannot be indexed
-for equality or sort (text, number, boolean, select, date, datetime and slug). Every type also has the
+for equality or sort: equality works on every field type except textarea, group and blocks, and
+sorting works on text, number, boolean, select, date, datetime and slug. A relation filters by its target
+identifier but is not ordered. Every type also has the
 implicit pattern `all`: its records in ID order. That order is the primary key, so listing with `all`
 is a query on the key and needs no declared index. A type may not declare a pattern named `all`.
 

@@ -78,10 +78,10 @@ func TestFields_HiddenFieldCannotBeSetOnCreate(t *testing.T) {
 
 func TestFields_CannotFilterOrSortOnAHiddenField(t *testing.T) {
 	h, _, reviewer := fieldRoleSetup(t)
-	if rec := do(t, h, "GET", "/api/v1/articles?filter[summary]=x", "", reviewer); rec.Code != http.StatusBadRequest {
+	if rec := do(t, h, "GET", "/api/v1/articles?pattern=all&filter[summary]=x", "", reviewer); rec.Code != http.StatusBadRequest {
 		t.Fatalf("filter on hidden field = %d, want 400", rec.Code)
 	}
-	if rec := do(t, h, "GET", "/api/v1/articles?sort=summary", "", reviewer); rec.Code != http.StatusBadRequest {
+	if rec := do(t, h, "GET", "/api/v1/articles?pattern=all&sort=summary", "", reviewer); rec.Code != http.StatusBadRequest {
 		t.Fatalf("sort on hidden field = %d, want 400", rec.Code)
 	}
 }

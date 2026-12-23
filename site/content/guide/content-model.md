@@ -52,6 +52,27 @@ its length. A relation with `multiple: true` holds a list of records, and `filte
 
 `singleton: true` gives a collection one record, which the panel edits directly. Use it for site settings.
 
+## Access patterns
+
+A list reads through a pattern, and a pattern is declared in the model (ADR 0052). `access_patterns` gives up to three; each names one or more fields to filter by equality (`equal`) or one field to order by (`sort`, with `direction: asc` or `desc`). The `equal` fields can be any field type except a textarea, group or blocks; `sort` takes a text, number, boolean, select, date, datetime or slug field. A pattern cannot be named `all`, which every collection has already.
+
+```yaml
+collections:
+  articles:
+    fields:
+      status: {type: select, options: [draft, live]}
+      published_at: {type: datetime}
+    access_patterns:
+      - {name: by_status, equal: [status]}
+      - {name: latest, sort: published_at, direction: desc}
+    list:
+      page_size: 20
+      max_page_size: 100
+      show: [status, published_at]
+```
+
+A collection with no pattern still lists through `all`. `list` sets the page size (20 by default, at most 100) and the fields shown in a list row. A singleton declares no patterns.
+
 ## Changing the model
 
 A change that would break stored records stops the server at start. Breaking changes include: removing a collection or a field; changing a field's type; a new required field; a tighter length limit or item cap; changing a relation's target, filter or `multiple`; changing `repeatable`; making a collection a singleton; removing a block type; and a new required field inside a group or block. Pass `--accept-schema-change` to start anyway (see [ADR 0010](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0010-schema-change-gate.md)).

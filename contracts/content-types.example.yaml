@@ -34,6 +34,20 @@ collections:
       url_name:
         type: slug
         max_length: 80
+    access_patterns:
+      - name: by_status
+        equal: [status]
+      - name: by_rating
+        sort: rating
+        direction: desc
+      - name: by_author
+        equal: [author]
+        sort: updated_at
+        direction: desc
+    list:
+      page_size: 20
+      max_page_size: 100
+      show: [title, status]
   settings:
     singleton: true
     fields:

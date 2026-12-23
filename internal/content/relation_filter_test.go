@@ -3,6 +3,7 @@ package content_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
@@ -65,11 +66,12 @@ func TestOptions_FilterKeepsOnlyMatchingRecords(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	opts, err := svc.Options(ctx, "authors", content.OptionQuery{Filter: map[string]any{"active": true}})
+	opts, err := svc.Options(ctx, "authors", content.OptionQuery{Pattern: "all", Filter: map[string]any{"active": true}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := labelsOf(opts)
+	slices.Sort(got)
 	if len(got) != 2 || got[0] != "Ana" || got[1] != "Cara" {
 		t.Errorf("filtered labels = %v, want [Ana Cara]", got)
 	}

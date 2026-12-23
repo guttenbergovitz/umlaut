@@ -32,7 +32,7 @@ func TestCreateOwned_StampsTheOwnerAndTheListFiltersByIt(t *testing.T) {
 	if _, err = svc.CreateOwned(ctx, "articles", map[string]any{"title": "by b"}, "user-b"); err != nil {
 		t.Fatal(err)
 	}
-	page, err := svc.ListPage(ctx, "articles", false, content.ListQuery{OwnedBy: "user-a"})
+	page, err := svc.ListPage(ctx, "articles", false, content.ListQuery{Pattern: "all", OwnedBy: "user-a"})
 	if err != nil || len(page.Items) != 1 || page.Items[0].CreatedBy != "user-a" {
 		t.Fatalf("ListPage owned by a = %+v, %v; want one record", page.Items, err)
 	}

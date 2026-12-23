@@ -11,6 +11,7 @@ import (
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
 
 // paletteLimit caps the records the command palette returns, across all types.
@@ -57,7 +58,8 @@ func (h *handler) paletteSearch(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string][]paletteGroup{"groups": groups})
 }
 
-// paletteRecords finds records whose visible text matches q, across the types the viewer reads.
+// paletteRecords finds the record whose ID is q, across the types the viewer reads. Text search over
+// records is not offered (ADR 0052): the palette jumps to a record by its ID.
 func (h *handler) paletteRecords(ctx context.Context, s session, q string) ([]paletteItem, error) {
 	items := []paletteItem{}
 	if q == "" {
@@ -71,19 +73,19 @@ func (h *handler) paletteRecords(ctx context.Context, s session, q string) ([]pa
 		if err != nil {
 			return nil, err
 		}
-		page, err := h.data.ListPage(ctx, typ, false, content.ListQuery{
-			Search:       q,
-			SearchFields: visibleText(t.coll, t.rules),
-			OwnedBy:      ownedBy(t),
-			Limit:        paletteLimit - len(items),
+		opts, err := h.data.Options(ctx, typ, content.OptionQuery{
+			Pattern: schema.ImplicitPattern,
+			ID:      q,
+			OwnedBy: ownedBy(t),
+			Hidden:  hiddenFields(t.rules),
 		})
 		if err != nil {
 			return nil, fmt.Errorf("palette %s: %w", typ, err)
 		}
-		for _, rec := range page.Items {
+		for _, o := range opts {
 			items = append(items, paletteItem{
-				Title: label(t.coll, rec, t.rules),
-				Href:  "/admin/" + typ + "/" + rec.ID,
+				Title: o.Label,
+				Href:  "/admin/" + typ + "/" + o.ID,
 				Meta:  t.coll.Name,
 			})
 		}

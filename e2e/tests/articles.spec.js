@@ -25,7 +25,7 @@ test('an article is created, published, edited and deleted', async ({ page }) =>
   page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/articles\/?(\?.*)?$/);
-  await page.goto(`/admin/articles?q=${encodeURIComponent(edited)}`);
+  await page.goto('/admin/articles?pattern=all');
   await expect(page.getByText(edited)).toHaveCount(0);
 });
 
@@ -38,17 +38,16 @@ test('an invalid article shows the field error and keeps the typed values', asyn
   await expect(page.getByText(/title/i).first()).toBeVisible();
 });
 
-test('the list search narrows records to the typed text', async ({ page }) => {
+test('a list reads through an access pattern and has no text search', async ({ page }) => {
   await signIn(page);
-  const needle = uniqueTitle('Searchable');
+  const needle = uniqueTitle('Listed');
   await page.goto('/admin/articles/new');
   await page.locator('input[name="title"]').fill(needle);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/articles\/[^/]+$/);
 
-  await page.goto('/admin/articles');
-  await page.locator('input[name="q"]').fill(needle.toLowerCase());
-  await page.locator('form.ui-filter-bar').getByRole('button', { name: 'Apply', exact: true }).click();
+  await page.goto('/admin/articles?pattern=all');
   await expect(page.getByText(needle)).toBeVisible();
-  await expect(page.locator('input[name="q"]')).toHaveValue(needle.toLowerCase());
+  await expect(page.locator('select[name="pattern"]')).toBeVisible();
+  await expect(page.locator('input[name="q"]')).toHaveCount(0);
 });

@@ -20,11 +20,6 @@ import (
 
 // scalarTypes are the field types a list can sort or filter on. Relations, groups and blocks
 // have no single value to order by.
-var scalarTypes = map[schema.FieldType]bool{
-	schema.Text: true, schema.Number: true, schema.Boolean: true,
-	schema.Select: true, schema.Date: true, schema.Datetime: true, schema.Slug: true,
-}
-
 // recordRow is one line of the records table: what a viewer may see of a record.
 type recordRow struct {
 	ID        string
@@ -41,12 +36,11 @@ type filterField struct {
 
 // recordsView is what the records page shows.
 type recordsView struct {
-	Type     string
-	Search   string
-	Path     string
-	Sort     string
-	Desc     bool
-	Sortable []string
+	Type string
+	Path string
+	// Pattern is the access pattern the list reads through (ADR 0052); Patterns offers each one.
+	Pattern  string
+	Patterns []string
 	// CanCreate shows the new-record button; the viewer's create scope decides it.
 	CanCreate bool
 	// CSRF protects the bulk form. CanPublish and CanDelete choose the bulk actions offered.
@@ -82,8 +76,8 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, typ, fmt.Errorf("create scope of %s: %w", typ, err))
 		return
 	}
-	q := listQuery(r, t.coll, t.rules, t.scope, s.user.ID)
-	if problems := hiddenProblems(q, t.rules); len(problems) > 0 {
+	q := listQuery(r, t.coll, t.scope, s.user.ID)
+	if problems := hiddenProblems(q, t.coll, t.rules); len(problems) > 0 {
 		h.page(w, r, http.StatusBadRequest, typ, typ, ui.ValidationAlert(problems))
 		return
 	}
@@ -101,11 +95,9 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 		Type:      typ,
 		CanCreate: createScope != identity.ScopeNone,
 		Path:      r.URL.Path,
-		Sort:      q.Sort,
-		Desc:      q.Desc,
-		Sortable:  visibleScalars(t.coll, t.rules),
-		Filters:   filterFields(r, t.coll, t.rules),
-		Search:    q.Search,
+		Pattern:   q.Pattern,
+		Patterns:  patternNames(t.coll),
+		Filters:   filterFields(r, t.coll, q.Pattern),
 		CSRF:      s.csrf,
 	}
 	if v.CanPublish, err = h.typeAllowed(ctx, s, typ, identity.ActionPublish); err != nil {
@@ -136,18 +128,16 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 	h.page(w, r, http.StatusOK, typ, typ, recordsBody(v))
 }
 
-// listQuery reads the list parameters from the URL. A bad limit is passed on as -1 so the
-// content service refuses it with its own message. Own scope keeps the viewer's records only.
-func listQuery(r *http.Request, coll schema.Collection, rules map[string]identity.FieldRule, scope identity.Scope, userID string) content.ListQuery {
+// listQuery reads the list parameters from the URL: the access pattern, the values of its filter
+// fields and the page size. A bad limit is passed on as -1 so the content service refuses it with its
+// own message. Own scope keeps the viewer's records only. A list has no free sort or search (ADR 0052).
+func listQuery(r *http.Request, coll schema.Collection, scope identity.Scope, userID string) content.ListQuery {
 	vals := r.URL.Query()
-	q := content.ListQuery{
-		Filter:       map[string]string{},
-		Sort:         vals.Get("sort"),
-		Desc:         vals.Get("dir") == "desc",
-		Cursor:       vals.Get("cursor"),
-		Search:       vals.Get("q"),
-		SearchFields: visibleText(coll, rules),
+	pattern := vals.Get("pattern")
+	if pattern == "" {
+		pattern = schema.ImplicitPattern
 	}
+	q := content.ListQuery{Pattern: pattern, Equal: map[string]string{}, Cursor: vals.Get("cursor")}
 	if raw := vals.Get("limit"); raw != "" {
 		n, err := strconv.Atoi(raw)
 		if err != nil {
@@ -155,10 +145,12 @@ func listQuery(r *http.Request, coll schema.Collection, rules map[string]identit
 		}
 		q.Limit = n
 	}
-	// A blank filter field is "no filter": the filter form posts every field, most of them empty.
-	for name := range coll.Fields {
-		if v := vals.Get("f." + name); v != "" {
-			q.Filter[name] = v
+	// A blank filter field is "no filter": the filter form posts every field of the pattern.
+	if pat, ok := coll.Pattern(pattern); ok {
+		for _, name := range pat.Equal {
+			if v := vals.Get("f." + name); v != "" {
+				q.Equal[name] = v
+			}
 		}
 	}
 	if scope == identity.ScopeOwn {
@@ -167,15 +159,16 @@ func listQuery(r *http.Request, coll schema.Collection, rules map[string]identit
 	return q
 }
 
-// hiddenProblems refuses a sort or filter on a field the viewer may not see, as the API does.
-func hiddenProblems(q content.ListQuery, rules map[string]identity.FieldRule) []string {
+// hiddenProblems refuses a filter or an order that uses a field the viewer may not see, as the API does.
+func hiddenProblems(q content.ListQuery, coll schema.Collection, rules map[string]identity.FieldRule) []string {
 	var out []string
-	if rules[q.Sort] == identity.FieldHidden {
-		out = append(out, "sort: is not visible to your role")
+	pat, ok := coll.Pattern(q.Pattern)
+	if ok && pat.Sort != "" && rules[pat.Sort] == identity.FieldHidden {
+		out = append(out, "pattern: orders by a field that is not visible to your role")
 	}
-	for name := range q.Filter {
+	for name := range q.Equal {
 		if rules[name] == identity.FieldHidden {
-			out = append(out, "filter "+name+": is not visible to your role")
+			out = append(out, name+": is not visible to your role")
 		}
 	}
 	slices.Sort(out)
@@ -191,21 +184,24 @@ func queryMessages(qerr *content.QueryError) []string {
 }
 
 // visibleScalars lists the fields the viewer may sort or filter on, in name order.
-func visibleScalars(coll schema.Collection, rules map[string]identity.FieldRule) []string {
-	var out []string
-	for name, f := range coll.Fields {
-		if scalarTypes[f.Type] && rules[name] != identity.FieldHidden {
-			out = append(out, name)
-		}
+// patternNames lists the access patterns of a type, the implicit one first (ADR 0052).
+func patternNames(coll schema.Collection) []string {
+	out := []string{schema.ImplicitPattern}
+	for _, p := range coll.AccessPatterns {
+		out = append(out, p.Name)
 	}
-	slices.Sort(out)
 	return out
 }
 
 // filterFields returns one input per visible scalar field, with the value the URL carries.
-func filterFields(r *http.Request, coll schema.Collection, rules map[string]identity.FieldRule) []filterField {
+// filterFields returns one input per equality field of the chosen pattern, with the value the URL carries.
+func filterFields(r *http.Request, coll schema.Collection, pattern string) []filterField {
+	pat, ok := coll.Pattern(pattern)
+	if !ok {
+		return nil
+	}
 	var out []filterField
-	for _, name := range visibleScalars(coll, rules) {
+	for _, name := range pat.Equal {
 		out = append(out, filterField{Name: name, Value: r.URL.Query().Get("f." + name)})
 	}
 	return out
@@ -265,20 +261,6 @@ func (h *handler) nav(ctx context.Context, u identity.User, active string) ([]ui
 		groups = append(groups, admin)
 	}
 	return groups, nil
-}
-
-// visibleText lists the text fields of a type the viewer may see. A search reads only these, so a
-// hidden value cannot decide which records match.
-func visibleText(coll schema.Collection, rules map[string]identity.FieldRule) []string {
-	// Never nil: nil means every text field to the service, which would search hidden ones too.
-	out := []string{}
-	for name, f := range coll.Fields {
-		if (f.Type == schema.Text || f.Type == schema.Textarea || f.Type == schema.Slug) && rules[name] != identity.FieldHidden {
-			out = append(out, name)
-		}
-	}
-	slices.Sort(out)
-	return out
 }
 
 // mediaCard is one card of the media library grid.
