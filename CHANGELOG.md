@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+Adds signed draft preview endpoints in the REST API and a "Preview draft" link in the admin editor.
+Previews stay off until `UMLAUT_PREVIEW_SECRET` is set.
+
+### Added
+
+- `internal/httpapi`: `POST /api/v1/{type}/{id}/preview-token` issues a token that lets a separate
+  frontend read the draft of one record for one hour. It needs read rights on the record.
+- `internal/httpapi`: `GET /api/v1/{type}/{id}/preview?token=` serves that draft as a public reader
+  sees it, with `Cache-Control: no-store`.
+- `internal/admin`: a "Preview draft" link on the editor of a draft record, shown only when
+  `UMLAUT_PREVIEW_SECRET` is set.
+- `UMLAUT_PREVIEW_SECRET`: key, at least 32 bytes, that signs preview tokens (see the configuration
+  reference).
+
 ## v0.16.0
 
 Adds account e-mail editing on the admin Users page, a server-rendered SEO snippet preview in the
