@@ -152,7 +152,11 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	for _, c := range conflicts {
 		_, _ = fmt.Fprintf(os.Stderr, "umlaut: %s; the record keeps no claim on it until an editor changes it\n", c)
 	}
-	api := httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN"), httpapi.TrustedProxies(proxies...))
+	previewSecret, err := parsePreviewSecret(getenv("UMLAUT_PREVIEW_SECRET"))
+	if err != nil {
+		return app{}, err
+	}
+	api := httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN"), httpapi.TrustedProxies(proxies...), httpapi.PreviewSecret(previewSecret))
 	mediaSvc, err := newMedia(getenv, svc)
 	if err != nil {
 		return app{}, err
@@ -162,7 +166,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	if err != nil {
 		return app{}, err
 	}
-	adminOpts := []admin.Option{admin.WithMedia(mediaSvc)}
+	adminOpts := []admin.Option{admin.WithMedia(mediaSvc), admin.WithPreview(previewSecret)}
 	if ssoOn {
 		var oidcOpts []oidc.Option
 		if oidcFlowStore != nil {
@@ -200,6 +204,18 @@ func parseTOTPKey(v string) ([]byte, error) {
 		return nil, errors.New("UMLAUT_TOTP_KEY must be 32 bytes, base64 encoded")
 	}
 	return key, nil
+}
+
+// parsePreviewSecret reads UMLAUT_PREVIEW_SECRET, the key that signs draft preview tokens (ADR 0053).
+// Unset disables previews. A short key stops the start, as the signer would refuse it anyway.
+func parsePreviewSecret(v string) ([]byte, error) {
+	if v == "" {
+		return nil, nil
+	}
+	if len(v) < 32 {
+		return nil, errors.New("UMLAUT_PREVIEW_SECRET must be at least 32 bytes")
+	}
+	return []byte(v), nil
 }
 
 // trustedProxies parses UMLAUT_TRUSTED_PROXIES, a comma-separated list of addresses whose

@@ -67,6 +67,8 @@ type handler struct {
 	adminToken string
 	limiter    *identity.Limiter
 	trusted    []netip.Addr
+	// previewSecret signs draft preview tokens (ADR 0053); empty disables previews.
+	previewSecret []byte
 }
 
 // caller is who sent the request. The zero value is an anonymous public caller.
