@@ -146,6 +146,67 @@ paths:
           $ref: '#/components/responses/Unauthorised'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/{type}/{id}/preview-token:
+    parameters:
+      - $ref: '#/components/parameters/Type'
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Issue a signed token that lets a separate frontend read the draft of this record for one hour (ADR 0053). Needs read rights on the record. Answers 404 unless the server has UMLAUT_PREVIEW_SECRET set.
+      operationId: createPreviewToken
+      security:
+        - adminToken: []
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The token and when it expires.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, expires_at]
+                properties:
+                  token:
+                    type: string
+                  expires_at:
+                    type: string
+                    format: date-time
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not read this record.
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/{type}/{id}/preview:
+    parameters:
+      - $ref: '#/components/parameters/Type'
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Read the draft of this record with a preview token (ADR 0053). The token is the only credential. The record is shown as the public reader sees it, with hidden fields left out. Answers 404 unless the server has UMLAUT_PREVIEW_SECRET set.
+      operationId: getPreview
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The draft record.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The token is for another record.
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/{type}/{id}/publish:
     parameters:
       - $ref: '#/components/parameters/Type'

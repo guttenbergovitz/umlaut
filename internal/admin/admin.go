@@ -130,6 +130,8 @@ type handler struct {
 	limiter  *identity.Limiter
 	media    Media
 	sso      SSO
+	// previewSecret signs the draft preview links shown on saved records (ADR 0053); empty hides them.
+	previewSecret []byte
 }
 
 // New returns the admin panel's HTTP handler, mounted under /admin/. trusted lists the proxy
