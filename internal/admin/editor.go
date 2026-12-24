@@ -56,7 +56,9 @@ type editorView struct {
 	Drawer bool
 	OpPath string
 	// Media is the preview of a saved media record; nil for other types (ADR 0029).
-	Media    *mediaPreviewView
+	Media *mediaPreviewView
+	// SEO is a search-engine snippet preview shown when a collection declares seo: true.
+	SEO      *seoPreviewView
 	Problems []string
 	// ShowStatus and the fields after it are set for a saved record: its status and the control that
 	// changes it, when the viewer may publish.
@@ -404,6 +406,38 @@ func recordValues(coll schema.Collection, rec content.Record) map[string]string 
 	return out
 }
 
+// seoPreviewView holds the values displayed in the search-engine snippet preview card.
+type seoPreviewView struct {
+	Title       string
+	URL         string
+	Description string
+	NoIndex     bool
+}
+
+func buildSEOPreview(coll schema.Collection, raw map[string]string) *seoPreviewView {
+	if !coll.SEO {
+		return nil
+	}
+	title := raw["seo_title"]
+	if title == "" {
+		title = raw["title"]
+	}
+	urlText := raw["seo_canonical"]
+	if urlText == "" {
+		if slug := raw["slug"]; slug != "" {
+			urlText = "/" + slug
+		} else {
+			urlText = "/"
+		}
+	}
+	return &seoPreviewView{
+		Title:       title,
+		URL:         urlText,
+		Description: raw["seo_description"],
+		NoIndex:     raw["seo_noindex"] == "on",
+	}
+}
+
 // newEditorView builds the form. raw holds the text to show per field; errs carries a validation
 // error, whose messages go on their fields or, when a field is unknown, above the form.
 func newEditorView(coll schema.Collection, rules map[string]identity.FieldRule, heading, path, csrf string, raw map[string]string, verr *content.ValidationError) editorView {
@@ -418,7 +452,7 @@ func newEditorView(coll schema.Collection, rules map[string]identity.FieldRule, 
 			}
 		}
 	}
-	v := editorView{Heading: heading, Path: path, CSRF: csrf, Problems: problems, Saveable: true}
+	v := editorView{Heading: heading, Path: path, CSRF: csrf, Problems: problems, Saveable: true, SEO: buildSEOPreview(coll, raw)}
 	names := slices.Sorted(maps.Keys(coll.Fields))
 	for _, name := range names {
 		f := coll.Fields[name]
