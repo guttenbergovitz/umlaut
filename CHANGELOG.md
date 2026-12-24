@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.17.0
 
 Adds signed draft preview endpoints in the REST API and a "Preview draft" link in the admin editor.
 Previews stay off until `UMLAUT_PREVIEW_SECRET` is set.
