@@ -1,0 +1,46 @@
+package admin
+
+import "github.com/guttenbergovitz/umlaut/internal/ui"
+
+templ trashBody(v trashView) {
+	@ui.Panel(ui.PanelProps{ID: "trash", Title: v.Type + " trash", Body: trashPanel(v)})
+}
+
+templ trashPanel(v trashView) {
+	<p><a href={ templ.SafeURL("/admin/" + v.Type) }>Back to { v.Type }</a></p>
+	if len(v.Rows) == 0 {
+		<p>Trash is empty.</p>
+	} else {
+		<table class="records-table">
+			<thead>
+				<tr>
+					<th>Record</th>
+					<th>Deleted at</th>
+					if v.CanDelete {
+						<th>Actions</th>
+					}
+				</tr>
+			</thead>
+			<tbody>
+				for _, row := range v.Rows {
+					<tr>
+						<td>{ row.Label }</td>
+						<td>{ row.DeletedAt }</td>
+						if v.CanDelete {
+							<td>
+								<form method="post" action={ templ.SafeURL(row.RestoreAction) } class="inline-form">
+									<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+									@ui.Button(ui.ButtonProps{Label: "Restore", Variant: ui.ButtonSecondary, Submit: true})
+								</form>
+								<form method="post" action={ templ.SafeURL(row.PurgeAction) } class="inline-form">
+									<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+									@ui.Button(ui.ButtonProps{Label: "Purge", Variant: ui.ButtonDanger, Symbol: "trash", Submit: true})
+								</form>
+							</td>
+						}
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+}

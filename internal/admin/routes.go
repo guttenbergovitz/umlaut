@@ -18,6 +18,9 @@ import (
 //	POST /admin/{type}/{id}/publish     publish
 //	POST /admin/{type}/{id}/unpublish   unpublish
 //	POST /admin/{type}/{id}/discard     discard changes since the last publish
+//	GET  /admin/{type}/trash            trashed records
+//	POST /admin/{type}/{id}/trash       move record to trash (soft delete)
+//	POST /admin/{type}/{id}/untrash     restore trashed record as draft
 //	POST /admin/{type}/{id}/delete      delete
 //	POST /admin/{type}/bulk             one action on selected records, with a report
 //	POST /admin/{type}/{id}/edit        entry operation on a saved record's form, unsaved
@@ -34,6 +37,8 @@ func (h *handler) typeRoutes(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case len(parts) == 1 && r.Method == http.MethodGet:
 		h.requireSession(h.records)(w, r)
+	case len(parts) == 2 && parts[1] == "trash" && r.Method == http.MethodGet:
+		h.requireSession(h.trashPage)(w, r)
 	case len(parts) == 2 && parts[1] == "new" && r.Method == http.MethodGet:
 		h.requireSession(h.newRecordForm)(w, r)
 	case len(parts) == 2 && parts[1] == "new" && r.Method == http.MethodPost:
@@ -60,6 +65,12 @@ func (h *handler) typeRoutes(w http.ResponseWriter, r *http.Request) {
 	case len(parts) == 3 && parts[2] == "restore" && r.Method == http.MethodPost:
 		r.SetPathValue("id", parts[1])
 		h.requireSession(h.restoreRevision)(w, r)
+	case len(parts) == 3 && parts[2] == "trash" && r.Method == http.MethodPost:
+		r.SetPathValue("id", parts[1])
+		h.requireSession(h.trashRecord)(w, r)
+	case len(parts) == 3 && parts[2] == "untrash" && r.Method == http.MethodPost:
+		r.SetPathValue("id", parts[1])
+		h.requireSession(h.untrashRecord)(w, r)
 	case len(parts) == 3 && parts[2] == "delete" && r.Method == http.MethodPost:
 		r.SetPathValue("id", parts[1])
 		h.requireSession(h.deleteRecord)(w, r)

@@ -16,6 +16,9 @@ func (s *Service) TypeNames() []string {
 	return names
 }
 
+// Model returns the content model backing the service.
+func (s *Service) Model() *schema.Model { return s.model }
+
 // Type returns the definition of one content type. It refuses an unknown type with
 // ErrUnknownType.
 func (s *Service) Type(typ string) (schema.Collection, error) {
