@@ -49,6 +49,7 @@ type Users interface {
 	SetRole(ctx context.Context, actor identity.User, userID, role string) error
 	SetStatus(ctx context.Context, actor identity.User, userID string, status identity.Status) error
 	SetPassword(ctx context.Context, actor identity.User, userID, pw string) error
+	SetEmail(ctx context.Context, actor identity.User, userID, email string) error
 	ListRoles(ctx context.Context, actor identity.User) ([]identity.Role, error)
 	ListTokens(ctx context.Context, actor identity.User, userID string) ([]identity.Token, error)
 	RevokeToken(ctx context.Context, actor identity.User, id string) error
@@ -169,6 +170,7 @@ func New(accounts Accounts, data Content, trusted []netip.Addr, opts ...Option) 
 	mux.HandleFunc("POST /admin/users/{id}/role", h.requireSession(h.setUserRole))
 	mux.HandleFunc("POST /admin/users/{id}/status", h.requireSession(h.setUserStatus))
 	mux.HandleFunc("POST /admin/users/{id}/password", h.requireSession(h.setUserPassword))
+	mux.HandleFunc("POST /admin/users/{id}/email", h.requireSession(h.setUserEmail))
 	mux.HandleFunc("GET /admin/account", h.requireSession(h.accountPage))
 	mux.HandleFunc("POST /admin/account/password", h.requireSession(h.changePassword))
 	mux.HandleFunc("POST /admin/account/tokens", h.requireSession(h.issueOwnToken))
