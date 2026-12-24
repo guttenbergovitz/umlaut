@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.15.0
+
+Adds RFC 8288 `Link` pagination headers, the admin Trash view, REST `?locale=` reads with
+`Content-Language`, and localised snapshot output.
+
+### Added
+
+- `internal/httpapi`: paginated `GET /api/v1/{type}` responses now emit RFC 8288
+  `Link: <…>; rel="next"` headers while preserving query parameters.
+- `internal/admin`: Trash view (`GET /admin/{type}/trash`), soft delete (`POST /admin/{type}/{id}/trash`),
+  restore as draft (`POST /admin/{type}/{id}/untrash`), and permanent purge via `/delete`.
+- `internal/httpapi`: `?locale=` query parameter on single-record and list reads using
+  `content.ResolveLocale`, setting `Content-Language` and returning `404` when missing under
+  `public_fallback: none`.
+- `internal/snapshot`: `snapshot.WithModel(model)` emits `{type}/{locale}/{id}.json` and `.md`
+  files for supported locales with available translations.
+- `content.Service.Model()` getter.
+
 ## v0.14.0
 
 Adds the localisation model, per-type policies, overlay resolver, and storage persistence across
