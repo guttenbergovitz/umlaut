@@ -33,6 +33,9 @@ templ editorPanel(v editorView) {
 				</form>
 			}
 			<a class="revisions-link" href={ templ.SafeURL(v.RevisionsHref) }>Revisions</a>
+			if v.PreviewHref != "" {
+				<a class="preview-link" href={ templ.SafeURL(v.PreviewHref) } target="_blank" rel="noopener">Preview draft</a>
+			}
 			if v.CanDuplicate {
 				@ui.Button(ui.ButtonProps{Label: "Duplicate", Variant: ui.ButtonSecondary, Symbol: "plus", Href: v.DuplicateHref})
 			}
