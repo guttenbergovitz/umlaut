@@ -47,7 +47,23 @@ templ editorPanel(v editorView) {
 	if v.Media != nil {
 		@mediaPreview(*v.Media)
 	}
+	if v.SEO != nil {
+		@seoPreview(*v.SEO)
+	}
 	@editorForm(v)
+}
+
+templ seoPreview(p seoPreviewView) {
+	<div class="seo-preview" data-seo-preview>
+		<p class="seo-preview-url">{ p.URL }</p>
+		<p class="seo-preview-title">{ p.Title }</p>
+		if p.Description != "" {
+			<p class="seo-preview-desc">{ p.Description }</p>
+		}
+		if p.NoIndex {
+			@ui.Badge(ui.BadgeProps{Label: "noindex"})
+		}
+	</div>
 }
 
 templ editorForm(v editorView) {
