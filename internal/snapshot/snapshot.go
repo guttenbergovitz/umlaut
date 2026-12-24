@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
+	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
 
 // Sink stores the public copy as objects under slash-separated keys.
@@ -33,13 +34,27 @@ const (
 
 // Publisher implements content.Publisher on a Sink.
 type Publisher struct {
-	sink Sink
-	now  func() time.Time
+	sink  Sink
+	now   func() time.Time
+	model *schema.Model
+}
+
+// Option customises a Publisher created by New.
+type Option func(*Publisher)
+
+// WithModel enables per-locale snapshot output for collections whose localisation mode is not
+// shared (ADR 0032, ADR 0033).
+func WithModel(model *schema.Model) Option {
+	return func(p *Publisher) { p.model = model }
 }
 
 // New returns a publisher that writes to sink.
-func New(sink Sink) *Publisher {
-	return &Publisher{sink: sink, now: time.Now}
+func New(sink Sink, opts ...Option) *Publisher {
+	p := &Publisher{sink: sink, now: time.Now}
+	for _, opt := range opts {
+		opt(p)
+	}
+	return p
 }
 
 var _ content.Publisher = (*Publisher)(nil)
@@ -66,6 +81,9 @@ func (p *Publisher) Sync(ctx context.Context, typ string, live []content.Record)
 			return err
 		}
 		keep[mdKey] = true
+		if err := p.syncLocales(ctx, typ, rec, keep); err != nil {
+			return err
+		}
 		ids = append(ids, rec.ID)
 	}
 	index, err := json.Marshal(map[string]any{"type": typ, "count": len(ids), "ids": ids})
@@ -115,6 +133,40 @@ func (p *Publisher) writeManifest(ctx context.Context) error {
 		return err
 	}
 	return p.sink.Put(ctx, llmsKey, formatLLMsTxt(types))
+}
+
+func (p *Publisher) syncLocales(ctx context.Context, typ string, rec content.Record, keep map[string]bool) error {
+	if p.model == nil {
+		return nil
+	}
+	coll, ok := p.model.Collections[typ]
+	if !ok || coll.Localisation.Effective().Mode == schema.LocaleModeShared {
+		return nil
+	}
+	for _, loc := range p.model.Locales.Supported {
+		if loc == p.model.Locales.Default {
+			continue
+		}
+		resolved, _, ok := content.ResolveLocale(p.model, typ, rec, loc, true)
+		if !ok {
+			continue
+		}
+		body, err := json.Marshal(map[string]any{"id": rec.ID, "type": typ, "locale": loc, "data": resolved.Data})
+		if err != nil {
+			return fmt.Errorf("encode %s/%s/%s: %w", typ, loc, rec.ID, err)
+		}
+		key := typ + "/" + loc + "/" + rec.ID + ".json"
+		if err := p.sink.Put(ctx, key, body); err != nil {
+			return err
+		}
+		keep[key] = true
+		mdKey := typ + "/" + loc + "/" + rec.ID + ".md"
+		if err := p.sink.Put(ctx, mdKey, formatMarkdown(typ, resolved)); err != nil {
+			return err
+		}
+		keep[mdKey] = true
+	}
+	return nil
 }
 
 func formatLLMsTxt(types []string) []byte {

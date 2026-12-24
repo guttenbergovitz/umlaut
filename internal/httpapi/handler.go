@@ -298,9 +298,20 @@ func (h *handler) list(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
+	locale := r.URL.Query().Get("locale")
 	out := make([]recordJSON, 0, len(page.Items))
 	for _, rec := range page.Items {
+		if locale != "" {
+			resolved, _, ok := content.ResolveLocale(h.svc.Model(), r.PathValue("type"), rec, locale, v.publishedOnly)
+			if !ok {
+				continue
+			}
+			rec = resolved
+		}
 		out = append(out, viewJSON(rec, rules))
+	}
+	if locale != "" {
+		w.Header().Set("Content-Language", locale)
 	}
 	var next any // null on the last page
 	if page.NextCursor != "" {
@@ -336,6 +347,17 @@ func (h *handler) get(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not check permissions")
 		return
+	}
+	if locale := r.URL.Query().Get("locale"); locale != "" {
+		resolved, served, ok := content.ResolveLocale(h.svc.Model(), r.PathValue("type"), rec, locale, v.publishedOnly)
+		if !ok {
+			writeServiceError(w, content.ErrNotFound)
+			return
+		}
+		rec = resolved
+		if served != "" {
+			w.Header().Set("Content-Language", served)
+		}
 	}
 	if !h.setETag(w, r, rec) {
 		return
