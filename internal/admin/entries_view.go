@@ -158,6 +158,7 @@ func (h *handler) decorate(ctx context.Context, t target, typ, id string, rec co
 	}
 	v.setStatus("/admin/"+typ+"/"+id, rec.Published, canPublish)
 	v.setActions(typ, id, canEdit, canDelete, canDuplicate)
+	v.PreviewHref = h.previewHref(typ, id, rec)
 	if !canEdit {
 		v.Saveable = false
 		v.OpPath = ""

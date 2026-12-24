@@ -74,6 +74,8 @@ type editorView struct {
 	CanDuplicate  bool
 	DuplicateHref string
 	RevisionsHref string
+	// PreviewHref links a draft to its signed preview; empty when previews are off or the record is live.
+	PreviewHref string
 	// Saveable is false when the viewer may read a record but not change it; the fields are then
 	// read-only and the save button is left out.
 	Saveable bool
