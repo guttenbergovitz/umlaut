@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.16.0
+
+Adds account e-mail editing on the admin Users page, a server-rendered SEO snippet preview in the
+record editor, and HMAC-SHA256 signed preview tokens (`internal/preview`).
+
+### Added
+
+- `internal/admin`: `POST /admin/users/{id}/email` and an inline e-mail form on the Users page so
+  administrators can manage SSO linking addresses without using the CLI.
+- `internal/admin`: server-rendered SEO snippet preview card above the editor form for collections
+  with `seo: true` (falling back to `title` and `/<slug>`, with a `noindex` badge).
+- `internal/preview`: HMAC-SHA256 `Sign`/`Verify` helpers for short-lived draft preview tokens
+  (minimum 32-byte secret, constant-time verification, expiry checks).
+
 ## v0.15.0
 
 Adds RFC 8288 `Link` pagination headers, the admin Trash view, REST `?locale=` reads with
