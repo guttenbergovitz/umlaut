@@ -24,7 +24,7 @@ templ usersControls(v usersView) {
 		</select>
 		@ui.Button(ui.ButtonProps{Label: "Create user", Variant: ui.ButtonPrimary, Symbol: "plus", Submit: true})
 	</form>
-	@ui.DataTable(ui.TableProps{Class: "ui-table list", Headers: []string{"Login", "Name", "Role", "Status", "Actions"}, Body: userRows(v)})
+	@ui.DataTable(ui.TableProps{Class: "ui-table list", Headers: []string{"Login", "Name", "E-mail", "Role", "Status", "Actions"}, Body: userRows(v)})
 }
 
 templ userRows(v usersView) {
@@ -32,6 +32,13 @@ templ userRows(v usersView) {
 		<tr>
 			<td>{ row.Login }</td>
 			<td>{ row.Name }</td>
+			<td>
+				<form method="post" action={ templ.SafeURL("/admin/users/" + row.ID + "/email") } class="inline-form">
+					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+					<input class="ui-input" type="email" id={ "email-" + row.ID } name="email" aria-label={ "E-mail of " + row.Login } value={ row.Email }/>
+					@ui.Button(ui.ButtonProps{Label: "Save e-mail", Variant: ui.ButtonSecondary, Submit: true})
+				</form>
+			</td>
 			<td>
 				<form method="post" action={ templ.SafeURL("/admin/users/" + row.ID + "/role") } class="inline-form">
 					<input type="hidden" name="csrf_token" value={ v.CSRF }/>

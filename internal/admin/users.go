@@ -24,6 +24,7 @@ type userRow struct {
 	ID     string
 	Login  string
 	Name   string
+	Email  string
 	Role   string
 	Active bool
 	Status string
@@ -98,6 +99,20 @@ func (h *handler) setUserStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.accounts.SetStatus(r.Context(), s.user, r.PathValue("id"), status); err != nil {
+		h.usersFailure(w, r, err, "")
+		return
+	}
+	http.Redirect(w, r, "/admin/users", http.StatusSeeOther)
+}
+
+// setUserEmail sets the e-mail address used to link an external OIDC identity to this account.
+func (h *handler) setUserEmail(w http.ResponseWriter, r *http.Request) {
+	s := sessionFrom(r.Context())
+	if err := h.writeForm(r, s); err != nil {
+		h.fail(w, r, "", err)
+		return
+	}
+	if err := h.accounts.SetEmail(r.Context(), s.user, r.PathValue("id"), r.PostForm.Get("email")); err != nil {
 		h.usersFailure(w, r, err, "")
 		return
 	}
@@ -187,6 +202,8 @@ func (h *handler) usersFailure(w http.ResponseWriter, r *http.Request, err error
 		h.renderUsers(w, r, http.StatusConflict, "That login is already taken.", login)
 	case errors.Is(err, identity.ErrWeakPassword):
 		h.renderUsers(w, r, http.StatusUnprocessableEntity, "The password is too short.", login)
+	case errors.Is(err, identity.ErrInvalidEmail):
+		h.renderUsers(w, r, http.StatusUnprocessableEntity, "Enter a valid e-mail address.", login)
 	case errors.Is(err, identity.ErrUnknownRole):
 		h.renderUsers(w, r, http.StatusUnprocessableEntity, "Choose an existing role.", login)
 	case errors.Is(err, identity.ErrLastAdmin):
@@ -222,6 +239,7 @@ func (h *handler) renderUsers(w http.ResponseWriter, r *http.Request, status int
 			ID:     u.ID,
 			Login:  u.Login,
 			Name:   u.DisplayName,
+			Email:  u.Email,
 			Role:   u.Role,
 			Active: u.Status == identity.StatusActive,
 			Status: string(u.Status),
