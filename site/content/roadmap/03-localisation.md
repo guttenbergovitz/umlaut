@@ -1,6 +1,6 @@
 ---
 title: "Localisation"
-description: "6 of 8 done."
+description: "7 of 8 done."
 weight: 30
 stage: "3"
 ---
@@ -14,5 +14,5 @@ stage: "3"
 - [x] Localised lookup with fallback to the base locale
 - [ ] Localised list results without underfilling pages
 - [x] Write translations through the API (ADR 0056)
-- [ ] Write translations in the editor (ADR 0056)
+- [x] Write translations in the editor (ADR 0056)
 - [x] Translations follow draft, publish and revisions (ADR 0056)

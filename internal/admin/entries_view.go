@@ -7,6 +7,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -159,6 +160,14 @@ func (h *handler) decorate(ctx context.Context, t target, typ, id string, rec co
 	v.setStatus("/admin/"+typ+"/"+id, rec.Published, canPublish)
 	v.setActions(typ, id, canEdit, canDelete, canDuplicate)
 	v.PreviewHref = h.previewHref(typ, id, rec)
+	if canEdit && len(translated(t.coll).Fields) > 0 {
+		for _, locale := range h.data.TranslationLocales(typ) {
+			v.Translations = append(v.Translations, translationLink{locale, "/admin/records/" + id + "/translations/" + locale})
+		}
+	}
+	if canPublish && rec.Published && unpublishedChanges(rec) {
+		v.Republish = "/admin/" + typ + "/" + id + "/publish"
+	}
 	if !canEdit {
 		v.Saveable = false
 		v.OpPath = ""
@@ -338,4 +347,11 @@ func (h *handler) createRelated(ctx context.Context, s session, form url.Values,
 		posted[field] = created.ID
 	}
 	return nil, nil
+}
+
+// unpublishedChanges says whether the draft of a published record differs from what is public.
+func unpublishedChanges(rec content.Record) bool {
+	sameTranslations := len(rec.Translations) == 0 && len(rec.LiveTranslations) == 0 ||
+		reflect.DeepEqual(rec.Translations, rec.LiveTranslations)
+	return !sameTranslations || !reflect.DeepEqual(rec.Data, rec.Live)
 }

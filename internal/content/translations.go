@@ -15,15 +15,22 @@ var ErrNotTranslatable = errors.New("content: no translation for this type and l
 
 // Translatable returns ErrNotTranslatable unless records of typ hold a translation for locale.
 func (s *Service) Translatable(typ, locale string) error {
-	coll, err := s.collection(typ)
-	if err != nil {
+	if _, err := s.collection(typ); err != nil {
 		return err
 	}
-	if coll.Localisation.Effective().Mode != schema.LocaleModeFields ||
-		locale == s.model.Locales.Default || !slices.Contains(s.model.Locales.Supported, locale) {
+	if !slices.Contains(s.TranslationLocales(typ), locale) {
 		return ErrNotTranslatable
 	}
 	return nil
+}
+
+// TranslationLocales names the locales records of typ are translated into, in configuration order.
+func (s *Service) TranslationLocales(typ string) []string {
+	coll, ok := s.model.Collections[typ]
+	if !ok || coll.Localisation.Effective().Mode != schema.LocaleModeFields {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(s.model.Locales.Supported), func(l string) bool { return l == s.model.Locales.Default })
 }
 
 // SetTranslation replaces the draft translation of a record for one locale. overlay holds localised

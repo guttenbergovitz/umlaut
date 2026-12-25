@@ -57,7 +57,7 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Localised lookup with fallback to the base locale
 - [ ] Localised list results without underfilling pages
 - [x] Write translations through the API (ADR 0056)
-- [ ] Write translations in the editor (ADR 0056)
+- [x] Write translations in the editor (ADR 0056)
 - [x] Translations follow draft, publish and revisions (ADR 0056)
 
 ## 4. Media

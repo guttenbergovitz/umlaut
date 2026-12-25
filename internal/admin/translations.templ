@@ -1,0 +1,30 @@
+package admin
+
+import "github.com/guttenbergovitz/umlaut/internal/ui"
+
+templ translationBody(v translationView) {
+	@ui.Panel(ui.PanelProps{ID: "editor", Title: v.Form.Heading, Body: translationPanel(v)})
+}
+
+// translationPanel shows each localised field under its default-locale text.
+templ translationPanel(v translationView) {
+	<p><a href={ templ.SafeURL(v.RecordHref) }>Back to the record</a></p>
+	<form method="post" action={ templ.SafeURL(v.Form.Path) } class="editor-form" data-editor-form>
+		<input type="hidden" name="csrf_token" value={ v.Form.CSRF }/>
+		if len(v.Form.Problems) > 0 {
+			@ui.ValidationAlert(v.Form.Problems)
+		}
+		for _, f := range v.Form.Fields {
+			if html := v.OriginalHTML[f.Name]; html != "" {
+				<div class="field-help">
+					Original:
+					@templ.Raw(html)
+				</div>
+			} else if text := v.Originals[f.Name]; text != "" {
+				<p class="field-help">Original: { text }</p>
+			}
+			@editorInput(f)
+		}
+		@ui.Button(ui.ButtonProps{Label: "Save translation", Variant: ui.ButtonPrimary, Submit: true})
+	</form>
+}
