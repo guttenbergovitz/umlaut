@@ -9,6 +9,9 @@
 
 ### Changed
 
+- On `--dynamodb-prefix`, failed sign-in limits are shared by all instances, and content writes take
+  one lock kept in the identity table (ADR 0054). A write that cannot get it answers 409.
+- Sign-in and bearer requests are refused with 500 when the limit store cannot be reached.
 - `internal/snapshot`: objects written to S3 carry `Cache-Control: public, max-age=60`.
 
 ### Fixed
