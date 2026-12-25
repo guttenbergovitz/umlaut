@@ -18,6 +18,7 @@ func Run(t *testing.T, newRepo func(t *testing.T) content.Repository) {
 	ctx := context.Background()
 
 	runAtomicClaims(t, newRepo)
+	runTrash(t, newRepo)
 
 	t.Run("Insert_AssignsAnIDAndReturnsTheRecord", func(t *testing.T) {
 		repo := newRepo(t)

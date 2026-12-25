@@ -9,11 +9,13 @@ type Match struct {
 	Equal      map[string]any
 	ID         string
 	PublicOnly bool
-	OwnedBy    string
-	SortField  string
-	Desc       bool
-	After      *Record
-	Limit      int
+	// SkipDeleted leaves out records in the trash.
+	SkipDeleted bool
+	OwnedBy     string
+	SortField   string
+	Desc        bool
+	After       *Record
+	Limit       int
 }
 
 // PatternRepository is a Repository that answers a Match itself. A repository that does not implement
@@ -48,13 +50,14 @@ func merged(plan, extra map[string]any) (map[string]any, bool) {
 // next page exists.
 func (p listPlan) match(publicOnly bool) Match {
 	return Match{
-		Equal:      p.filter,
-		PublicOnly: publicOnly,
-		OwnedBy:    p.ownedBy,
-		SortField:  p.sortField,
-		Desc:       p.desc,
-		After:      p.after,
-		Limit:      p.limit + 1,
+		Equal:       p.filter,
+		PublicOnly:  publicOnly,
+		SkipDeleted: true,
+		OwnedBy:     p.ownedBy,
+		SortField:   p.sortField,
+		Desc:        p.desc,
+		After:       p.after,
+		Limit:       p.limit + 1,
 	}
 }
 

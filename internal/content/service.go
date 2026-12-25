@@ -211,11 +211,21 @@ func (s *Service) Update(ctx context.Context, typ, id string, data map[string]an
 			return Record{}, err
 		}
 	}
-	rec, err := s.repo.Get(ctx, typ, id)
+	rec, err := s.active(ctx, typ, id)
 	if err != nil {
 		return Record{}, err
 	}
 	return s.storeData(ctx, typ, coll, rec, data)
+}
+
+// active returns a record that is not in the trash. Writes go through it, so a trashed record
+// changes only by being restored or removed.
+func (s *Service) active(ctx context.Context, typ, id string) (Record, error) {
+	rec, err := s.repo.Get(ctx, typ, id)
+	if err == nil && rec.DeletedAt != nil {
+		return Record{}, ErrNotFound
+	}
+	return rec, err
 }
 
 // Unpublish returns a record to draft. Admins can still read it.
@@ -231,7 +241,7 @@ func (s *Service) Unpublish(ctx context.Context, typ, id string) (Record, error)
 	if _, err := s.collection(typ); err != nil {
 		return Record{}, err
 	}
-	rec, err := s.repo.Get(ctx, typ, id)
+	rec, err := s.active(ctx, typ, id)
 	if err != nil {
 		return Record{}, err
 	}
@@ -293,7 +303,7 @@ func (s *Service) Publish(ctx context.Context, typ, id string) (Record, error) {
 	if _, err := s.collection(typ); err != nil {
 		return Record{}, err
 	}
-	rec, err := s.repo.Get(ctx, typ, id)
+	rec, err := s.active(ctx, typ, id)
 	if err != nil {
 		return Record{}, err
 	}
@@ -352,7 +362,7 @@ func (s *Service) validate(ctx context.Context, typ, self string, coll schema.Co
 		}
 		to := f.Target()
 		for _, id := range relationIDs(data[name]) {
-			target, err := s.repo.Get(ctx, to, id)
+			target, err := s.active(ctx, to, id)
 			if errors.Is(err, ErrNotFound) {
 				problems = append(problems, schema.FieldError{Field: name, Message: "must name an existing " + to + " record"})
 				break
@@ -408,15 +418,19 @@ func (s *Service) Delete(ctx context.Context, typ, id string) error {
 // Trash moves a record to Trash (soft delete): it unpublishes the record, clears its live copy,
 // releases its slug claims, and sets DeletedAt. Referenced records cannot be trashed.
 func (s *Service) Trash(ctx context.Context, typ, id string) (Record, error) {
-	if _, err := s.collection(typ); err != nil {
+	coll, err := s.collection(typ)
+	if err != nil {
 		return Record{}, err
+	}
+	if coll.Singleton {
+		return Record{}, &ValidationError{Errors: []schema.FieldError{{Field: "type", Message: "a singleton has no trash"}}}
 	}
 	unlock, lockErr := s.lock(ctx)
 	if lockErr != nil {
 		return Record{}, lockErr
 	}
 	defer unlock()
-	rec, err := s.repo.Get(ctx, typ, id)
+	rec, err := s.active(ctx, typ, id)
 	if err != nil {
 		return Record{}, err
 	}
@@ -455,6 +469,9 @@ func (s *Service) RestoreFromTrash(ctx context.Context, typ, id string) (Record,
 	rec, err := s.repo.Get(ctx, typ, id)
 	if err != nil {
 		return Record{}, err
+	}
+	if rec.DeletedAt == nil {
+		return Record{}, ErrNotFound
 	}
 	rec.DeletedAt = nil
 	rec.Published = false

@@ -14,7 +14,8 @@ Editors change content here. Nobody needs a deploy, a theme or a plugin to fix a
 Sign in at `/admin/login`. The panel lists the collections in the content model. Each list has:
 
 - the access pattern to list through, and the filter fields that pattern names. A list has no free search or sort (ADR 0052);
-- bulk publish, unpublish and delete for the selected records;
+- bulk publish, unpublish and move to trash for the selected records;
+- a **Trash** link;
 - a **New record** button when your role may create records;
 - a next-page link, because lists are paged by cursor.
 
@@ -23,7 +24,10 @@ Sign in at `/admin/login`. The panel lists the collections in the content model.
 A record has a draft and a published state. Saving keeps your changes as the draft. Visitors keep seeing the version published last until you publish again. **Publish** makes the draft public; **Unpublish** hides it; **Discard** drops the draft and returns to the published version.
 
 **Used in** lists the records that refer to this one. A record or file that is used — in a draft, on the public
-site or in a translation — cannot be deleted.
+site or in a translation — cannot be deleted or moved to the trash.
+
+**Move to trash** takes a record off the public site and out of lists and pickers. The list's **Trash** page
+restores it as a draft, or removes it for good with **Purge**. A singleton has no trash: **Delete** removes it.
 
 Every save keeps a revision. The record's **Revisions** page lists them with the fields that differ from the current draft, and **Restore** makes an earlier revision the draft again (see [ADR 0011](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0011-revision-history.md)).
 

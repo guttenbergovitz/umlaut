@@ -62,7 +62,7 @@ func (s *Service) setData(ctx context.Context, typ, id string, rv Revision) (Rec
 	if err != nil {
 		return Record{}, err
 	}
-	rec, err := s.repo.Get(ctx, typ, id)
+	rec, err := s.active(ctx, typ, id)
 	if err != nil {
 		return Record{}, err
 	}

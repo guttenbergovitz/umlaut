@@ -204,7 +204,7 @@ templ publishCard(v editorView) {
 				if v.CanDelete {
 					<button type="submit" class="button button-danger" form={ v.formID("delete-form") }>
 						@ui.Icon("trash")
-						<span>Delete</span>
+						<span>{ v.DeleteLabel }</span>
 					</button>
 				}
 			</div>

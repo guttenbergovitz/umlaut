@@ -14,7 +14,7 @@ import (
 type trashRow struct {
 	ID            string
 	Label         string
-	DeletedAt     string
+	DeletedAt     time.Time
 	RestoreAction string
 	PurgeAction   string
 }
@@ -49,13 +49,13 @@ func (h *handler) trashPage(w http.ResponseWriter, r *http.Request) {
 		if t.scope == identity.ScopeOwn && rec.CreatedBy != s.user.ID {
 			continue
 		}
-		deletedAt := ""
+		var deletedAt time.Time
 		if rec.DeletedAt != nil {
-			deletedAt = rec.DeletedAt.UTC().Format(time.RFC3339)
+			deletedAt = rec.DeletedAt.UTC()
 		}
 		v.Rows = append(v.Rows, trashRow{
 			ID:            rec.ID,
-			Label:         content.RecordLabel(t.coll, rec),
+			Label:         label(t.coll, rec, t.rules),
 			DeletedAt:     deletedAt,
 			RestoreAction: "/admin/" + typ + "/" + rec.ID + "/untrash",
 			PurgeAction:   "/admin/" + typ + "/" + rec.ID + "/delete",
