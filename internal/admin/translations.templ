@@ -3,12 +3,19 @@ package admin
 import "github.com/guttenbergovitz/umlaut/internal/ui"
 
 templ translationBody(v translationView) {
-	@ui.Panel(ui.PanelProps{ID: "editor", Title: v.Form.Heading, Body: translationPanel(v)})
+	<a class="back-link" href={ templ.SafeURL(v.RecordHref) }>Back to the record</a>
+	<div class="page-header">
+		<div class="page-heading">
+			<h1>{ v.Form.Heading }</h1>
+		</div>
+	</div>
+	<div class="form-card">
+		@translationForm(v)
+	</div>
 }
 
-// translationPanel shows each localised field under its default-locale text.
-templ translationPanel(v translationView) {
-	<p><a href={ templ.SafeURL(v.RecordHref) }>Back to the record</a></p>
+// translationForm shows each localised field under its default-locale text.
+templ translationForm(v translationView) {
 	<form method="post" action={ templ.SafeURL(v.Form.Path) } class="editor-form" data-editor-form>
 		<input type="hidden" name="csrf_token" value={ v.Form.CSRF }/>
 		if len(v.Form.Problems) > 0 {

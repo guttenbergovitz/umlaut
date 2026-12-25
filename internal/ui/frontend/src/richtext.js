@@ -132,10 +132,24 @@ function mountEditor(host) {
       UmlautImage,
     ],
     content: parseDoc(input.value),
+    // The classes are those of the vendored stylesheet (ADR 0018).
+    editorProps: { attributes: { class: 'rich-content', 'aria-label': host.dataset.label ?? 'Rich text' } },
     onUpdate({ editor: instance }) {
       input.value = JSON.stringify(clean(instance.getJSON()));
       input.dispatchEvent(new Event('input', { bubbles: true }));
     },
+  });
+
+  // The stylesheet hides the toolbar until the editor is ready, and marks the pressed buttons.
+  host.dataset.ready = '';
+  const levels = { h2: 2, h3: 3, h4: 4 };
+  editor.on('transaction', () => {
+    for (const button of host.querySelectorAll('[data-rt-action]')) {
+      const action = button.dataset.rtAction;
+      if (action === 'image') continue;
+      const active = levels[action] ? editor.isActive('heading', { level: levels[action] }) : editor.isActive(action);
+      button.setAttribute('aria-pressed', String(active));
+    }
   });
 
   host.addEventListener('click', (event) => {
