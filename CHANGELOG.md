@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.22.0
+
+- The revisions page shows, for each version, which fields differ from the current draft and the value then
+  and now, translations included. Hidden fields stay hidden.
+
 ## v0.21.2
 
 - Fixed: the panel's own fonts were missing and it fell back to system fonts.
