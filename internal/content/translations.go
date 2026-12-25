@@ -51,7 +51,7 @@ func (s *Service) SetTranslation(ctx context.Context, typ, id, locale string, ov
 	if err != nil {
 		return Record{}, err
 	}
-	rec, err := s.repo.Get(ctx, typ, id)
+	rec, err := s.active(ctx, typ, id)
 	if err != nil {
 		return Record{}, err
 	}

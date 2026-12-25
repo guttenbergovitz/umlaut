@@ -19,7 +19,7 @@ var bulkActions = map[string]struct {
 }{
 	"publish":   {identity.ActionPublish, "Published"},
 	"unpublish": {identity.ActionPublish, "Unpublished"},
-	"delete":    {identity.ActionDelete, "Deleted"},
+	"delete":    {identity.ActionDelete, "Moved to trash"},
 }
 
 // bulkView is the report of a bulk action: one outcome per selected record.
@@ -82,7 +82,7 @@ func (h *handler) bulkOne(ctx context.Context, t target, name, id, success strin
 	case "unpublish":
 		_, err = h.data.Unpublish(ctx, t.typ, id)
 	case "delete":
-		err = h.data.Delete(ctx, t.typ, id)
+		_, err = h.data.Trash(ctx, t.typ, id)
 	}
 	var blocked *content.ReferencedError
 	switch {

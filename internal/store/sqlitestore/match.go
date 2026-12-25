@@ -103,6 +103,9 @@ func buildMatch(typ string, m content.Match) (expr, error) {
 	if m.PublicOnly {
 		conds = append(conds, t("published = 1"))
 	}
+	if m.SkipDeleted {
+		conds = append(conds, t("deleted_at IS NULL"))
+	}
 	if m.ID != "" {
 		conds = append(conds, join(t("id ="), v(m.ID)))
 	}

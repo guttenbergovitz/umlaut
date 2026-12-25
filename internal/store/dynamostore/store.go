@@ -349,6 +349,9 @@ func (s *Store) ListMatching(ctx context.Context, typ string, m content.Match) (
 		values[":yes"] = &types.AttributeValueMemberBOOL{Value: true}
 		filters = append(filters, "#published = :yes")
 	}
+	if m.SkipDeleted {
+		filters = append(filters, "attribute_not_exists(deleted_at)")
+	}
 	if m.OwnedBy != "" {
 		names["#owner"] = "created_by"
 		values[":owner"] = sval(m.OwnedBy)

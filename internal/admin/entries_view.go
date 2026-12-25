@@ -159,6 +159,12 @@ func (h *handler) decorate(ctx context.Context, t target, typ, id string, rec co
 	}
 	v.setStatus("/admin/"+typ+"/"+id, rec.Published, canPublish)
 	v.setActions(typ, id, canEdit, canDelete, canDuplicate)
+	if t.coll.Singleton {
+		v.DeleteAction, v.DeleteLabel = "/admin/"+typ+"/"+id+"/delete", "Delete"
+	}
+	if t.coll.Singleton {
+		v.DeleteAction, v.DeleteLabel = "/admin/"+typ+"/"+id+"/delete", "Delete"
+	}
 	v.PreviewHref = h.previewHref(t.coll, typ, id, rec)
 	if canEdit && len(translated(t.coll).Fields) > 0 {
 		for _, locale := range h.data.TranslationLocales(typ) {
