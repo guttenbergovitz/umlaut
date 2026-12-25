@@ -230,6 +230,17 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 		return fmt.Errorf("begin update: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	var wasLive int
+	var lastPub sql.NullString
+	err = tx.QueryRowContext(ctx, `SELECT published, last_published_at FROM records WHERE type = ? AND id = ?`,
+		rec.Type, rec.ID).Scan(&wasLive, &lastPub)
+	if errors.Is(err, sql.ErrNoRows) {
+		return content.ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("read record before update: %w", err)
+	}
+	prev := content.Record{Published: wasLive != 0, LastPublishedAt: parseNullTime(lastPub)}
 	res, err := tx.ExecContext(ctx,
 		`UPDATE records SET published = ?, data = ?, live = ?, first_published_at = ?, last_published_at = ?, deleted_at = ?, translations = ?, live_translations = ? WHERE type = ? AND id = ?`,
 		boolToInt(rec.Published), string(data), live,
@@ -254,14 +265,11 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 		}
 	}
 	var last int
-	var wasPublished int
-	err = tx.QueryRowContext(ctx,
-		`SELECT seq, published FROM revisions WHERE type = ? AND id = ? ORDER BY seq DESC LIMIT 1`,
-		rec.Type, rec.ID).Scan(&last, &wasPublished)
+	err = tx.QueryRowContext(ctx, `SELECT MAX(seq) FROM revisions WHERE type = ? AND id = ?`, rec.Type, rec.ID).Scan(&last)
 	if err != nil {
 		return fmt.Errorf("read latest revision: %w", err)
 	}
-	publication := rec.Published && wasPublished == 0
+	publication := content.Publishes(prev, rec)
 	if err := appendRevision(ctx, tx, rec.Type, rec.ID, last+1, rec.Published, publication, string(data), translations); err != nil {
 		return err
 	}

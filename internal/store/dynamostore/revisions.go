@@ -227,7 +227,7 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 		if err != nil {
 			return err
 		}
-		rev, err := revisionItem(rec, seq, rec.Published && !old.Published)
+		rev, err := revisionItem(rec, seq, content.Publishes(old, rec))
 		if err != nil {
 			return err
 		}
