@@ -56,6 +56,16 @@ const ()
 // Option configures the handler.
 type Option func(*handler)
 
+// RateLimits replaces the in-process failure limit with a shared one, for several instances
+// (ADR 0054). Nil keeps the default.
+func RateLimits(s identity.RateLimitStore) Option {
+	return func(h *handler) {
+		if s != nil {
+			h.limiter = s
+		}
+	}
+}
+
 // TrustedProxies names the proxies whose forwarded client address is believed.
 func TrustedProxies(addrs ...netip.Addr) Option {
 	return func(h *handler) { h.trusted = append(h.trusted, addrs...) }
@@ -65,7 +75,7 @@ type handler struct {
 	svc        *content.Service
 	ids        *identity.Service
 	adminToken string
-	limiter    *identity.Limiter
+	limiter    identity.RateLimitStore
 	trusted    []netip.Addr
 	// previewSecret signs draft preview tokens (ADR 0053); empty disables previews.
 	previewSecret []byte
@@ -247,11 +257,13 @@ func (h *handler) issueToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		h.signInFailed(r, ipKey, userKey, body.Login)
+		if !h.signInFailed(w, r, ipKey, userKey, body.Login) {
+			return
+		}
 		writeError(w, http.StatusUnauthorized, "invalid login, password or code")
 		return
 	}
-	h.limiter.Clear(userKey)
+	h.clearFailures(r, userKey)
 	plain, err := h.ids.IssueToken(r.Context(), u)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not issue a token")
@@ -640,6 +652,8 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "unknown content type")
 	case errors.Is(err, content.ErrNotFound), errors.Is(err, content.ErrNotSingleton):
 		writeError(w, http.StatusNotFound, "not found")
+	case errors.Is(err, content.ErrBusy):
+		writeError(w, http.StatusConflict, content.ErrBusy.Error())
 	case errors.Is(err, content.ErrReferenced):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, content.ErrRevisionMismatch):

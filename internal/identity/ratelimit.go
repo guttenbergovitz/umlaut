@@ -81,3 +81,23 @@ func (l *Limiter) prune(key string, now time.Time) []time.Time {
 	l.buckets[key] = kept
 	return kept
 }
+
+// Store returns the limiter as a RateLimitStore, for a single process. It never fails.
+func (l *Limiter) Store() RateLimitStore { return memoryLimits{l} }
+
+type memoryLimits struct{ l *Limiter }
+
+func (m memoryLimits) Blocked(_ context.Context, keys ...string) (time.Duration, bool, error) {
+	retry, blocked := m.l.Blocked(keys...)
+	return retry, blocked, nil
+}
+
+func (m memoryLimits) RecordFailure(_ context.Context, keys ...string) error {
+	m.l.RecordFailure(keys...)
+	return nil
+}
+
+func (m memoryLimits) Clear(_ context.Context, key string) error {
+	m.l.Clear(key)
+	return nil
+}
