@@ -18,6 +18,7 @@ import (
 var translatableKinds = map[schema.FieldType]bool{
 	schema.Text: true, schema.Textarea: true, schema.RichText: true,
 	schema.Number: true, schema.Date: true, schema.Datetime: true,
+	schema.Integer: true, schema.Email: true, schema.URL: true,
 }
 
 // translationView is the form for one locale of a record.

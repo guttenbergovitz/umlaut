@@ -76,10 +76,26 @@ func scalarSchema(f Field) map[string]any {
 		return s
 	case Number:
 		return map[string]any{"type": "number"}
+	case Integer:
+		return map[string]any{"type": "integer"}
+	case Email, URL:
+		format := "email"
+		if f.Type == URL {
+			format = "uri"
+		}
+		s := map[string]any{"type": "string", "format": format}
+		if f.MaxLength > 0 {
+			s["maxLength"] = f.MaxLength
+		}
+		return s
 	case Boolean:
 		return map[string]any{"type": "boolean"}
 	case Select:
-		return map[string]any{"type": "string", "enum": f.Options}
+		item := map[string]any{"type": "string", "enum": f.Options}
+		if f.Multiple {
+			return listSchema(item, 0, true)
+		}
+		return item
 	case Date:
 		return map[string]any{"type": "string", "format": "date"}
 	case Datetime:

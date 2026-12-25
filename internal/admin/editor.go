@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
@@ -23,6 +24,7 @@ import (
 var editorKinds = map[schema.FieldType]bool{
 	schema.Text: true, schema.Textarea: true, schema.RichText: true, schema.Slug: true, schema.Number: true,
 	schema.Date: true, schema.Datetime: true, schema.Select: true, schema.Boolean: true,
+	schema.Integer: true, schema.Email: true, schema.URL: true,
 }
 
 // datetimeLocal is the layout of an HTML datetime-local input. Values are taken as UTC.
@@ -38,12 +40,18 @@ type editorField struct {
 	Help      string
 	Checked   bool
 	Options   []string
+	Multiple  bool
 	ReadOnly  bool
 	Errors    []string
 }
 
 // translationLink leads to the translation form of one locale.
 type translationLink struct{ Locale, Href string }
+
+// chosen says whether an option of a multiple select is ticked.
+func (f editorField) chosen(option string) bool {
+	return slices.Contains(strings.Split(f.Value, "\n"), option)
+}
 
 // richButtons are the controls of the rich text toolbar; Action is what richtext.js handles.
 var richButtons = []struct{ Action, Label, Title string }{
@@ -394,6 +402,16 @@ func formValues(form url.Values, coll schema.Collection, rules map[string]identi
 			}
 			continue
 		}
+		if f.Type == schema.Select && f.Multiple {
+			// Always a list, so unticking every box clears the field.
+			chosen := []any{}
+			for _, v := range form[name] {
+				chosen = append(chosen, v)
+			}
+			data[name] = chosen
+			raw[name] = strings.Join(form[name], "\n")
+			continue
+		}
 		s := form.Get(name)
 		raw[name] = s
 		if s == "" {
@@ -408,7 +426,7 @@ func formValues(form url.Values, coll schema.Collection, rules map[string]identi
 // kept as text, so the schema reports it as an error on the field.
 func typedValue(kind schema.FieldType, s string) any {
 	switch kind {
-	case schema.Number:
+	case schema.Number, schema.Integer:
 		if n, err := strconv.ParseFloat(s, 64); err == nil {
 			return n
 		}
@@ -571,6 +589,7 @@ func newEditorView(coll schema.Collection, rules map[string]identity.FieldRule, 
 			Help:      f.Help,
 			Checked:   raw[name] == "on",
 			Options:   f.Options,
+			Multiple:  f.Multiple,
 			ReadOnly:  rules[name] == identity.FieldReadOnly,
 			Errors:    byField[name],
 		})
@@ -580,6 +599,12 @@ func newEditorView(coll schema.Collection, rules map[string]identity.FieldRule, 
 
 func inputType(kind schema.FieldType) string {
 	switch kind {
+	case schema.Integer:
+		return "number"
+	case schema.Email:
+		return "email"
+	case schema.URL:
+		return "url"
 	case schema.Date:
 		return "date"
 	case schema.Datetime:

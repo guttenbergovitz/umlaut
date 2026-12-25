@@ -93,6 +93,8 @@ func (h *handler) shownValue(ctx context.Context, s session, f schema.Field, v a
 	default:
 		if str, ok := v.(string); ok {
 			text = str
+		} else if f.Type == schema.Select && f.Multiple {
+			text = strings.ReplaceAll(rawValue(f.Type, v), "\n", ", ")
 		} else if raw, err := json.Marshal(v); err == nil {
 			text = string(raw)
 		}

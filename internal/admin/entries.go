@@ -211,7 +211,7 @@ func rawValue(kind schema.FieldType, v any) string {
 		if b, _ := v.(bool); b {
 			return "on"
 		}
-	case schema.Number:
+	case schema.Number, schema.Integer:
 		if n, ok := v.(float64); ok {
 			return strconv.FormatFloat(n, 'f', -1, 64)
 		}
@@ -228,6 +228,16 @@ func rawValue(kind schema.FieldType, v any) string {
 	default:
 		if s, ok := v.(string); ok {
 			return s
+		}
+		// A multiple select; options are single lines, so a line break separates them.
+		if list, ok := v.([]any); ok {
+			chosen := make([]string, 0, len(list))
+			for _, item := range list {
+				if s, ok := item.(string); ok {
+					chosen = append(chosen, s)
+				}
+			}
+			return strings.Join(chosen, "\n")
 		}
 	}
 	return ""
