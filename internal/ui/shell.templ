@@ -68,6 +68,33 @@ templ shellBody(p ShellProps) {
 		</header>
 		<div class="record-drawer-body" data-record-drawer-content></div>
 	</dialog>
+	@mediaDrawer()
+}
+
+// mediaDrawer is the pick-or-upload dialog the admin script opens from a media field (ADR 0057).
+templ mediaDrawer() {
+	<dialog class="ui-dialog ui-dialog--drawer ui-drawer" data-media-drawer aria-labelledby="media-drawer-title">
+		<header class="ui-drawer__header">
+			<div>
+				<h2 id="media-drawer-title">Choose or upload media</h2>
+				<p class="field-note">New uploads start as drafts. Unsaved edits stay.</p>
+			</div>
+			<form method="dialog"><button class="ui-button ui-button-secondary" value="close">Close</button></form>
+		</header>
+		<div class="ui-drawer__body">
+			<section class="media-drawer__upload">
+				<div data-media-drawer-error hidden><div class="alert" role="alert"><p data-media-drawer-error-text></p></div></div>
+				<label class="field-label" for="media-drawer-file">Upload a new file</label>
+				<input type="file" id="media-drawer-file" data-media-drawer-file/>
+				<p class="field-note" data-media-drawer-status aria-live="polite"></p>
+			</section>
+			<section>
+				<h3>Media library</h3>
+				<input class="ui-input" type="search" placeholder="Search media" aria-label="Search media" data-media-drawer-search/>
+				<div class="media-drawer__grid" data-media-drawer-results></div>
+			</section>
+		</div>
+	</dialog>
 }
 
 templ navLink(l NavLink) {

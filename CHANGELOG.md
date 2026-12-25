@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Image and file fields have an Upload button that opens a drawer to upload or pick a file without
+  leaving the form (ADR 0057). Uploads are drafts; publishing a record offers to publish its draft files.
+- Fixed: typing in a picker did not filter by name.
 - The panel can edit translations: a record of a type translated field by field links to a form per
   locale, with the original text beside each field. Choices, structured fields, references and slugs
   are not translated in the panel.

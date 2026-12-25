@@ -71,7 +71,7 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Read-only file fields in the media editor, and submit-on-choice upload (ADR 0029)
 - [ ] Low-quality placeholder preset
 - [x] File and image fields that reference the library
-- [ ] Inline upload inside editorial fields (ADR 0057)
+- [x] Inline upload inside editorial fields (ADR 0057)
 - [ ] Insert images into rich text from the editor (ADR 0057)
 - [ ] Downloadable documents
 - [ ] Private storage for uploads from public forms

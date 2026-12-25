@@ -23,12 +23,16 @@ templ editorPanel(v editorView) {
 			if v.CanPublish {
 				<form method="post" action={ templ.SafeURL(v.PublishAction) } class="publish-form">
 					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+					if !v.Published {
+						@publishMedia(v.DraftMedia)
+					}
 					@ui.Button(ui.ButtonProps{Label: v.PublishLabel, Variant: ui.ButtonSecondary, Submit: true})
 				</form>
 			}
 			if v.Republish != "" {
 				<form method="post" action={ templ.SafeURL(v.Republish) } class="publish-form">
 					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+					@publishMedia(v.DraftMedia)
 					@ui.Button(ui.ButtonProps{Label: "Publish changes", Variant: ui.ButtonSecondary, Submit: true})
 				</form>
 			}
@@ -63,6 +67,19 @@ templ editorPanel(v editorView) {
 		@seoPreview(*v.SEO)
 	}
 	@editorForm(v)
+}
+
+// publishMedia offers to publish the draft files the record shows.
+templ publishMedia(files []pick) {
+	if len(files) > 0 {
+		<label class="publish-media">
+			<input type="checkbox" name="publish_media" value="1" checked/>
+			Also publish:
+			for _, f := range files {
+				<span>{ f.Label }</span>
+			}
+		</label>
+	}
 }
 
 templ seoPreview(p seoPreviewView) {
