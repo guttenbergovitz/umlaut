@@ -1,0 +1,164 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Admin plane of umlaut on Lambda (ADR 0051, ADR 0054): the server behind a function URL, its
+  identity table and the media bucket. Deploy deploy/public-snapshot.yaml first; see deploy/README.md.
+
+Parameters:
+  TablePrefix:
+    Type: String
+    Default: umlaut
+  SnapshotBucket:
+    Type: String
+    Description: BucketName output of the public-snapshot stack.
+  SnapshotWriterPolicyArn:
+    Type: String
+    Description: WriterPolicyArn output of the public-snapshot stack.
+  AdminUsername:
+    Type: String
+    Description: First administrator, created once.
+  AdminPassword:
+    Type: String
+    NoEcho: true
+  TotpKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Base64 key of 32 bytes; empty leaves the second factor off.
+  PreviewSecret:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: At least 32 bytes; empty leaves previews off.
+  AdapterLayerVersion:
+    Type: Number
+    Default: 30
+    Description: Version of the public LambdaAdapterLayerArm64 layer.
+
+Resources:
+  IdentityTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub "${TablePrefix}_identity"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  MediaBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+        - !Ref SnapshotWriterPolicyArn
+      Policies:
+        - PolicyName: storage
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:DeleteItem
+                  - dynamodb:Query
+                  - dynamodb:ConditionCheckItem
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${TablePrefix}_*"
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt MediaBucket.Arn
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                Resource: !Sub "${MediaBucket.Arn}/*"
+
+  Function:
+    Type: AWS::Lambda::Function
+    DependsOn: IdentityTable
+    Properties:
+      Runtime: provided.al2023
+      Architectures: [arm64]
+      # Built by `task build:lambda`; `aws cloudformation package` uploads the folder.
+      Code: dist/lambda
+      Handler: run.sh
+      Role: !GetAtt Role.Arn
+      MemorySize: 512
+      # Below the one minute lease of the write lock (ADR 0054).
+      Timeout: 30
+      Layers:
+        - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:753240598075:layer:LambdaAdapterLayerArm64:${AdapterLayerVersion}"
+      Environment:
+        Variables:
+          AWS_LAMBDA_EXEC_WRAPPER: /opt/bootstrap
+          AWS_LWA_PORT: "8080"
+          AWS_LWA_READINESS_CHECK_PATH: /healthz
+          UMLAUT_DYNAMODB_PREFIX: !Ref TablePrefix
+          UMLAUT_SNAPSHOT_BUCKET: !Ref SnapshotBucket
+          UMLAUT_MEDIA_S3_BUCKET: !Ref MediaBucket
+          UMLAUT_MEDIA_PATH: /tmp/media
+          # A function URL takes at most 6 MB per request, and binary bodies grow when encoded.
+          UMLAUT_MEDIA_MAX_BYTES: "4194304"
+          UMLAUT_ADMIN_USERNAME: !Ref AdminUsername
+          UMLAUT_ADMIN_PASSWORD: !Ref AdminPassword
+          UMLAUT_TOTP_KEY: !Ref TotpKey
+          UMLAUT_PREVIEW_SECRET: !Ref PreviewSecret
+
+  Url:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt Function.Arn
+      # The server signs users in itself.
+      AuthType: NONE
+
+  UrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt Function.Arn
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  InvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt Function.Arn
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+Outputs:
+  AdminUrl:
+    Value: !Sub "${Url.FunctionUrl}admin/"
