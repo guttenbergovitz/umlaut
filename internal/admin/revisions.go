@@ -20,6 +20,7 @@ type revisionsView struct {
 	RestoreAction string
 	Rows          []revisionRow
 	CanRestore    bool
+	RecordHref    string
 }
 
 // revisionRow is one saved version.
@@ -28,6 +29,8 @@ type revisionRow struct {
 	When   string
 	Status string
 	Title  string
+	// Changes is what differs from the current draft; restoring would bring back the "then" side.
+	Changes []fieldChange
 }
 
 // revisionsPage lists the saved versions of a record. Anyone who can read the record can see its
@@ -61,14 +64,16 @@ func (h *handler) revisionsPage(w http.ResponseWriter, r *http.Request) {
 		CSRF:          s.csrf,
 		RestoreAction: "/admin/" + typ + "/" + id + "/restore",
 		CanRestore:    canRestore,
+		RecordHref:    "/admin/" + typ + "/" + id,
 	}
 	for i := len(revs) - 1; i >= 0; i-- {
 		rv := revs[i]
 		v.Rows = append(v.Rows, revisionRow{
-			Seq:    rv.Seq,
-			When:   rv.CreatedAt.UTC().Format("2006-01-02 15:04 UTC"),
-			Status: revisionStatus(rv),
-			Title:  label(t.coll, content.Record{Data: rv.Data}, t.rules),
+			Seq:     rv.Seq,
+			When:    rv.CreatedAt.UTC().Format("2006-01-02 15:04 UTC"),
+			Status:  revisionStatus(rv),
+			Title:   label(t.coll, content.Record{Data: rv.Data}, t.rules),
+			Changes: h.revisionChanges(ctx, s, t, rv, rec),
 		})
 	}
 	h.page(w, r, http.StatusOK, typ, typ, revisionsBody(v))
