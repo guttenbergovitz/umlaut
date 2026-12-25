@@ -44,6 +44,11 @@ func (s *Service) syncPublic(ctx context.Context, typ string) error {
 // SyncPublic writes the public copy of every type. Call it once after SetPublisher, so records published before
 // a publisher was set have their public copy too.
 func (s *Service) SyncPublic(ctx context.Context) error {
+	unlock, lockErr := s.lock(ctx)
+	if lockErr != nil {
+		return lockErr
+	}
+	defer unlock()
 	for _, typ := range s.TypeNames() {
 		if err := s.syncPublic(ctx, typ); err != nil {
 			return err

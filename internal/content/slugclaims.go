@@ -60,8 +60,11 @@ func (s *Service) storeData(ctx context.Context, typ string, coll schema.Collect
 // line per refused record, sorted. A refused record holds no claim until an editor changes its
 // slugs, so a value it still shows stays available to others.
 func (s *Service) ClaimExisting(ctx context.Context) ([]string, error) {
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
+	unlock, lockErr := s.lock(ctx)
+	if lockErr != nil {
+		return nil, lockErr
+	}
+	defer unlock()
 	var conflicts []string
 	for typ, coll := range s.model.Collections {
 		recs, err := s.repo.List(ctx, typ)

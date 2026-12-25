@@ -1,6 +1,8 @@
 package content
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
 )
@@ -40,5 +42,20 @@ func TestPublishUnpublishRestoreDiscard_WaitForTheWriteLock(t *testing.T) {
 	s.writeMu.Unlock()
 	for range ops {
 		<-done
+	}
+}
+
+type busyLocker struct{}
+
+func (busyLocker) Lock(context.Context) (func(), error) { return nil, ErrBusy }
+
+// A write that cannot take the shared lock changes nothing and leaves the process lock free.
+func TestSharedLock_BusyRefusesTheWrite(t *testing.T) {
+	s := newService(t)
+	s.SetLocker(busyLocker{})
+	for range 2 {
+		if _, err := s.Create(t.Context(), "articles", map[string]any{"title": "x"}); !errors.Is(err, ErrBusy) {
+			t.Fatalf("Create = %v, want ErrBusy", err)
+		}
 	}
 }
