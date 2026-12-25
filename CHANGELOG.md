@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Preview draft** can open your site: set `preview_url` on a type, or `UMLAUT_PREVIEW_URL` (ADR 0058).
+  The draft preview route takes `?locale=`, and the link also appears for published records with unpublished
+  changes.
 - The record editor uses the layout of the vendored stylesheet: the form beside a publishing card, and a
   styled rich text toolbar that marks the active formatting.
 - The rich text toolbar has an **Image** button: pick or upload a picture, give it alternative text and a

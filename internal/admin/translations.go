@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"net/url"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
@@ -24,6 +25,8 @@ type translationView struct {
 	Locale     string
 	RecordHref string
 	Form       editorView
+	// SiteHref opens the draft in the site in this locale; empty without a site address.
+	SiteHref string
 	// Originals holds the default-locale text of each field, and OriginalHTML that of rich text.
 	Originals    map[string]string
 	OriginalHTML map[string]string
@@ -74,6 +77,9 @@ func (h *handler) showTranslation(w http.ResponseWriter, r *http.Request, t targ
 			"/admin/records/"+rec.ID+"/translations/"+locale, t.s.csrf, raw, verr),
 		Originals:    recordValues(coll, rec),
 		OriginalHTML: map[string]string{},
+	}
+	if len(h.previewSecret) > 0 && h.siteTemplate(t.coll) != "" {
+		v.SiteHref = "/admin/records/" + rec.ID + "/site-preview?locale=" + url.QueryEscape(locale)
 	}
 	for name, f := range coll.Fields {
 		if f.Type != schema.RichText || rec.Data[name] == nil {

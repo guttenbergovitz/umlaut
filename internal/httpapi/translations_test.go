@@ -114,3 +114,19 @@ func TestTranslations_FieldRulesApply(t *testing.T) {
 		t.Fatalf("hidden translation was lost: %v", all)
 	}
 }
+
+func TestPreview_ResolvesTheDraftTranslation(t *testing.T) {
+	model, err := schema.Load([]byte(translatedModel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := content.NewService(model, content.NewMemoryRepository())
+	h := NewHandlerWithIdentity(svc, identitytest.Service(memory.New()), token, PreviewSecret([]byte("0123456789abcdef0123456789abcdef")))
+	rec := "/api/v1/articles/" + decode(t, do(t, h, "POST", "/api/v1/articles", `{"title":"Hello"}`, token))["id"].(string)
+	do(t, h, "PUT", rec+"/translations/pl", `{"title":"Szkic"}`, token)
+	tok := decode(t, do(t, h, "POST", rec+"/preview-token", "", token))["token"].(string)
+	got := do(t, h, "GET", rec+"/preview?locale=pl&token="+tok, "", "")
+	if got.Code != http.StatusOK || decode(t, got)["data"].(map[string]any)["title"] != "Szkic" {
+		t.Fatalf("preview = %d %s", got.Code, got.Body.String())
+	}
+}

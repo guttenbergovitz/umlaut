@@ -118,6 +118,8 @@ type Collection struct {
 	Singleton bool `yaml:"singleton"`
 	// SEO adds the standard search-engine metadata fields (ADR 0053).
 	SEO bool `yaml:"seo"`
+	// PreviewURL is where the editor opens a draft in the site (ADR 0058).
+	PreviewURL string `yaml:"preview_url"`
 	// Localisation configures translation mode and fallback rules for this collection (ADR 0033).
 	Localisation LocalisationPolicy `yaml:"localisation"`
 	// AccessPatterns are the reads a list may name (ADR 0052). The implicit pattern "all" always exists.
@@ -166,6 +168,11 @@ func Load(data []byte) (*Model, error) {
 				return nil, err
 			}
 			model.Collections[cname] = c
+		}
+		if c.PreviewURL != "" {
+			if err := CheckPreviewURL(c.PreviewURL); err != nil {
+				return nil, fmt.Errorf("collection %q: preview_url: %w", cname, err)
+			}
 		}
 		if err := checkCollection(&model, cname, c); err != nil {
 			return nil, err

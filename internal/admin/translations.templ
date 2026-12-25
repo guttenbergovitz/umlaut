@@ -9,6 +9,9 @@ templ translationBody(v translationView) {
 			<h1>{ v.Form.Heading }</h1>
 		</div>
 	</div>
+	if v.SiteHref != "" {
+		<p><a class="preview-link" href={ templ.SafeURL(v.SiteHref) } target="_blank" rel="noopener">Preview draft</a></p>
+	}
 	<div class="form-card">
 		@translationForm(v)
 	</div>
