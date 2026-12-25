@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.21.1
 
 - Fixed: publishing from the record editor now saves what is on screen first; edits not yet saved were left
   out. A published record offers **Publish changes** as soon as a field changes.
