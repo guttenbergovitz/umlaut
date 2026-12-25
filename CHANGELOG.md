@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: discard after publishing a record a second time went back to the first published version.
 - Translations can be written through the API: `GET` and `PUT /api/v1/{type}/{id}/translations/{locale}`,
   for types translated field by field. Slugs cannot be translated yet.
 - Translations now follow the record's lifecycle (ADR 0056). A public read sees them as they were at the last

@@ -81,6 +81,19 @@ type Record struct {
 }
 
 // public is the record as a public reader sees it: its live version in place of the draft.
+// Publishes says whether writing next over prev publishes it: it makes the record published, or
+// publishes a published record again.
+func Publishes(prev, next Record) bool {
+	if !next.Published {
+		return false
+	}
+	if !prev.Published {
+		return true
+	}
+	return next.LastPublishedAt != nil &&
+		(prev.LastPublishedAt == nil || !next.LastPublishedAt.Equal(*prev.LastPublishedAt))
+}
+
 func (r Record) public() Record {
 	r.Data = r.Live
 	r.Translations = r.LiveTranslations

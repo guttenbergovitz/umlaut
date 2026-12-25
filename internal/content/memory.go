@@ -118,7 +118,8 @@ func (r *MemoryRepository) Update(ctx context.Context, rec Record) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, ok := r.records[rec.Type][rec.ID]; !ok {
+	prev, ok := r.records[rec.Type][rec.ID]
+	if !ok {
 		return ErrNotFound
 	}
 	if rec.Claims != nil {
@@ -132,7 +133,7 @@ func (r *MemoryRepository) Update(ctx context.Context, rec Record) error {
 	r.records[rec.Type][rec.ID] = rec
 	revs := r.revisions[rec.Type][rec.ID]
 	last := revs[len(revs)-1]
-	r.appendRevision(rec, last.Seq+1, rec.Published && !last.Published)
+	r.appendRevision(rec, last.Seq+1, Publishes(prev, rec))
 	return nil
 }
 
