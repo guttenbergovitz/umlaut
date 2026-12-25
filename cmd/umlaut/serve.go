@@ -68,6 +68,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	accept := fs.Bool("accept-schema-change", false, "start even when the model has breaking changes (ADR 0010)")
 	snapshotDir := fs.String("snapshot-dir", "", "write the public copy of published records to this directory")
 	snapshotS3 := fs.String("snapshot-s3", "", "write the public copy to this S3 bucket (AWS settings from the environment)")
+	skipSync := fs.Bool("skip-startup-sync", false, "do not rewrite the public copy and slug claims on start; for hosts that start often, such as Lambda")
 	if err := fs.Parse(args); err != nil {
 		return app{}, err
 	}
@@ -147,16 +148,11 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	}
 	if sink != nil {
 		svc.SetPublisher(snapshot.New(sink))
-		if err = svc.SyncPublic(context.Background()); err != nil {
-			return app{}, fmt.Errorf("write public copy: %w", err)
+	}
+	if !*skipSync {
+		if err = syncStored(context.Background(), svc); err != nil {
+			return app{}, err
 		}
-	}
-	conflicts, err := svc.ClaimExisting(context.Background())
-	if err != nil {
-		return app{}, fmt.Errorf("claim slugs: %w", err)
-	}
-	for _, c := range conflicts {
-		_, _ = fmt.Fprintf(os.Stderr, "umlaut: %s; the record keeps no claim on it until an editor changes it\n", c)
 	}
 	previewSecret, err := parsePreviewSecret(getenv("UMLAUT_PREVIEW_SECRET"))
 	if err != nil {
@@ -195,8 +191,12 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 			return app{}, fmt.Errorf("save the content model: %w", err)
 		}
 	}
+	var root http.Handler = mux
+	if getenv("AWS_LAMBDA_FUNCTION_NAME") != "" {
+		root = behindFunctionURL(mux)
+	}
 	ok = true
-	return app{addr: *addr, handler: mux, cleanup: cleanup, media: mediaSvc}, nil
+	return app{addr: *addr, handler: root, cleanup: cleanup, media: mediaSvc}, nil
 }
 
 // parseTOTPKey reads UMLAUT_TOTP_KEY, the base64 key that seals second-factor secrets (ADR 0048).
@@ -210,6 +210,21 @@ func parseTOTPKey(v string) ([]byte, error) {
 		return nil, errors.New("UMLAUT_TOTP_KEY must be 32 bytes, base64 encoded")
 	}
 	return key, nil
+}
+
+// syncStored brings the public copy and the slug claims up to date with the stored records.
+func syncStored(ctx context.Context, svc *content.Service) error {
+	if err := svc.SyncPublic(ctx); err != nil {
+		return fmt.Errorf("write public copy: %w", err)
+	}
+	conflicts, err := svc.ClaimExisting(ctx)
+	if err != nil {
+		return fmt.Errorf("claim slugs: %w", err)
+	}
+	for _, c := range conflicts {
+		_, _ = fmt.Fprintf(os.Stderr, "umlaut: %s; the record keeps no claim on it until an editor changes it\n", c)
+	}
+	return nil
 }
 
 // parsePreviewSecret reads UMLAUT_PREVIEW_SECRET, the key that signs draft preview tokens (ADR 0053).

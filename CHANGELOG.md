@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `deploy/lambda.yaml` and `task build:lambda`: the server on Lambda behind a function URL, with the
+  identity table (TTL on), a media bucket and least-privilege rights. See `deploy/README.md`.
+- `serve --skip-startup-sync`, for hosts that start often.
+
+### Fixed
+
+- The client address behind a trusted proxy is now the last untrusted entry of `X-Forwarded-For`. The
+  first entry, used before, can be sent by the client to escape the sign-in limit.
+
 ## v0.18.0
 
 Adds a CloudFormation template for the public snapshot path and moves the state that several server
