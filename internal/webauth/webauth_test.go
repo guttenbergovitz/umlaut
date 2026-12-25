@@ -19,6 +19,12 @@ func TestClientIP_ForwardedAddressOnlyFromTrustedProxy(t *testing.T) {
 		t.Fatalf("trusted proxy: ip = %q, want 203.0.113.7", got)
 	}
 
+	// The client wrote the left entry itself; the proxy appended the address it saw.
+	fromProxy.Header.Set("X-Forwarded-For", "192.0.2.1, 203.0.113.7")
+	if got := webauth.ClientIP(fromProxy, trusted); got != "203.0.113.7" {
+		t.Fatalf("spoofed entry: ip = %q, want 203.0.113.7", got)
+	}
+
 	direct := httptest.NewRequestWithContext(context.Background(), "POST", "/admin/login", nil)
 	direct.RemoteAddr = "198.51.100.9:6000"
 	direct.Header.Set("X-Forwarded-For", "203.0.113.7")
