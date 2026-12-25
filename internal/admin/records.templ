@@ -13,7 +13,7 @@ templ recordsBody(v recordsView) {
 		</div>
 		if v.CanCreate {
 			<div class="page-actions">
-				@ui.Button(ui.ButtonProps{Label: "New record", Variant: ui.ButtonPrimary, Symbol: "plus", Href: "/admin/" + v.Type + "/new"})
+				@ui.Button(ui.ButtonProps{Label: v.newLabel(), Variant: ui.ButtonPrimary, Symbol: "plus", Href: "/admin/" + v.Type + "/new"})
 			</div>
 		}
 	</div>
