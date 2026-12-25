@@ -9,6 +9,8 @@ collections:
         required: true
   articles:
     name: Articles
+    # Where the editor opens a draft in the site (ADR 0058).
+    preview_url: "https://site.example/preview?token={token}&type={type}&id={id}&locale={locale}"
     fields:
       author:
         type: relation
