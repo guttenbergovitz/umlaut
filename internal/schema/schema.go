@@ -188,6 +188,15 @@ func Load(data []byte) (*Model, error) {
 				return nil, fmt.Errorf("collection %q: preview_url: %w", cname, err)
 			}
 		}
+		// A hierarchical taxonomy gets its parent field without it being written.
+		if _, written := c.Fields["parent"]; c.Taxonomy && c.Hierarchical && !written {
+			if c.Fields == nil {
+				c.Fields = map[string]Field{}
+			}
+			c.Fields["parent"] = Field{Type: Relation, To: cname}
+			c.Order = append(c.Order, "parent")
+			model.Collections[cname] = c
+		}
 		if err := checkCollection(&model, cname, c); err != nil {
 			return nil, err
 		}
