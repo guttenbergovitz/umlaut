@@ -221,7 +221,7 @@ func typedFilter(coll schema.Collection, raw map[string]string, problems []schem
 // keeps says whether a record is in the listing: published for the public, owned for an own
 // scope, and matching every filter.
 func (p listPlan) keeps(rec Record, publicOnly bool) bool {
-	if publicOnly && !rec.Published {
+	if rec.DeletedAt != nil || (publicOnly && !rec.Published) {
 		return false
 	}
 	if p.ownedBy != "" && rec.CreatedBy != p.ownedBy {

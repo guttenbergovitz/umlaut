@@ -11,11 +11,12 @@ templ recordsBody(v recordsView) {
 		<div class="page-heading">
 			<h1>{ v.Type }</h1>
 		</div>
-		if v.CanCreate {
-			<div class="page-actions">
+		<div class="page-actions">
+			@ui.Button(ui.ButtonProps{Label: "Trash", Variant: ui.ButtonSecondary, Symbol: "trash", Href: "/admin/" + v.Type + "/trash"})
+			if v.CanCreate {
 				@ui.Button(ui.ButtonProps{Label: v.newLabel(), Variant: ui.ButtonPrimary, Symbol: "plus", Href: "/admin/" + v.Type + "/new"})
-			</div>
-		}
+			}
+		</div>
 	</div>
 	<section class="ui-box record-list">
 		if len(v.Patterns) > 1 {
@@ -59,7 +60,7 @@ templ recordsBody(v recordsView) {
 							<button type="submit" class="button button-secondary" name="action" value="unpublish">Unpublish</button>
 						}
 						if v.CanDelete {
-							<button type="submit" class="button button-danger" name="action" value="delete">Delete</button>
+							<button type="submit" class="button button-danger" name="action" value="delete">Move to trash</button>
 						}
 					</div>
 				</div>

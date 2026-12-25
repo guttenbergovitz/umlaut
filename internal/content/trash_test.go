@@ -152,3 +152,40 @@ func TestTrash_RefusesReferencedRecord(t *testing.T) {
 		t.Fatalf("Trash error = %v, want *ReferencedError", err)
 	}
 }
+
+func TestTrash_TrashedRecordIsOutOfListsAndCannotBeChanged(t *testing.T) {
+	ctx := context.Background()
+	svc := content.NewService(trashTestModel(t), content.NewMemoryRepository())
+	author, _ := svc.Create(ctx, "authors", map[string]any{"name": "Ada"})
+	if _, err := svc.Trash(ctx, "authors", author.ID); err != nil {
+		t.Fatal(err)
+	}
+	page, err := svc.ListPage(ctx, "authors", false, content.ListQuery{Pattern: schema.ImplicitPattern})
+	if err != nil || len(page.Items) != 0 {
+		t.Errorf("list = %v, %v; want empty", page.Items, err)
+	}
+	if n, _ := svc.Count(ctx, "authors", false, ""); n.Total != 0 {
+		t.Errorf("count = %d, want 0", n.Total)
+	}
+	if opts, _ := svc.Options(ctx, "authors", content.OptionQuery{}); len(opts) != 0 {
+		t.Errorf("picker offers %v", opts)
+	}
+	if _, err := svc.Create(ctx, "articles", map[string]any{"title": "x", "author": author.ID}); err == nil {
+		t.Error("a new reference to a trashed record was accepted")
+	}
+	for name, op := range map[string]func() error{
+		"update":  func() error { _, err := svc.Update(ctx, "authors", author.ID, map[string]any{"name": "B"}); return err },
+		"publish": func() error { _, err := svc.Publish(ctx, "authors", author.ID); return err },
+		"trash":   func() error { _, err := svc.Trash(ctx, "authors", author.ID); return err },
+	} {
+		if err := op(); !errors.Is(err, content.ErrNotFound) {
+			t.Errorf("%s of a trashed record = %v, want ErrNotFound", name, err)
+		}
+	}
+	if _, err := svc.RestoreFromTrash(ctx, "authors", author.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.RestoreFromTrash(ctx, "authors", author.ID); !errors.Is(err, content.ErrNotFound) {
+		t.Errorf("restore of a record not in the trash = %v, want ErrNotFound", err)
+	}
+}

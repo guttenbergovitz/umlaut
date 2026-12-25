@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.24.1
+
+- **Delete** in the panel now moves a record to the trash, from the editor and from a list, and each list
+  links to its trash, where a record is restored or removed for good. Before, the panel removed records
+  permanently and nothing led to the trash. A singleton is still deleted outright.
+- A trashed record is left out of lists, counts and pickers, cannot be referred to, and can only be
+  restored or removed. The trash list no longer shows fields hidden from the viewer's role.
+
 ## v0.24.0
 
 - New field types `integer`, `email` and `url`, and `multiple: true` on a `select`. Each is checked on write

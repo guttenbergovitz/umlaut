@@ -100,6 +100,7 @@ type editorView struct {
 	DiscardAction string
 	CanDelete     bool
 	DeleteAction  string
+	DeleteLabel   string
 	CanDuplicate  bool
 	DuplicateHref string
 	RevisionsHref string
@@ -256,6 +257,10 @@ func (h *handler) recordForm(w http.ResponseWriter, r *http.Request) {
 	rec, err := h.recordOf(r.Context(), t, id)
 	if err != nil {
 		h.fail(w, r, typ, err)
+		return
+	}
+	if rec.DeletedAt != nil {
+		http.Redirect(w, r, "/admin/"+typ+"/trash", http.StatusSeeOther)
 		return
 	}
 	v := newEditorView(t.coll, t.rules, label(t.coll, rec, t.rules), "/admin/"+typ+"/"+id, s.csrf, recordValues(t.coll, rec), nil)
@@ -633,7 +638,7 @@ func (v *editorView) setActions(typ, id string, canDiscard, canDelete, canDuplic
 	v.CanDiscard = canDiscard
 	v.DiscardAction = recordPath + "/discard"
 	v.CanDelete = canDelete
-	v.DeleteAction = recordPath + "/delete"
+	v.DeleteAction, v.DeleteLabel = recordPath+"/trash", "Move to trash"
 	v.CanDuplicate = canDuplicate
 	v.DuplicateHref = "/admin/" + typ + "/new?from=" + url.QueryEscape(id)
 	v.RevisionsHref = recordPath + "/revisions"

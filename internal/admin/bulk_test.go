@@ -85,7 +85,7 @@ func TestBulk_RefusalIsReportedPerRecordAndDoesNotStopTheRest(t *testing.T) {
 	}
 }
 
-func TestBulk_DeleteRemovesSelectedRecords(t *testing.T) {
+func TestBulk_DeleteMovesSelectedRecordsToTheTrash(t *testing.T) {
 	e := newEnv(t)
 	cookie := signIn(t, e, "root")
 	a, b := draftID(t, e), draftID(t, e)
@@ -94,8 +94,8 @@ func TestBulk_DeleteRemovesSelectedRecords(t *testing.T) {
 		t.Fatalf("bulk delete = %d, want 200", got.Code)
 	}
 	for _, id := range []string{a, b} {
-		if _, err := e.svc.Get(context.Background(), "articles", id, false); err == nil {
-			t.Errorf("record %s still exists", id)
+		if rec, err := e.svc.Get(context.Background(), "articles", id, false); err != nil || rec.DeletedAt == nil {
+			t.Errorf("record %s is not in the trash: %v", id, err)
 		}
 	}
 }
