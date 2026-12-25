@@ -34,6 +34,16 @@ collections:
         type: date
       updated_at:
         type: datetime
+      reading_minutes:
+        type: integer
+      contact:
+        type: email
+      source:
+        type: url
+      channels:
+        type: select
+        multiple: true
+        options: [web, newsletter, social]
       url_name:
         type: slug
         max_length: 80
