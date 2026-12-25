@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.25.0
 
 - A term of a hierarchical taxonomy is named by its path (`Sport › News`) in pickers, in the option API and
   in its list, and pickers sort by it.
