@@ -70,3 +70,7 @@ Routine implementation choices do not need one.
 | 0052 | Declared access patterns and list limits | Accepted |
 | 0053 | Scope trim under AWS-first positioning and no embedded bbolt cache | Accepted |
 | 0054 | Shared state across instances | Accepted |
+| 0055 | Editorial surface before AWS wiring | Accepted |
+| 0056 | Writing and publishing translations | Accepted |
+| 0057 | Upload and insert media from the editor | Accepted |
+| 0058 | Preview in the consumer site | Accepted |
