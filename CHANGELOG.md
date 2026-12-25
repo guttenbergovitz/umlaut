@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `deploy/public-snapshot.yaml`: CloudFormation template for the public path, a private S3 bucket
+  behind CloudFront with origin access control, and a writer policy for the server.
+
+### Changed
+
+- `internal/snapshot`: objects written to S3 carry `Cache-Control: public, max-age=60`.
+
+### Fixed
+
+- `internal/snapshot`: `.md` records and `llms.txt` on S3 are no longer labelled `application/json`.
+
 ## v0.17.0
 
 Adds signed draft preview endpoints in the REST API and a "Preview draft" link in the admin editor.
