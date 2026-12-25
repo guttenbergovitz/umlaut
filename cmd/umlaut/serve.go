@@ -147,7 +147,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		return app{}, err
 	}
 	if sink != nil {
-		svc.SetPublisher(snapshot.New(sink))
+		svc.SetPublisher(snapshot.New(sink, snapshot.WithModel(model)))
 	}
 	if !*skipSync {
 		if err = syncStored(context.Background(), svc); err != nil {
