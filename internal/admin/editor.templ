@@ -259,12 +259,31 @@ templ seoPreview(p seoPreviewView) {
 templ editorInput(f editorField) {
 	if f.Kind == schema.Boolean {
 		@ui.CheckboxField(ui.CheckboxFieldProps{ID: f.Name, Caption: f.Caption, Checked: f.Checked, Disabled: f.ReadOnly})
+	} else if f.Kind == schema.Select && f.Multiple {
+		<fieldset class="choices" disabled?={ f.ReadOnly }>
+			<legend>{ f.Caption }</legend>
+			for _, o := range f.Options {
+				<label class="choice"><input type="checkbox" name={ f.Name } value={ o } checked?={ f.chosen(o) }/> { o }</label>
+			}
+			for _, msg := range f.Errors {
+				<p class="field-error">{ msg }</p>
+			}
+		</fieldset>
 	} else if f.Kind == schema.Select {
 		@ui.SelectField(ui.SelectFieldProps{ID: f.Name, Caption: f.Caption, Value: f.Value, Options: f.Options, Errors: f.Errors})
 	} else if f.Kind == schema.Textarea {
 		@ui.TextAreaField(ui.TextAreaFieldProps{ID: f.Name, Caption: f.Caption, Value: f.Value, Errors: f.Errors, ReadOnly: f.ReadOnly})
 	} else if f.Kind == schema.RichText {
 		@richTextField(f)
+	} else if f.Kind == schema.Integer {
+		// The kit's text field has no step; whole numbers need one.
+		<div class="field">
+			<label class="field-label" for={ f.Name }>{ f.Caption }</label>
+			<input class="ui-input" type="number" step="1" id={ f.Name } name={ f.Name } value={ f.Value } readonly?={ f.ReadOnly }/>
+			for _, msg := range f.Errors {
+				<p class="field-error">{ msg }</p>
+			}
+		</div>
 	} else {
 		@ui.TextField(ui.TextFieldProps{ID: f.Name, Caption: f.Caption, Type: f.InputType, Value: f.Value, Errors: f.Errors, ReadOnly: f.ReadOnly})
 	}

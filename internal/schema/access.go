@@ -67,7 +67,7 @@ func (c Collection) EffectiveList() ListLimits {
 // filterable reports whether a field of this type can be filtered by equality (ADR 0052).
 func filterable(t FieldType) bool {
 	switch t {
-	case Text, Number, Boolean, Select, Date, Datetime, Slug, Relation:
+	case Text, Number, Integer, Email, URL, Boolean, Select, Date, Datetime, Slug, Relation:
 		return true
 	}
 	return false
@@ -77,7 +77,7 @@ func filterable(t FieldType) bool {
 // ordered: its value is an identifier, not a meaningful order.
 func sortable(t FieldType) bool {
 	switch t {
-	case Text, Number, Boolean, Select, Date, Datetime, Slug:
+	case Text, Number, Integer, Email, URL, Boolean, Select, Date, Datetime, Slug:
 		return true
 	}
 	return false
@@ -119,7 +119,7 @@ func checkPattern(cname string, c Collection, p AccessPattern, seen map[string]b
 		if !ok {
 			return fmt.Errorf("collection %q: access pattern %q filters on unknown field %q", cname, p.Name, f)
 		}
-		if !filterable(fld.Type) {
+		if !filterable(fld.Type) || (fld.Type == Select && fld.Multiple) {
 			return fmt.Errorf("collection %q: access pattern %q cannot filter on %q, a %s field", cname, p.Name, f, fld.Type)
 		}
 	}
@@ -128,7 +128,7 @@ func checkPattern(cname string, c Collection, p AccessPattern, seen map[string]b
 		if !ok {
 			return fmt.Errorf("collection %q: access pattern %q sorts on unknown field %q", cname, p.Name, p.Sort)
 		}
-		if !sortable(fld.Type) {
+		if !sortable(fld.Type) || fld.Multiple {
 			return fmt.Errorf("collection %q: access pattern %q cannot sort on %q, a %s field", cname, p.Name, p.Sort, fld.Type)
 		}
 	}

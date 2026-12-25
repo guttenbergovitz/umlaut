@@ -74,3 +74,5 @@
 .ui-diff__old, .ui-diff__new { white-space: pre-wrap; overflow-wrap: anywhere; }
 .revision__side { display: inline-block; min-width: 3.5em; margin-right: 8px; font-weight: 700; }
 .usage-note { padding: var(--space-4); }
+.choices { display: grid; gap: 8px; margin: 0; }
+.choice { display: flex; align-items: center; gap: 8px; font-size: 14px; }

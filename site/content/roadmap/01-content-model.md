@@ -1,6 +1,6 @@
 ---
 title: "Content model"
-description: "19 of 25 done."
+description: "20 of 25 done."
 weight: 10
 stage: "1"
 ---
@@ -25,7 +25,7 @@ stage: "1"
 - [x] Reference pickers and list labels over an options route (up to 50 matches, by label or ID)
 - [x] Field labels, help text and editor visibility
 - [ ] Field placement and derived defaults
-- [ ] Integer, e-mail, URL and multiple-select fields
+- [x] Integer, e-mail, URL and multiple-select fields
 - [x] Slug generation from a source field (ASCII words; suffix -2, -3 on collision; explicit slugs kept)
 - [x] Slug uniqueness, enforced by storage
 - [x] Schema change gate for breaking changes
