@@ -59,6 +59,23 @@ its length. A relation with `multiple: true` holds a list of records, and `filte
 
 `singleton: true` gives a collection one record, which the panel edits directly. Use it for site settings.
 
+## Preview in your site
+
+```yaml
+collections:
+  articles:
+    preview_url: "https://site.example/preview?token={token}&type={type}&id={id}&locale={locale}"
+```
+
+With `UMLAUT_PREVIEW_SECRET` set, **Preview draft** in the panel opens this address with a token valid for
+an hour (ADR 0058). `UMLAUT_PREVIEW_URL` is the fallback for types without one. The address must be absolute,
+must contain `{token}`, and may use `{type}`, `{id}` and `{locale}` outside the host.
+
+Your preview route reads the draft from
+`GET /api/v1/{type}/{id}/preview?token=…&locale=…` and renders it. Call it from the server side of the
+site: the API sends no CORS headers. Files that are still drafts are not served to the public, so a new
+picture shows only after it is published.
+
 ## Access patterns
 
 A list reads through a pattern, and a pattern is declared in the model (ADR 0052). `access_patterns` gives up to three; each names one or more fields to filter by equality (`equal`) or one field to order by (`sort`, with `direction: asc` or `desc`). The `equal` fields can be any field type except a textarea, group or blocks; `sort` takes a text, number, boolean, select, date, datetime or slug field. A pattern cannot be named `all`, which every collection has already.

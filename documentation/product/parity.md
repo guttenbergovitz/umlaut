@@ -91,7 +91,7 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [ ] Retention period for the trash
 - [x] Audit log of who changed what (roles, accounts, grants, field rules, tokens, failed and rate-limited sign-ins; read at GET /api/v1/audit)
 - [x] Signed preview URLs so a separate frontend can show drafts
-- [ ] Open a draft in the consumer site from the editor (ADR 0058)
+- [x] Open a draft in the consumer site from the editor (ADR 0058)
 - [ ] Compare revisions
 - [ ] Show where a record or file is used
 - [ ] Recent changes on the dashboard

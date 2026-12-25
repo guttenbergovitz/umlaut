@@ -159,7 +159,7 @@ func (h *handler) decorate(ctx context.Context, t target, typ, id string, rec co
 	}
 	v.setStatus("/admin/"+typ+"/"+id, rec.Published, canPublish)
 	v.setActions(typ, id, canEdit, canDelete, canDuplicate)
-	v.PreviewHref = h.previewHref(typ, id, rec)
+	v.PreviewHref = h.previewHref(t.coll, typ, id, rec)
 	if canEdit && len(translated(t.coll).Fields) > 0 {
 		for _, locale := range h.data.TranslationLocales(typ) {
 			v.Translations = append(v.Translations, translationLink{locale, "/admin/records/" + id + "/translations/" + locale})

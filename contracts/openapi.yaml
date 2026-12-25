@@ -189,6 +189,12 @@ paths:
           required: true
           schema:
             type: string
+        - name: locale
+          in: query
+          required: false
+          description: Resolves the draft translations for this locale, with the editor fallback.
+          schema:
+            type: string
       responses:
         '200':
           description: The draft record.

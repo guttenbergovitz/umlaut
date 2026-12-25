@@ -135,6 +135,8 @@ type handler struct {
 	sso      SSO
 	// previewSecret signs the draft preview links shown on saved records (ADR 0053); empty hides them.
 	previewSecret []byte
+	// previewURL is the site address for types without their own preview_url (ADR 0058).
+	previewURL string
 }
 
 // WithRateLimits replaces the in-process sign-in limit with a shared one (ADR 0054). Nil keeps
@@ -176,6 +178,7 @@ func New(accounts Accounts, data Content, trusted []netip.Addr, opts ...Option) 
 	mux.HandleFunc("GET /admin/search", h.requireSession(h.paletteSearch))
 	mux.HandleFunc("GET /admin/records/{id}/translations/{locale}", h.requireSession(h.byRecordID(h.translationForm)))
 	mux.HandleFunc("POST /admin/records/{id}/translations/{locale}", h.requireSession(h.byRecordID(h.saveTranslation)))
+	mux.HandleFunc("GET /admin/records/{id}/site-preview", h.requireSession(h.byRecordID(h.sitePreview)))
 	mux.HandleFunc("GET /admin/records/{id}/edit", h.requireSession(h.byRecordID(h.redirectToRecord)))
 	mux.HandleFunc("GET /admin/records/{id}/drawer/edit", h.requireSession(h.byRecordID(h.showDrawer)))
 	mux.HandleFunc("POST /admin/records/{id}/drawer/edit", h.requireSession(h.byRecordID(h.saveDrawerFor)))
