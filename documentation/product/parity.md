@@ -92,7 +92,7 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Audit log of who changed what (roles, accounts, grants, field rules, tokens, failed and rate-limited sign-ins; read at GET /api/v1/audit)
 - [x] Signed preview URLs so a separate frontend can show drafts
 - [x] Open a draft in the consumer site from the editor (ADR 0058)
-- [ ] Compare revisions
+- [x] Compare revisions
 - [ ] Show where a record or file is used
 - [ ] Recent changes on the dashboard
 - [ ] Navigation menus managed as content

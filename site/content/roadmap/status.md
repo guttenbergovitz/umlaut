@@ -12,7 +12,7 @@ weight: 5
 | Rich content | 4 | 3 | 4 | 75% |
 | Localisation | 3 | 7 | 8 | 87% |
 | Media | 2 | 10 | 13 | 76% |
-| Editorial workflow | 2 | 12 | 18 | 66% |
+| Editorial workflow | 2 | 13 | 18 | 72% |
 | Access and administration | 1 | 17 | 22 | 77% |
 | Delivery | 3 | 4 | 11 | 36% |
 | Integrations and operations | 5 | 7 | 15 | 46% |
@@ -46,7 +46,7 @@ The first open items of every area, in the order of the parity list. Items that 
 
 - Approval step before publication
 - Retention period for the trash
-- Compare revisions
+- Show where a record or file is used
 
 ### Access and administration
 

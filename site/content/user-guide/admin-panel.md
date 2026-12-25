@@ -22,7 +22,7 @@ Sign in at `/admin/login`. The panel lists the collections in the content model.
 
 A record has a draft and a published state. Saving keeps your changes as the draft. Visitors keep seeing the version published last until you publish again. **Publish** makes the draft public; **Unpublish** hides it; **Discard** drops the draft and returns to the published version.
 
-Every save keeps a revision. The record's **Revisions** page lists them, and **Restore** makes an earlier revision the draft again (see [ADR 0011](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0011-revision-history.md)).
+Every save keeps a revision. The record's **Revisions** page lists them with the fields that differ from the current draft, and **Restore** makes an earlier revision the draft again (see [ADR 0011](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0011-revision-history.md)).
 
 ## What you see depends on your role
 
