@@ -237,6 +237,7 @@ func (s *Service) Unpublish(ctx context.Context, typ, id string) (Record, error)
 	}
 	rec.Published = false
 	rec.Live = nil
+	rec.LiveTranslations = nil
 	if err := s.repo.Update(ctx, rec); err != nil {
 		return Record{}, err
 	}
@@ -305,6 +306,7 @@ func (s *Service) Publish(ctx context.Context, typ, id string) (Record, error) {
 	rec.LastPublishedAt = &last
 	rec.Published = true
 	rec.Live = cloneData(rec.Data)
+	rec.LiveTranslations = cloneTranslations(rec.Translations)
 	if err := s.repo.Update(ctx, rec); err != nil {
 		return Record{}, err
 	}
@@ -424,6 +426,7 @@ func (s *Service) Trash(ctx context.Context, typ, id string) (Record, error) {
 	ts := s.now().UTC()
 	rec.Published = false
 	rec.Live = nil
+	rec.LiveTranslations = nil
 	rec.DeletedAt = &ts
 	// Empty non-nil map releases all slug claims in the same transaction as the update.
 	rec.Claims = map[string]string{}
@@ -456,6 +459,7 @@ func (s *Service) RestoreFromTrash(ctx context.Context, typ, id string) (Record,
 	rec.DeletedAt = nil
 	rec.Published = false
 	rec.Live = nil
+	rec.LiveTranslations = nil
 	rec.Claims = claimsOf(coll, rec.Data)
 	if err := s.repo.Update(ctx, rec); err != nil {
 		return Record{}, claimError(typ, err)

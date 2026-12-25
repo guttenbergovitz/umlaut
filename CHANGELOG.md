@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Translations now follow the record's lifecycle (ADR 0056). A public read sees them as they were at the last
+  publish, and revisions keep them, so restore and discard bring them back. SQLite gets two new columns on start.
+
 ## v0.19.0
 
 Adds a Lambda deployment of the admin plane, closes a way around the sign-in limit behind a reverse

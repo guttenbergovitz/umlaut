@@ -27,7 +27,7 @@ func (s *Service) Restore(ctx context.Context, typ, id string, seq int) (Record,
 	}
 	for _, rv := range revs {
 		if rv.Seq == seq {
-			return s.setData(ctx, typ, id, rv.Data)
+			return s.setData(ctx, typ, id, rv)
 		}
 	}
 	return Record{}, ErrNotFound
@@ -51,13 +51,13 @@ func (s *Service) Discard(ctx context.Context, typ, id string) (Record, error) {
 	}
 	for i := len(revs) - 1; i >= 0; i-- {
 		if revs[i].Publication {
-			return s.setData(ctx, typ, id, revs[i].Data)
+			return s.setData(ctx, typ, id, revs[i])
 		}
 	}
 	return Record{}, ErrNoPublishedRevision
 }
 
-func (s *Service) setData(ctx context.Context, typ, id string, data map[string]any) (Record, error) {
+func (s *Service) setData(ctx context.Context, typ, id string, rv Revision) (Record, error) {
 	coll, err := s.collection(typ)
 	if err != nil {
 		return Record{}, err
@@ -66,5 +66,6 @@ func (s *Service) setData(ctx context.Context, typ, id string, data map[string]a
 	if err != nil {
 		return Record{}, err
 	}
-	return s.storeData(ctx, typ, coll, rec, cloneData(data))
+	rec.Translations = cloneTranslations(rv.Translations)
+	return s.storeData(ctx, typ, coll, rec, cloneData(rv.Data))
 }

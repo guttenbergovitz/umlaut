@@ -201,6 +201,13 @@ func (s *Store) item(rec content.Record) (map[string]types.AttributeValue, error
 		}
 		out["translations"] = sval(string(tr))
 	}
+	if len(rec.LiveTranslations) > 0 {
+		tr, err := json.Marshal(rec.LiveTranslations)
+		if err != nil {
+			return nil, fmt.Errorf("encode live translations of %s: %w", rec.ID, err)
+		}
+		out["live_translations"] = sval(string(tr))
+	}
 	if rec.Live != nil {
 		live, err := json.Marshal(rec.Live)
 		if err != nil {
@@ -572,6 +579,11 @@ func decode(it map[string]types.AttributeValue, typ string) (content.Record, err
 	if live := attrS(it, "live"); live != "" {
 		if err := json.Unmarshal([]byte(live), &rec.Live); err != nil {
 			return content.Record{}, fmt.Errorf("decode live version of %s: %w", id, err)
+		}
+	}
+	if tr := attrS(it, "live_translations"); tr != "" {
+		if err := json.Unmarshal([]byte(tr), &rec.LiveTranslations); err != nil {
+			return content.Record{}, fmt.Errorf("decode live translations of %s: %w", id, err)
 		}
 	}
 	if tr := attrS(it, "translations"); tr != "" {

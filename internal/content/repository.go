@@ -45,7 +45,9 @@ type Revision struct {
 	Published   bool
 	Publication bool
 	Data        map[string]any
-	CreatedAt   time.Time
+	// Translations are the draft translations at the time of the write (ADR 0056).
+	Translations map[string]map[string]any
+	CreatedAt    time.Time
 }
 
 // Record is one stored item of a collection.
@@ -68,6 +70,9 @@ type Record struct {
 	// Translations stores per-locale overlay maps (fields mode) or full editions (document mode)
 	// keyed by locale code (ADR 0032, ADR 0033).
 	Translations map[string]map[string]any
+	// LiveTranslations is what a public reader sees: the translations as they were at the last publish
+	// (ADR 0056). It is nil when the record is not published.
+	LiveTranslations map[string]map[string]any
 	// Claims, when not nil, are the slug claims this write sets (field -> value). Insert and Update store
 	// them in the same transaction as the record: a value another record holds refuses the whole write with a
 	// SlugClaimedError, and then nothing changes. Nil leaves the record's claims as they are. Stored records
@@ -78,6 +83,7 @@ type Record struct {
 // public is the record as a public reader sees it: its live version in place of the draft.
 func (r Record) public() Record {
 	r.Data = r.Live
+	r.Translations = r.LiveTranslations
 	return r
 }
 
