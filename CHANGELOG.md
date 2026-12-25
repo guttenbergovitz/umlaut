@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.21.2
 
 - Fixed: the panel's own fonts were missing and it fell back to system fonts.
 - On a phone the header takes one row instead of a quarter of the screen. On a tablet the editor uses one
