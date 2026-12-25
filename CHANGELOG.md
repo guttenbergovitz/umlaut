@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.22.0
 
 - The revisions page shows, for each version, which fields differ from the current draft and the value then
   and now, translations included. Hidden fields stay hidden.
