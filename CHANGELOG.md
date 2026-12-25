@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The record list shows title, status (including unpublished changes) and when a record was last published
+  instead of its ID. Bulk actions appear once rows are selected, and rows stack into cards on a phone.
 - The record editor shows fields in the order the content model writes them. `placement: sidebar` puts a
   field beside the form, and the search engine fields fold into their own section.
 - Saving and publishing sit together and mark unsaved changes; leaving with unsaved changes asks first, and

@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/a-h/templ"
 
@@ -26,12 +27,21 @@ type recordRow struct {
 	Label     string
 	Href      string
 	Published bool
+	// Changed marks a published record with edits the public does not see; PublishedOn is when it
+	// last went public.
+	Changed     bool
+	PublishedOn *time.Time
 }
 
 // filterField is one filter input of the records page.
 type filterField struct {
 	Name  string
 	Value string
+}
+
+// filtered says whether the list is narrowed, so an empty one can offer the way back.
+func (v recordsView) filtered() bool {
+	return v.Pattern != schema.ImplicitPattern || slices.ContainsFunc(v.Filters, func(f filterField) bool { return f.Value != "" })
 }
 
 // recordsView is what the records page shows.
@@ -109,7 +119,8 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, rec := range page.Items {
-		v.Rows = append(v.Rows, recordRow{ID: rec.ID, Label: label(t.coll, rec, t.rules), Href: "/admin/" + typ + "/" + rec.ID, Published: rec.Published})
+		v.Rows = append(v.Rows, recordRow{ID: rec.ID, Label: label(t.coll, rec, t.rules), Href: "/admin/" + typ + "/" + rec.ID, Published: rec.Published,
+			Changed: rec.Published && unpublishedChanges(rec), PublishedOn: rec.LastPublishedAt})
 	}
 	if typ == schema.MediaType {
 		v.Grid = r.URL.Query().Get("view") != "table"

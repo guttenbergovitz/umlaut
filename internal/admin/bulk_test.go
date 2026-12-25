@@ -20,7 +20,7 @@ import (
 // bulkPost sends a bulk action for ids and returns the response.
 func bulkPost(t *testing.T, e env, cookie *http.Cookie, csrf, action string, ids ...string) *httptest.ResponseRecorder {
 	t.Helper()
-	form := url.Values{"csrf_token": {csrf}, "action": {action}, "id": ids}
+	form := url.Values{"csrf_token": {csrf}, "action": {action}, "ids": ids}
 	return e.do(t, "POST", "/admin/articles/bulk", form, cookie)
 }
 
@@ -71,7 +71,7 @@ func TestBulk_RefusalIsReportedPerRecordAndDoesNotStopTheRest(t *testing.T) {
 		t.Fatalf("bulk = %d, want 200 with a report", got.Code)
 	}
 	body := got.Body.String()
-	if !strings.Contains(body, mine.ID) || !strings.Contains(body, theirs) {
+	if !strings.Contains(body, ">Mine<") || !strings.Contains(body, theirs) {
 		t.Fatal("report does not list both records")
 	}
 	if !strings.Contains(body, "Published") || !strings.Contains(body, "Not found") {
@@ -104,7 +104,7 @@ func TestBulk_WithoutCSRFIsForbidden(t *testing.T) {
 	e := newEnv(t)
 	cookie := signIn(t, e, "root")
 	a := draftID(t, e)
-	got := e.do(t, "POST", "/admin/articles/bulk", url.Values{"action": {"publish"}, "id": {a}}, cookie)
+	got := e.do(t, "POST", "/admin/articles/bulk", url.Values{"action": {"publish"}, "ids": {a}}, cookie)
 	if got.Code != http.StatusForbidden {
 		t.Fatalf("bulk without csrf = %d, want 403", got.Code)
 	}
@@ -159,10 +159,10 @@ func TestBulk_ListOffersTheActionsTheViewerMayUse(t *testing.T) {
 	cookie := signIn(t, e, "root")
 	draftID(t, e)
 	body := e.do(t, "GET", "/admin/articles", nil, cookie).Body.String()
-	if !strings.Contains(body, `form="bulk-form"`) {
+	if !strings.Contains(body, `data-bulk-form`) {
 		t.Fatal("list rows have no bulk selection")
 	}
-	if !strings.Contains(body, `<option value="publish">`) || !strings.Contains(body, `<option value="delete">`) {
+	if !strings.Contains(body, `value="publish"`) || !strings.Contains(body, `value="delete"`) {
 		t.Error("bulk form does not offer publish and delete to an administrator")
 	}
 }
@@ -197,7 +197,7 @@ func TestBulk_DeleteReportsTheBlockerForAReferencedRecord(t *testing.T) {
 	}
 	cookie := signIn(t, e, "root")
 	csrf := csrfFrom(t, e.do(t, "GET", "/admin/authors/"+author.ID, nil, cookie).Body.String())
-	got := e.do(t, "POST", "/admin/authors/bulk", url.Values{"csrf_token": {csrf}, "action": {"delete"}, "id": {author.ID}}, cookie)
+	got := e.do(t, "POST", "/admin/authors/bulk", url.Values{"csrf_token": {csrf}, "action": {"delete"}, "ids": {author.ID}}, cookie)
 	if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), "Referenced by articles") {
 		t.Fatalf("bulk delete of referenced author = %d, want 200 reporting the reference: %s", got.Code, got.Body.String())
 	}

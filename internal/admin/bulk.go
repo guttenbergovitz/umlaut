@@ -31,7 +31,7 @@ type bulkView struct {
 
 // bulkRow is the outcome for one record.
 type bulkRow struct {
-	ID      string
+	Label   string
 	Outcome string
 }
 
@@ -48,7 +48,7 @@ func (h *handler) bulkAction(w http.ResponseWriter, r *http.Request) {
 	}
 	name := r.PostForm.Get("action")
 	spec, ok := bulkActions[name]
-	ids := r.PostForm["id"]
+	ids := r.PostForm["ids"]
 	if !ok || len(ids) == 0 || len(ids) > content.MaxLimit {
 		h.fail(w, r, typ, errMalformed)
 		return
@@ -60,7 +60,12 @@ func (h *handler) bulkAction(w http.ResponseWriter, r *http.Request) {
 	}
 	v := bulkView{Heading: typ + ": " + name, Path: "/admin/" + typ, Rows: make([]bulkRow, 0, len(ids))}
 	for _, id := range ids {
-		v.Rows = append(v.Rows, bulkRow{ID: id, Outcome: h.bulkOne(ctx, t, name, id, spec.success)})
+		// Named before the action, which may delete it; one the viewer cannot read keeps its ID.
+		shown := id
+		if rec, rerr := h.recordOf(ctx, t, id); rerr == nil {
+			shown = label(t.coll, rec, t.rules)
+		}
+		v.Rows = append(v.Rows, bulkRow{Label: shown, Outcome: h.bulkOne(ctx, t, name, id, spec.success)})
 	}
 	h.page(w, r, http.StatusOK, typ, typ, bulkBody(v))
 }

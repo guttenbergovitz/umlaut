@@ -39,3 +39,9 @@
   .publish-primary .publish-media { flex-basis: 100%; }
   body:has(.publish-primary button) .admin-main { padding-bottom: 140px; }
 }
+
+/* The record list. */
+.record-list { overflow: hidden; padding: 0; }
+.record-list > .ui-filter-bar, .record-list .ui-bulk-bar, .record-list > .list-pagination, .record-list > .ui-media-grid { padding: var(--space-4); }
+.record-title-cell { display: flex; align-items: center; gap: 12px; }
+.record-title-cell .record-title { min-width: 0; }
