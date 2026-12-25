@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.18.0
+
+Adds a CloudFormation template for the public snapshot path and moves the state that several server
+instances must share out of process memory on DynamoDB.
 
 ### Added
 
