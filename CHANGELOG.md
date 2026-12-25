@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.23.0
 
 - **Used in** on a record lists the records that refer to it, so you can see why it cannot be deleted before
   trying. Records you may not read are only mentioned.
