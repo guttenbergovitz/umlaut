@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.21.0
+
+The editorial screens at reference quality: the record editor and list follow the content model and work
+from a phone to a wide screen. Adds `placement: sidebar` to the content model.
 
 - The record list shows title, status (including unpublished changes) and when a record was last published
   instead of its ID. Bulk actions appear once rows are selected, and rows stack into cards on a phone.
