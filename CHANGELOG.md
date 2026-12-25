@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.24.0
 
 - New field types `integer`, `email` and `url`, and `multiple: true` on a `select`. Each is checked on write
   and has its own input. A `url` accepts only `http` and `https` addresses. A multiple select cannot be used
