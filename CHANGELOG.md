@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.26.0
 
 - Forms: declare them in a YAML file (`--forms`, `UMLAUT_FORMS_PATH`) and a site can post submissions to
   `/api/v1/forms/{key}/submissions`. They are validated like content, limited per address, protected by a
