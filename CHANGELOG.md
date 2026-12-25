@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.20.0
+
+The first wave of the editorial surface (ADR 0055): translations, upload and images from the record form,
+preview in the consumer site, and a tidied editor. Fixes discard after a second publish.
 
 - **Preview draft** can open your site: set `preview_url` on a type, or `UMLAUT_PREVIEW_URL` (ADR 0058).
   The draft preview route takes `?locale=`, and the link also appears for published records with unpublished
