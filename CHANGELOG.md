@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The panel can edit translations: a record of a type translated field by field links to a form per
+  locale, with the original text beside each field. Choices, structured fields, references and slugs
+  are not translated in the panel.
+- A published record with saved changes now offers "Publish changes"; before, the panel could only
+  unpublish it.
 - Fixed: discard after publishing a record a second time went back to the first published version.
 - Translations can be written through the API: `GET` and `PUT /api/v1/{type}/{id}/translations/{locale}`,
   for types translated field by field. Slugs cannot be translated yet.

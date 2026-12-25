@@ -42,6 +42,9 @@ type editorField struct {
 	Errors    []string
 }
 
+// translationLink leads to the translation form of one locale.
+type translationLink struct{ Locale, Href string }
+
 // editorView is the record form.
 type editorView struct {
 	Heading string
@@ -74,6 +77,10 @@ type editorView struct {
 	CanDuplicate  bool
 	DuplicateHref string
 	RevisionsHref string
+	// Translations links to the translation forms of the record. Republish is set when a published
+	// record has saved changes the public does not see yet.
+	Translations []translationLink
+	Republish    string
 	// PreviewHref links a draft to its signed preview; empty when previews are off or the record is live.
 	PreviewHref string
 	// Saveable is false when the viewer may read a record but not change it; the fields are then

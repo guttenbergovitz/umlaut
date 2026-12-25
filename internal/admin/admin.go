@@ -107,6 +107,9 @@ type Content interface {
 	Revisions(ctx context.Context, typ, id string) ([]content.Revision, error)
 	Options(ctx context.Context, typ string, q content.OptionQuery) ([]content.Option, error)
 	Count(ctx context.Context, typ string, publicOnly bool, ownedBy string) (content.Counts, error)
+	Translatable(typ, locale string) error
+	TranslationLocales(typ string) []string
+	SetTranslation(ctx context.Context, typ, id, locale string, overlay map[string]any) (content.Record, error)
 }
 
 // session is the signed-in state a page needs, carried in the request context.
@@ -171,6 +174,8 @@ func New(accounts Accounts, data Content, trusted []netip.Addr, opts ...Option) 
 	mux.HandleFunc("GET /admin/audit", h.requireSession(h.auditPage))
 	mux.HandleFunc("GET /admin/schema", h.requireSession(h.schemaPage))
 	mux.HandleFunc("GET /admin/search", h.requireSession(h.paletteSearch))
+	mux.HandleFunc("GET /admin/records/{id}/translations/{locale}", h.requireSession(h.byRecordID(h.translationForm)))
+	mux.HandleFunc("POST /admin/records/{id}/translations/{locale}", h.requireSession(h.byRecordID(h.saveTranslation)))
 	mux.HandleFunc("GET /admin/records/{id}/edit", h.requireSession(h.byRecordID(h.redirectToRecord)))
 	mux.HandleFunc("GET /admin/records/{id}/drawer/edit", h.requireSession(h.byRecordID(h.showDrawer)))
 	mux.HandleFunc("POST /admin/records/{id}/drawer/edit", h.requireSession(h.byRecordID(h.saveDrawerFor)))
