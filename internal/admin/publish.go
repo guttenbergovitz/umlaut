@@ -1,9 +1,12 @@
 package admin
 
 import (
+	"context"
 	"fmt"
 	"net/http"
+	"slices"
 
+	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
@@ -39,16 +42,9 @@ func (h *handler) setPublished(w http.ResponseWriter, r *http.Request, publish b
 	}
 	// Files go first, so the record is never public with a file that is not.
 	if publish && r.PostForm.Get("publish_media") != "" {
-		files, ferr := h.draftMedia(r.Context(), s, t.coll, rec)
-		if ferr != nil {
+		if ferr := h.publishFiles(r.Context(), s, t, rec); ferr != nil {
 			h.fail(w, r, typ, ferr)
 			return
-		}
-		for _, f := range files {
-			if _, ferr = h.data.Publish(r.Context(), schema.MediaType, f.ID); ferr != nil {
-				h.fail(w, r, typ, fmt.Errorf("publish media %s: %w", f.ID, ferr))
-				return
-			}
 		}
 	}
 	if publish {
@@ -57,6 +53,57 @@ func (h *handler) setPublished(w http.ResponseWriter, r *http.Request, publish b
 		_, err = h.data.Unpublish(r.Context(), typ, id)
 	}
 	if err != nil {
+		h.fail(w, r, typ, fmt.Errorf("publish %s/%s: %w", typ, id, err))
+		return
+	}
+	http.Redirect(w, r, "/admin/"+typ+"/"+id, http.StatusSeeOther)
+}
+
+// publishFiles publishes the draft files a record shows.
+func (h *handler) publishFiles(ctx context.Context, s session, t target, rec content.Record) error {
+	files, err := h.draftMedia(ctx, s, t.coll, rec)
+	if err != nil {
+		return err
+	}
+	for _, f := range files {
+		if _, err = h.data.Publish(ctx, schema.MediaType, f.ID); err != nil {
+			return fmt.Errorf("publish media %s: %w", f.ID, err)
+		}
+	}
+	return nil
+}
+
+// publishSaved publishes a record the editor has just saved, when the publish button sent the
+// form. A draft file the page did not offer holds publication back, so the viewer can choose.
+func (h *handler) publishSaved(w http.ResponseWriter, r *http.Request, s session, typ, id string) {
+	ctx := r.Context()
+	t, err := h.loadTarget(ctx, s, typ, identity.ActionPublish)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	rec, err := h.recordOf(ctx, t, id)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	files, err := h.draftMedia(ctx, s, t.coll, rec)
+	if err != nil {
+		h.fail(w, r, typ, err)
+		return
+	}
+	offered := r.PostForm["media_offered"]
+	if slices.ContainsFunc(files, func(f pick) bool { return !slices.Contains(offered, f.ID) }) {
+		http.Redirect(w, r, "/admin/"+typ+"/"+id+"?held=media", http.StatusSeeOther)
+		return
+	}
+	if r.PostForm.Get("publish_media") != "" {
+		if err := h.publishFiles(ctx, s, t, rec); err != nil {
+			h.fail(w, r, typ, err)
+			return
+		}
+	}
+	if _, err := h.data.Publish(ctx, typ, id); err != nil {
 		h.fail(w, r, typ, fmt.Errorf("publish %s/%s: %w", typ, id, err))
 		return
 	}

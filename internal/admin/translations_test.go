@@ -36,7 +36,7 @@ func TestTranslations_EditorSavesAndPublishes(t *testing.T) {
 	}
 
 	editor := e.do(t, "GET", record, nil, cookie).Body.String()
-	if !strings.Contains(editor, `href="`+page+`"`) || strings.Contains(editor, "Publish changes") {
+	if !strings.Contains(editor, `href="`+page+`"`) || !strings.Contains(editor, "data-publish hidden") {
 		t.Fatalf("editor must link to the translation and have nothing to publish:\n%s", editor)
 	}
 
