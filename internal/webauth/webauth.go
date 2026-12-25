@@ -61,25 +61,34 @@ func ClientIP(r *http.Request, trusted []netip.Addr) string {
 		peer = host
 	}
 	if p, err := netip.ParseAddr(peer); err == nil && containsAddr(trusted, p) {
-		if fwd := forwardedAddress(r); fwd != "" {
+		if fwd := forwardedAddress(r, trusted); fwd != "" {
 			return fwd
 		}
 	}
 	return peer
 }
 
-func forwardedAddress(r *http.Request) string {
-	raw := r.Header.Get("X-Forwarded-For")
-	if first, _, ok := strings.Cut(raw, ","); ok {
-		raw = first
-	}
+// forwardedAddress returns the address the nearest untrusted hop had. A proxy appends to
+// X-Forwarded-For, so only the right end is written by a proxy we trust; anything left of it may
+// have been sent by the client.
+func forwardedAddress(r *http.Request, trusted []netip.Addr) string {
+	raw := strings.Join(r.Header.Values("X-Forwarded-For"), ",")
 	if raw == "" {
 		raw = r.Header.Get("X-Real-IP")
 	}
-	if a, err := netip.ParseAddr(strings.TrimSpace(raw)); err == nil {
-		return a.String()
+	hops := strings.Split(raw, ",")
+	var last string
+	for i := len(hops) - 1; i >= 0; i-- {
+		a, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
+		if err != nil {
+			break
+		}
+		last = a.String()
+		if !containsAddr(trusted, a) {
+			break
+		}
 	}
-	return ""
+	return last
 }
 
 func containsAddr(list []netip.Addr, a netip.Addr) bool {

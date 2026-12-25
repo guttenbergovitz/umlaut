@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.19.0
+
+Adds a Lambda deployment of the admin plane, closes a way around the sign-in limit behind a reverse
+proxy, and makes the server write the per-locale snapshot.
+
+### Added
+
+- `deploy/lambda.yaml` and `task build:lambda`: the server on Lambda behind a function URL, with the
+  identity table (TTL on), a media bucket and least-privilege rights. See `deploy/README.md`.
+- `serve --skip-startup-sync`, for hosts that start often.
+
+### Fixed
+
+- `serve` now writes the per-locale snapshot objects of localised collections. They were announced in
+  v0.15.0 but never enabled.
+- The client address behind a trusted proxy is now the last untrusted entry of `X-Forwarded-For`. The
+  first entry, used before, can be sent by the client to escape the sign-in limit.
+
 ## v0.18.0
 
 Adds a CloudFormation template for the public snapshot path and moves the state that several server
