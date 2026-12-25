@@ -452,19 +452,9 @@ func (h *handler) update(w http.ResponseWriter, r *http.Request) {
 			writeServiceError(w, err)
 			return
 		}
-		for f, rule := range rules {
-			if rule != identity.FieldReadOnly && rule != identity.FieldHidden {
-				continue
-			}
-			want, has := stored.Data[f]
-			got, sent := data[f]
-			switch {
-			case sent && (!has || !reflect.DeepEqual(got, want)):
-				writeError(w, http.StatusForbidden, "field "+f+" cannot be changed by your role")
-				return
-			case !sent && has:
-				data[f] = want
-			}
+		if f := keepProtected(rules, stored.Data, data); f != "" {
+			writeError(w, http.StatusForbidden, "field "+f+" cannot be changed by your role")
+			return
 		}
 	}
 	wantRev, pinned, ok := ifMatch(w, r)
@@ -636,6 +626,25 @@ func (h *handler) fieldRules(r *http.Request, typ string) (map[string]identity.F
 }
 
 // protectedField names a field the caller may not change: read-only or hidden.
+// keepProtected copies the stored values of read-only and hidden fields that data leaves out. It
+// returns the name of a protected field that data tries to change, or "".
+func keepProtected(rules map[string]identity.FieldRule, stored, data map[string]any) string {
+	for f := range rules {
+		if !protectedField(rules, f) {
+			continue
+		}
+		want, has := stored[f]
+		got, sent := data[f]
+		switch {
+		case sent && (!has || !reflect.DeepEqual(got, want)):
+			return f
+		case !sent && has:
+			data[f] = want
+		}
+	}
+	return ""
+}
+
 func protectedField(rules map[string]identity.FieldRule, field string) bool {
 	return rules[field] == identity.FieldReadOnly || rules[field] == identity.FieldHidden
 }
@@ -650,6 +659,8 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeProblems(w, toProblems(qerr.Errors))
 	case errors.Is(err, content.ErrUnknownType):
 		writeError(w, http.StatusNotFound, "unknown content type")
+	case errors.Is(err, content.ErrNotTranslatable):
+		writeError(w, http.StatusNotFound, "no translation for this type and locale")
 	case errors.Is(err, content.ErrNotFound), errors.Is(err, content.ErrNotSingleton):
 		writeError(w, http.StatusNotFound, "not found")
 	case errors.Is(err, content.ErrBusy):

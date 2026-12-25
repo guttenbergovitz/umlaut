@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Translations can be written through the API: `GET` and `PUT /api/v1/{type}/{id}/translations/{locale}`,
+  for types translated field by field. Slugs cannot be translated yet.
 - Translations now follow the record's lifecycle (ADR 0056). A public read sees them as they were at the last
   publish, and revisions keep them, so restore and discard bring them back. SQLite gets two new columns on start.
 

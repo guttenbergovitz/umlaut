@@ -22,6 +22,8 @@ contract is in [`contracts/openapi.yaml`](https://github.com/guttenbergovitz/uml
 | `POST` | `/{type}/{id}/publish` | publish the draft |
 | `POST` | `/{type}/{id}/unpublish` | take the published version down |
 | `POST` | `/{type}/{id}/discard` | drop the draft |
+| `GET` | `/{type}/{id}/translations/{locale}` | read the draft translation |
+| `PUT` | `/{type}/{id}/translations/{locale}` | replace the draft translation |
 | `GET` | `/{type}/{id}/revisions` | list revisions |
 | `POST` | `/{type}/{id}/revisions/{seq}/restore` | restore a revision as the draft |
 
