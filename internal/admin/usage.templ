@@ -1,0 +1,45 @@
+package admin
+
+import "github.com/guttenbergovitz/umlaut/internal/ui"
+
+templ usageBody(v usageView) {
+	<div class="page-header">
+		<div class="page-heading">
+			<h1>{ v.Heading }</h1>
+		</div>
+		<div class="page-actions">
+			@ui.Button(ui.ButtonProps{Label: "Back to the record", Variant: ui.ButtonSecondary, Href: v.RecordHref})
+		</div>
+	</div>
+	<section class="ui-box record-list">
+		if len(v.Rows) > 0 {
+			<div class="ui-table-scroll">
+				<table class="ui-table list">
+					<thead>
+						<tr>
+							<th scope="col">Record</th>
+							<th scope="col">Type</th>
+							<th scope="col">Field</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, row := range v.Rows {
+							<tr>
+								<td><a class="record-title" href={ templ.SafeURL(row.Href) }><strong>{ row.Label }</strong></a></td>
+								<td>{ row.Type }</td>
+								<td>{ row.Field }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+		if v.Unseen {
+			<p class="field-note usage-note">It is also used by records you cannot open.</p>
+		} else if len(v.Rows) == 0 {
+			<div class="empty-state">
+				<h3>Nothing uses this record.</h3>
+			</div>
+		}
+	</section>
+}

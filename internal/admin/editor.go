@@ -95,6 +95,7 @@ type editorView struct {
 	CanDuplicate  bool
 	DuplicateHref string
 	RevisionsHref string
+	UsageHref     string
 	// Translations links to the translation forms of the record. Republish is set when a published
 	// record has saved changes the public does not see yet.
 	Translations []translationLink
@@ -611,6 +612,7 @@ func (v *editorView) setActions(typ, id string, canDiscard, canDelete, canDuplic
 	v.CanDuplicate = canDuplicate
 	v.DuplicateHref = "/admin/" + typ + "/new?from=" + url.QueryEscape(id)
 	v.RevisionsHref = recordPath + "/revisions"
+	v.UsageHref = "/admin/records/" + id + "/usage"
 }
 
 // canCreate says whether the viewer may create records of the target type.

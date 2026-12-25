@@ -210,6 +210,7 @@ templ publishCard(v editorView) {
 			</div>
 			<nav class="ui-stack" aria-label="More about this record">
 				<a class="revisions-link" href={ templ.SafeURL(v.RevisionsHref) }>Revisions</a>
+				<a class="revisions-link" href={ templ.SafeURL(v.UsageHref) }>Used in</a>
 				if v.PreviewHref != "" {
 					<a class="preview-link" href={ templ.SafeURL(v.PreviewHref) } target="_blank" rel="noopener">Preview draft</a>
 				}

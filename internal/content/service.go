@@ -486,9 +486,21 @@ func (s *Service) ListTrash(ctx context.Context, typ string) ([]Record, error) {
 	return trashed, nil
 }
 
-func (s *Service) checkDeleteBlockers(ctx context.Context, typ, id string) error {
+// Reference is one place a record is used: a record of a type, through one of its fields.
+type Reference struct {
+	Type  string
+	ID    string
+	Field string
+}
+
+// Usage lists every record that uses the record, in type, record and field order. A use counts
+// whether it is in the draft, in the public copy or in a translation.
+// ponytail: lists every referring collection, as a delete does; an index when collections grow.
+func (s *Service) Usage(ctx context.Context, typ, id string) ([]Reference, error) {
+	var out []Reference
 	for _, cname := range slices.Sorted(maps.Keys(s.model.Collections)) {
 		coll := s.model.Collections[cname]
+		var recs []Record
 		for _, fname := range slices.Sorted(maps.Keys(coll.Fields)) {
 			f := coll.Fields[fname]
 			isRel := (f.Type == schema.Relation || f.IsMediaRef()) && f.Target() == typ
@@ -496,21 +508,45 @@ func (s *Service) checkDeleteBlockers(ctx context.Context, typ, id string) error
 			if !isRel && !isMediaScan {
 				continue
 			}
-			recs, err := s.repo.List(ctx, cname)
-			if err != nil {
-				return err
+			if recs == nil {
+				var err error
+				if recs, err = s.repo.List(ctx, cname); err != nil {
+					return nil, err
+				}
 			}
 			for _, rec := range recs {
 				if cname == typ && rec.ID == id {
 					continue
 				}
-				if (isRel && refersTo(rec.Data[fname], id)) || (isMediaScan && slices.Contains(fieldMediaIDs(f, rec.Data[fname]), id)) {
-					return &ReferencedError{Type: cname, ID: rec.ID, Field: fname}
+				for _, data := range versions(rec) {
+					if (isRel && refersTo(data[fname], id)) || (isMediaScan && slices.Contains(fieldMediaIDs(f, data[fname]), id)) {
+						out = append(out, Reference{Type: cname, ID: rec.ID, Field: fname})
+						break
+					}
 				}
 			}
 		}
 	}
-	return nil
+	return out, nil
+}
+
+// versions are all the data a record may show: its draft, its public copy and their translations.
+func versions(rec Record) []map[string]any {
+	out := []map[string]any{rec.Data, rec.Live}
+	for _, translations := range []map[string]map[string]any{rec.Translations, rec.LiveTranslations} {
+		for _, overlay := range translations {
+			out = append(out, overlay)
+		}
+	}
+	return out
+}
+
+func (s *Service) checkDeleteBlockers(ctx context.Context, typ, id string) error {
+	refs, err := s.Usage(ctx, typ, id)
+	if err != nil || len(refs) == 0 {
+		return err
+	}
+	return &ReferencedError{Type: refs[0].Type, ID: refs[0].ID, Field: refs[0].Field}
 }
 
 // fieldMediaIDs collects media record IDs referenced by richtext fields, including those nested
