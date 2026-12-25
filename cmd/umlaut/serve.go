@@ -19,6 +19,7 @@ import (
 
 	"github.com/guttenbergovitz/umlaut/internal/admin"
 	"github.com/guttenbergovitz/umlaut/internal/content"
+	"github.com/guttenbergovitz/umlaut/internal/forms"
 	"github.com/guttenbergovitz/umlaut/internal/httpapi"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 	"github.com/guttenbergovitz/umlaut/internal/identity/memory"
@@ -69,6 +70,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	snapshotDir := fs.String("snapshot-dir", "", "write the public copy of published records to this directory")
 	snapshotS3 := fs.String("snapshot-s3", "", "write the public copy to this S3 bucket (AWS settings from the environment)")
 	skipSync := fs.Bool("skip-startup-sync", false, "do not rewrite the public copy and slug claims on start; for hosts that start often, such as Lambda")
+	formsPath := fs.String("forms", getenv("UMLAUT_FORMS_PATH"), "path to the forms YAML; empty serves no forms")
 	if err := fs.Parse(args); err != nil {
 		return app{}, err
 	}
@@ -93,6 +95,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	var oidcFlowStore oidc.FlowStore
 	var rateLimits identity.RateLimitStore // nil: each handler limits in process
 	var writeLock content.Locker
+	formStore := forms.NewMemoryStore()
 	cleanup := func() {}
 	ok := false
 	defer func() {
@@ -117,6 +120,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		saveBaseline = commit
 		repo = store
 		idRepo = store.Identity()
+		formStore = store.Forms()
 	} else if *dynamoPrefix != "" {
 		cStore, iStore, dynErr := openDynamoDB(context.Background(), *dynamoPrefix, model, *dynamoEnsure)
 		if dynErr != nil {
@@ -189,6 +193,15 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok", "version": version})
 	})
 	mux.Handle("/", api)
+	if *formsPath != "" {
+		set, ferr := loadForms(*formsPath, model, *dynamoPrefix)
+		if ferr != nil {
+			return app{}, ferr
+		}
+		mux.Handle("/api/v1/forms/", forms.Handler(set, formStore, forms.Options{
+			Origins: splitList(getenv("UMLAUT_FORMS_ORIGINS")), Proxies: proxies,
+		}))
+	}
 	mux.Handle("GET /media/", mediaSvc.Handler())
 	if saveBaseline != nil {
 		if err := saveBaseline(); err != nil {
@@ -201,6 +214,36 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	}
 	ok = true
 	return app{addr: *addr, handler: root, cleanup: cleanup, media: mediaSvc}, nil
+}
+
+// loadForms reads the forms file. A collection named forms would share the forms' address.
+func loadForms(path string, model *schema.Model, dynamoPrefix string) (*forms.Set, error) {
+	if dynamoPrefix != "" {
+		return nil, errors.New("serve: forms need --db for now; DynamoDB cannot keep submissions yet")
+	}
+	if _, taken := model.Collections["forms"]; taken {
+		return nil, errors.New("serve: a collection named forms cannot be served together with --forms")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read forms: %w", err)
+	}
+	set, err := forms.Load(data)
+	if err != nil {
+		return nil, fmt.Errorf("forms %s: %w", path, err)
+	}
+	return set, nil
+}
+
+// splitList reads a comma-separated setting.
+func splitList(v string) []string {
+	var out []string
+	for part := range strings.SplitSeq(v, ",") {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
 }
 
 // parseTOTPKey reads UMLAUT_TOTP_KEY, the base64 key that seals second-factor secrets (ADR 0048).
