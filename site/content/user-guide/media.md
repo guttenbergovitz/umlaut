@@ -23,6 +23,9 @@ You can also upload from a record: choose **Upload** beside an image or file fie
 upload a new one without leaving the form. When the record shows draft files, the publish control offers to
 publish them with it.
 
+In rich text, choose **Image** on the toolbar, pick or upload a picture, and enter its alternative text and,
+if you want one, a caption.
+
 Deleting a media item removes its original file and its cached presets too.
 
 An image is refused when its header declares more than 25 million pixels, or no size. The check reads only the header, so a large image is never decoded in full. A crop of an image is refused by the same limit.

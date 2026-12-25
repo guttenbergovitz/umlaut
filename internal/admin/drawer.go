@@ -120,7 +120,8 @@ func writeSummary(w http.ResponseWriter, rec content.Record, t target) {
 // relation's filter (ADR 0024) as a JSON object. Text search is not offered (ADR 0052): id picks one record.
 func (h *handler) pickerOptions(w http.ResponseWriter, r *http.Request) {
 	s := sessionFrom(r.Context())
-	typ := r.PathValue("type")
+	// The admin script asks for "media:image" where only images fit.
+	typ, kind, _ := strings.Cut(r.PathValue("type"), ":")
 	t, err := h.loadTarget(r.Context(), s, typ, identity.ActionRead)
 	if err != nil {
 		h.fail(w, r, typ, err)
@@ -157,6 +158,9 @@ func (h *handler) pickerOptions(w http.ResponseWriter, r *http.Request) {
 			if gerr != nil {
 				h.fail(w, r, typ, gerr)
 				return
+			}
+			if mime, _ := rec.Data["mime"].(string); kind == "image" && !strings.HasPrefix(mime, "image/") {
+				continue
 			}
 			if !rec.Published {
 				item["label"] = draftLabel(o.Label)

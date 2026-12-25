@@ -1,6 +1,6 @@
 ---
 title: "Media"
-description: "9 of 13 done."
+description: "10 of 13 done."
 weight: 40
 stage: "2"
 ---
@@ -18,6 +18,6 @@ stage: "2"
 - [ ] Low-quality placeholder preset
 - [x] File and image fields that reference the library
 - [x] Inline upload inside editorial fields (ADR 0057)
-- [ ] Insert images into rich text from the editor (ADR 0057)
+- [x] Insert images into rich text from the editor (ADR 0057)
 - [ ] Downloadable documents
 - [ ] Private storage for uploads from public forms
