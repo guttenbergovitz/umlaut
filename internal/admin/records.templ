@@ -1,55 +1,130 @@
 package admin
 
-import "github.com/guttenbergovitz/umlaut/internal/ui"
+import (
+	"github.com/guttenbergovitz/umlaut/internal/schema"
+	"github.com/guttenbergovitz/umlaut/internal/ui"
+)
 
-// recordsBody is the records page: filters and sort, the table, and the next page.
+// recordsBody is the records page: its heading, the views of the type, the table and the next page.
 templ recordsBody(v recordsView) {
-	@ui.Panel(ui.PanelProps{ID: "records", Title: v.Type, Meta: "records", Body: recordsControls(v)})
+	<div class="page-header">
+		<div class="page-heading">
+			<h1>{ v.Type }</h1>
+		</div>
+		if v.CanCreate {
+			<div class="page-actions">
+				@ui.Button(ui.ButtonProps{Label: "New record", Variant: ui.ButtonPrimary, Symbol: "plus", Href: "/admin/" + v.Type + "/new"})
+			</div>
+		}
+	</div>
+	<section class="ui-box record-list">
+		if len(v.Patterns) > 1 {
+			<form method="get" action={ v.Path } class="ui-filter-bar">
+				<select class="ui-select ui-filter-bar__select" name="pattern" aria-label="View">
+					for _, name := range v.Patterns {
+						<option value={ name } selected?={ v.Pattern == name }>
+							if name == schema.ImplicitPattern {
+								All records
+							} else {
+								{ name }
+							}
+						</option>
+					}
+				</select>
+				for _, f := range v.Filters {
+					<input class="ui-input ui-filter-bar__search" type="text" name={ "f." + f.Name } value={ f.Value } placeholder={ f.Name } aria-label={ f.Name }/>
+				}
+				@ui.Button(ui.ButtonProps{Label: "Apply", Variant: ui.ButtonSecondary, Submit: true})
+			</form>
+		}
+		if len(v.Rows) == 0 {
+			<div class="empty-state">
+				if v.filtered() {
+					<h3>No matching records.</h3>
+					@ui.Button(ui.ButtonProps{Label: "Clear filters", Variant: ui.ButtonSecondary, Href: v.Path})
+				} else {
+					<h3>Nothing here yet.</h3>
+				}
+			</div>
+		} else if v.Grid {
+			@mediaCards(v.Cards)
+		} else if v.CanPublish || v.CanDelete {
+			<form method="post" action={ templ.SafeURL("/admin/" + v.Type + "/bulk") } class="bulk-form" data-bulk-form>
+				<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+				<div class="ui-bulk-bar" data-bulk-bar hidden>
+					<span class="badge badge--accent" data-bulk-count>0 selected</span>
+					<div class="ui-cluster u-gap-small">
+						if v.CanPublish {
+							<button type="submit" class="button button-secondary" name="action" value="publish">Publish</button>
+							<button type="submit" class="button button-secondary" name="action" value="unpublish">Unpublish</button>
+						}
+						if v.CanDelete {
+							<button type="submit" class="button button-danger" name="action" value="delete">Delete</button>
+						}
+					</div>
+				</div>
+				@recordTable(v.Rows, true)
+			</form>
+		} else {
+			@recordTable(v.Rows, false)
+		}
+		if v.Next != "" {
+			<nav class="list-pagination" aria-label="Pagination">
+				@ui.Button(ui.ButtonProps{Label: "Next page", Variant: ui.ButtonSecondary, Href: v.Next})
+			</nav>
+		}
+	</section>
 }
 
-templ recordsControls(v recordsView) {
-	if v.CanCreate {
-		@ui.Button(ui.ButtonProps{Label: "New record", Variant: ui.ButtonPrimary, Symbol: "plus", Href: "/admin/" + v.Type + "/new"})
-	}
-	<form method="get" action={ v.Path } class="ui-filter-bar">
-		<label class="field-label" for="pattern">Access pattern</label>
-		<select class="ui-select" id="pattern" name="pattern">
-			for _, name := range v.Patterns {
-				<option value={ name } selected?={ v.Pattern == name }>{ name }</option>
-			}
-		</select>
-		for _, f := range v.Filters {
-			@ui.TextField(ui.TextFieldProps{ID: "f." + f.Name, Caption: f.Name, Type: "text", Value: f.Value})
-		}
-		@ui.Button(ui.ButtonProps{Label: "Apply", Variant: ui.ButtonSecondary, Submit: true})
-	</form>
-	if v.Grid {
-		@mediaCards(v.Cards)
-	} else {
-		@ui.DataTable(ui.TableProps{Class: "ui-table list", Headers: []string{"Select", "Record", "Status", "ID"}, Body: recordRows(v.Rows)})
-	}
-	if len(v.Rows) == 0 {
-		<p>No records match.</p>
-	}
-	if len(v.Rows) > 0 && (v.CanPublish || v.CanDelete) {
-		<form id="bulk-form" method="post" action={ templ.SafeURL("/admin/" + v.Type + "/bulk") } class="bulk-form">
-			<input type="hidden" name="csrf_token" value={ v.CSRF }/>
-			<label class="field-label" for="bulk-action">Selected records</label>
-			<select class="ui-select" id="bulk-action" name="action">
-				if v.CanPublish {
-					<option value="publish">Publish</option>
-					<option value="unpublish">Unpublish</option>
+// recordTable lists records; on a narrow screen the kit's script stacks its rows into cards.
+templ recordTable(rows []recordRow, selectable bool) {
+	<div class="ui-table-scroll">
+		<table class="ui-table list">
+			<thead>
+				<tr>
+					<th scope="col">
+						if selectable {
+							<label class="ui-bulk-select-all"><input type="checkbox" data-bulk-select-all aria-label="Select all records on this page"/><span>Title</span></label>
+						} else {
+							Title
+						}
+					</th>
+					<th scope="col">Status</th>
+					<th scope="col">Last published</th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, row := range rows {
+					<tr>
+						<td>
+							<div class="record-title-cell">
+								if selectable {
+									<input type="checkbox" name="ids" value={ row.ID } aria-label={ "Select " + row.Label }/>
+								}
+								<a class="record-title" href={ templ.SafeURL(row.Href) }><strong>{ row.Label }</strong></a>
+							</div>
+						</td>
+						<td>
+							if row.Changed {
+								@ui.Badge(ui.BadgeProps{Label: "Unpublished changes"})
+							} else if row.Published {
+								@ui.Badge(ui.BadgeProps{Label: "Published", Tone: ui.Success})
+							} else {
+								@ui.Badge(ui.BadgeProps{Label: "Draft"})
+							}
+						</td>
+						<td class="record-date">
+							if row.Published && row.PublishedOn != nil {
+								<time datetime={ row.PublishedOn.Format("2006-01-02T15:04:05Z07:00") }>{ row.PublishedOn.UTC().Format("2 Jan 2006, 15:04") } UTC</time>
+							} else {
+								—
+							}
+						</td>
+					</tr>
 				}
-				if v.CanDelete {
-					<option value="delete">Delete</option>
-				}
-			</select>
-			@ui.Button(ui.ButtonProps{Label: "Apply", Variant: ui.ButtonSecondary, Submit: true})
-		</form>
-	}
-	if v.Next != "" {
-		@ui.Button(ui.ButtonProps{Label: "Next page", Variant: ui.ButtonSecondary, Href: v.Next})
-	}
+			</tbody>
+		</table>
+	</div>
 }
 
 // mediaCards is the media library grid. Each card links to the record and shows its preview.
@@ -78,21 +153,4 @@ templ mediaCards(cards []mediaCard) {
 			</a>
 		}
 	</div>
-}
-
-templ recordRows(rows []recordRow) {
-	for _, row := range rows {
-		<tr>
-			<td><input type="checkbox" name="id" value={ row.ID } form="bulk-form" aria-label={ "Select " + row.Label }/></td>
-			<td><a href={ templ.SafeURL(row.Href) }>{ row.Label }</a></td>
-			<td>
-				if row.Published {
-					@ui.Badge(ui.BadgeProps{Label: "Published", Tone: ui.Success})
-				} else {
-					@ui.Badge(ui.BadgeProps{Label: "Draft"})
-				}
-			</td>
-			<td>{ row.ID }</td>
-		</tr>
-	}
 }
