@@ -2,10 +2,12 @@ package admin
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"mime/multipart"
 	"net/http"
+	"strings"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
@@ -75,6 +77,10 @@ func (h *handler) uploadMedia(w http.ResponseWriter, r *http.Request) {
 		h.showUpload(w, r, s, title, http.StatusUnprocessableEntity, []string{"Choose a file to upload."})
 		return
 	}
+	if title == "" && wantsJSON(r) {
+		// The drawer asks for a file only; the editor renames it in the library.
+		title = files[0].Filename
+	}
 	data, err := readUpload(files[0], h.media.MaxBytes())
 	if err != nil {
 		h.fail(w, r, schema.MediaType, err)
@@ -85,8 +91,28 @@ func (h *handler) uploadMedia(w http.ResponseWriter, r *http.Request) {
 		h.uploadRefused(w, r, s, title, err)
 		return
 	}
+	if wantsJSON(r) {
+		// The media drawer selects the new file without leaving the form (ADR 0057). The upload is a draft.
+		out := map[string]string{"id": rec.ID, "label": draftLabel(title)}
+		if thumb, terr := h.media.ThumbnailPath(r.Context(), rec.ID); terr == nil && thumb != "" {
+			out["thumbnail"] = thumb
+		}
+		writeJSON(w, http.StatusCreated, out)
+		return
+	}
 	http.Redirect(w, r, "/admin/media/"+rec.ID, http.StatusSeeOther)
 }
+
+func wantsJSON(r *http.Request) bool { return r.Header.Get("Accept") == "application/json" }
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+// draftLabel marks an unpublished file in the picker.
+func draftLabel(label string) string { return label + " (draft)" }
 
 const uploadTooLarge = "The file is larger than the upload limit."
 
@@ -121,6 +147,10 @@ func (h *handler) uploadRefused(w http.ResponseWriter, r *http.Request, s sessio
 }
 
 func (h *handler) showUpload(w http.ResponseWriter, r *http.Request, s session, title string, status int, problems []string) {
+	if wantsJSON(r) {
+		writeJSON(w, status, map[string]string{"error": strings.Join(problems, " ")})
+		return
+	}
 	h.page(w, r, status, "Upload media", "media", uploadBody(uploadView{CSRF: s.csrf, Path: "/admin/media/upload", Title: title, Problems: problems}))
 }
 

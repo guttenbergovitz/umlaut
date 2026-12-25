@@ -165,7 +165,13 @@ func (h *handler) decorate(ctx context.Context, t target, typ, id string, rec co
 			v.Translations = append(v.Translations, translationLink{locale, "/admin/records/" + id + "/translations/" + locale})
 		}
 	}
-	if canPublish && rec.Published && unpublishedChanges(rec) {
+	if canPublish {
+		if v.DraftMedia, err = h.draftMedia(ctx, t.s, t.coll, rec); err != nil {
+			return err
+		}
+	}
+	// A published record with a draft file needs publishing too, though its own data is unchanged.
+	if canPublish && rec.Published && (unpublishedChanges(rec) || len(v.DraftMedia) > 0) {
 		v.Republish = "/admin/" + typ + "/" + id + "/publish"
 	}
 	if !canEdit {

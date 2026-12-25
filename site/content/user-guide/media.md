@@ -19,6 +19,10 @@ Open **Media** in the panel and use **Upload**. The upload limit is 20 MiB by de
 
 An upload is a draft. Its file and presets are not public until you publish the item.
 
+You can also upload from a record: choose **Upload** beside an image or file field, then pick a file or
+upload a new one without leaving the form. When the record shows draft files, the publish control offers to
+publish them with it.
+
 Deleting a media item removes its original file and its cached presets too.
 
 An image is refused when its header declares more than 25 million pixels, or no size. The check reads only the header, so a large image is never decoded in full. A crop of an image is refused by the same limit.

@@ -81,6 +81,8 @@ type editorView struct {
 	// record has saved changes the public does not see yet.
 	Translations []translationLink
 	Republish    string
+	// DraftMedia are the unpublished files the record shows, offered for publishing with it.
+	DraftMedia []pick
 	// PreviewHref links a draft to its signed preview; empty when previews are off or the record is live.
 	PreviewHref string
 	// Saveable is false when the viewer may read a record but not change it; the fields are then

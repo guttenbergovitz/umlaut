@@ -11,7 +11,7 @@ weight: 5
 | Content model | 1 | 19 | 25 | 76% |
 | Rich content | 4 | 3 | 4 | 75% |
 | Localisation | 3 | 7 | 8 | 87% |
-| Media | 2 | 8 | 13 | 61% |
+| Media | 2 | 9 | 13 | 69% |
 | Editorial workflow | 2 | 11 | 18 | 61% |
 | Access and administration | 1 | 17 | 22 | 77% |
 | Delivery | 3 | 4 | 11 | 36% |
@@ -39,8 +39,8 @@ The first open items of every area, in the order of the parity list. Items that 
 ### Media
 
 - Low-quality placeholder preset
-- Inline upload inside editorial fields (ADR 0057)
 - Insert images into rich text from the editor (ADR 0057)
+- Downloadable documents
 
 ### Editorial workflow
 
