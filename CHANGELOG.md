@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.24.1
 
 - **Delete** in the panel now moves a record to the trash, from the editor and from a list, and each list
   links to its trash, where a record is restored or removed for good. Before, the panel removed records
