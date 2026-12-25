@@ -40,6 +40,9 @@ collections:
 		Translations: map[string]map[string]any{
 			"pl": {"title": "Cześć"},
 		},
+		LiveTranslations: map[string]map[string]any{
+			"pl": {"title": "Cześć"},
+		},
 	})
 	if err != nil {
 		t.Fatal(err)

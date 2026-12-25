@@ -101,10 +101,7 @@ func (r *MemoryRepository) insert(ctx context.Context, rec Record, singleton boo
 	rec.ID = fmt.Sprintf("%08d", r.next)
 	r.setClaims(rec.Type, rec.ID, rec.Claims)
 	rec.Claims = nil
-	rec.Data = cloneData(rec.Data)
-	if rec.Live != nil {
-		rec.Live = cloneData(rec.Live)
-	}
+	rec = cloneRecord(rec)
 	if r.records[rec.Type] == nil {
 		r.records[rec.Type] = make(map[string]Record)
 		r.revisions[rec.Type] = make(map[string][]Revision)
@@ -131,10 +128,7 @@ func (r *MemoryRepository) Update(ctx context.Context, rec Record) error {
 		r.setClaims(rec.Type, rec.ID, rec.Claims)
 	}
 	rec.Claims = nil
-	rec.Data = cloneData(rec.Data)
-	if rec.Live != nil {
-		rec.Live = cloneData(rec.Live)
-	}
+	rec = cloneRecord(rec)
 	r.records[rec.Type][rec.ID] = rec
 	revs := r.revisions[rec.Type][rec.ID]
 	last := revs[len(revs)-1]
@@ -147,7 +141,7 @@ func (r *MemoryRepository) appendRevision(rec Record, seq int, publication bool)
 	revs := r.revisions[rec.Type][rec.ID]
 	revs = append(revs, Revision{
 		Seq: seq, Published: rec.Published, Publication: publication,
-		Data: cloneData(rec.Data), CreatedAt: time.Now().UTC(),
+		Data: cloneData(rec.Data), Translations: cloneTranslations(rec.Translations), CreatedAt: time.Now().UTC(),
 	})
 	r.revisions[rec.Type][rec.ID] = pruneRevisions(revs)
 }
@@ -186,6 +180,7 @@ func (r *MemoryRepository) Revisions(ctx context.Context, typ, id string) ([]Rev
 	out := make([]Revision, 0, len(src))
 	for _, rv := range src {
 		rv.Data = cloneData(rv.Data)
+		rv.Translations = cloneTranslations(rv.Translations)
 		out = append(out, rv)
 	}
 	return out, nil
@@ -238,6 +233,18 @@ func cloneTimePtr(t *time.Time) *time.Time {
 	return &v
 }
 
+// cloneTranslations copies each locale's map; nil stays nil.
+func cloneTranslations(in map[string]map[string]any) map[string]map[string]any {
+	if in == nil {
+		return nil
+	}
+	out := make(map[string]map[string]any, len(in))
+	for loc, overlay := range in {
+		out[loc] = cloneData(overlay)
+	}
+	return out
+}
+
 func cloneRecord(rec Record) Record {
 	rec.Data = cloneData(rec.Data)
 	if rec.Live != nil {
@@ -246,13 +253,8 @@ func cloneRecord(rec Record) Record {
 	rec.FirstPublishedAt = cloneTimePtr(rec.FirstPublishedAt)
 	rec.LastPublishedAt = cloneTimePtr(rec.LastPublishedAt)
 	rec.DeletedAt = cloneTimePtr(rec.DeletedAt)
-	if rec.Translations != nil {
-		tr := make(map[string]map[string]any, len(rec.Translations))
-		for loc, overlay := range rec.Translations {
-			tr[loc] = cloneData(overlay)
-		}
-		rec.Translations = tr
-	}
+	rec.Translations = cloneTranslations(rec.Translations)
+	rec.LiveTranslations = cloneTranslations(rec.LiveTranslations)
 	return rec
 }
 

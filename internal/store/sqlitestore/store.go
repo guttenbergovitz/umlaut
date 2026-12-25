@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
@@ -109,7 +110,32 @@ func Open(path string) (*Store, error) {
 			return nil, fmt.Errorf("create slug claims: %w", err)
 		}
 	}
+	// ADR 0056. No backfill: nothing wrote translations before these columns existed.
+	for _, table := range []string{"records.live_translations", "revisions.translations"} {
+		if err := addTextColumn(context.Background(), db, table); err != nil {
+			_ = db.Close()
+			return nil, err
+		}
+	}
 	return &Store{db: db}, nil
+}
+
+// addTextColumn adds a nullable TEXT column, named "table.column", unless the table has it.
+func addTextColumn(ctx context.Context, db *sql.DB, name string) error {
+	table, column, _ := strings.Cut(name, ".")
+	var n int
+	if err := db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, table, column).Scan(&n); err != nil {
+		return fmt.Errorf("inspect %s: %w", table, err)
+	}
+	if n > 0 {
+		return nil
+	}
+	// The names come from the list above, never from input.
+	if _, err := db.ExecContext(ctx, "ALTER TABLE "+table+" ADD COLUMN "+column+" TEXT"); err != nil {
+		return fmt.Errorf("add %s: %w", name, err)
+	}
+	return nil
 }
 
 // Close releases the database.
@@ -144,6 +170,10 @@ func (s *Store) insert(ctx context.Context, rec content.Record, singleton bool) 
 	if err != nil {
 		return content.Record{}, err
 	}
+	liveTr, err := nullTranslations(rec.LiveTranslations)
+	if err != nil {
+		return content.Record{}, err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return content.Record{}, fmt.Errorf("begin insert: %w", err)
@@ -159,15 +189,15 @@ func (s *Store) insert(ctx context.Context, rec content.Record, singleton bool) 
 		}
 	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO records (type, id, published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO records (type, id, published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations, live_translations) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		rec.Type, id, boolToInt(rec.Published), string(data), rec.CreatedBy, live,
-		nullTime(rec.FirstPublishedAt), nullTime(rec.LastPublishedAt), nullTime(rec.DeletedAt), translations); err != nil {
+		nullTime(rec.FirstPublishedAt), nullTime(rec.LastPublishedAt), nullTime(rec.DeletedAt), translations, liveTr); err != nil {
 		return content.Record{}, fmt.Errorf("insert record: %w", err)
 	}
 	if err := claimRows(ctx, tx, rec.Type, id, rec.Claims); err != nil {
 		return content.Record{}, err
 	}
-	if err := appendRevision(ctx, tx, rec.Type, id, 1, rec.Published, rec.Published, string(data)); err != nil {
+	if err := appendRevision(ctx, tx, rec.Type, id, 1, rec.Published, rec.Published, string(data), translations); err != nil {
 		return content.Record{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -191,16 +221,20 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 	if err != nil {
 		return err
 	}
+	liveTr, err := nullTranslations(rec.LiveTranslations)
+	if err != nil {
+		return err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin update: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 	res, err := tx.ExecContext(ctx,
-		`UPDATE records SET published = ?, data = ?, live = ?, first_published_at = ?, last_published_at = ?, deleted_at = ?, translations = ? WHERE type = ? AND id = ?`,
+		`UPDATE records SET published = ?, data = ?, live = ?, first_published_at = ?, last_published_at = ?, deleted_at = ?, translations = ?, live_translations = ? WHERE type = ? AND id = ?`,
 		boolToInt(rec.Published), string(data), live,
 		nullTime(rec.FirstPublishedAt), nullTime(rec.LastPublishedAt), nullTime(rec.DeletedAt),
-		translations, rec.Type, rec.ID)
+		translations, liveTr, rec.Type, rec.ID)
 	if err != nil {
 		return fmt.Errorf("update record: %w", err)
 	}
@@ -228,7 +262,7 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 		return fmt.Errorf("read latest revision: %w", err)
 	}
 	publication := rec.Published && wasPublished == 0
-	if err := appendRevision(ctx, tx, rec.Type, rec.ID, last+1, rec.Published, publication, string(data)); err != nil {
+	if err := appendRevision(ctx, tx, rec.Type, rec.ID, last+1, rec.Published, publication, string(data), translations); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
@@ -241,23 +275,23 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 func (s *Store) Get(ctx context.Context, typ, id string) (content.Record, error) {
 	var published int
 	var data, owner string
-	var live, firstPub, lastPub, deleted, translations sql.NullString
+	var live, firstPub, lastPub, deleted, translations, liveTr sql.NullString
 	err := s.db.QueryRowContext(ctx,
-		`SELECT published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations FROM records WHERE type = ? AND id = ?`, typ, id).
-		Scan(&published, &data, &owner, &live, &firstPub, &lastPub, &deleted, &translations)
+		`SELECT published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations, live_translations FROM records WHERE type = ? AND id = ?`, typ, id).
+		Scan(&published, &data, &owner, &live, &firstPub, &lastPub, &deleted, &translations, &liveTr)
 	if errors.Is(err, sql.ErrNoRows) {
 		return content.Record{}, content.ErrNotFound
 	}
 	if err != nil {
 		return content.Record{}, fmt.Errorf("get record: %w", err)
 	}
-	return decode(id, typ, published, data, owner, live, firstPub, lastPub, deleted, translations)
+	return decode(id, typ, published, data, owner, live, firstPub, lastPub, deleted, translations, liveTr)
 }
 
 // List implements content.Repository.
 func (s *Store) List(ctx context.Context, typ string) ([]content.Record, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations FROM records WHERE type = ? ORDER BY id`, typ)
+		`SELECT id, published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations, live_translations FROM records WHERE type = ? ORDER BY id`, typ)
 	if err != nil {
 		return nil, fmt.Errorf("list records: %w", err)
 	}
@@ -265,7 +299,7 @@ func (s *Store) List(ctx context.Context, typ string) ([]content.Record, error) 
 }
 
 // decode turns a stored row into a record. Numbers come back as float64, the JSON default.
-func decode(id, typ string, published int, data, owner string, live, firstPub, lastPub, deleted, translations sql.NullString) (content.Record, error) {
+func decode(id, typ string, published int, data, owner string, live, firstPub, lastPub, deleted, translations, liveTr sql.NullString) (content.Record, error) {
 	var m map[string]any
 	if err := json.Unmarshal([]byte(data), &m); err != nil {
 		return content.Record{}, fmt.Errorf("decode record %s: %w", id, err)
@@ -288,6 +322,11 @@ func decode(id, typ string, published int, data, owner string, live, firstPub, l
 	if translations.Valid && translations.String != "" {
 		if err := json.Unmarshal([]byte(translations.String), &rec.Translations); err != nil {
 			return content.Record{}, fmt.Errorf("decode translations of %s: %w", id, err)
+		}
+	}
+	if liveTr.Valid && liveTr.String != "" {
+		if err := json.Unmarshal([]byte(liveTr.String), &rec.LiveTranslations); err != nil {
+			return content.Record{}, fmt.Errorf("decode live translations of %s: %w", id, err)
 		}
 	}
 	return rec, nil
@@ -405,7 +444,7 @@ func (s *Store) Revisions(ctx context.Context, typ, id string) ([]content.Revisi
 		return nil, fmt.Errorf("check record: %w", err)
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT seq, published, publication, data, created_at FROM revisions WHERE type = ? AND id = ? ORDER BY seq`, typ, id)
+		`SELECT seq, published, publication, data, created_at, translations FROM revisions WHERE type = ? AND id = ? ORDER BY seq`, typ, id)
 	if err != nil {
 		return nil, fmt.Errorf("list revisions: %w", err)
 	}
@@ -415,12 +454,18 @@ func (s *Store) Revisions(ctx context.Context, typ, id string) ([]content.Revisi
 		var rv content.Revision
 		var published, publication int
 		var data, created string
-		if err := rows.Scan(&rv.Seq, &published, &publication, &data, &created); err != nil {
+		var tr sql.NullString
+		if err := rows.Scan(&rv.Seq, &published, &publication, &data, &created, &tr); err != nil {
 			return nil, fmt.Errorf("scan revision: %w", err)
 		}
 		var m map[string]any
 		if err := json.Unmarshal([]byte(data), &m); err != nil {
 			return nil, fmt.Errorf("decode revision %d: %w", rv.Seq, err)
+		}
+		if tr.Valid {
+			if err := json.Unmarshal([]byte(tr.String), &rv.Translations); err != nil {
+				return nil, fmt.Errorf("decode translations of revision %d: %w", rv.Seq, err)
+			}
 		}
 		at, err := time.Parse(time.RFC3339Nano, created)
 		if err != nil {
@@ -436,10 +481,10 @@ func (s *Store) Revisions(ctx context.Context, typ, id string) ([]content.Revisi
 }
 
 // appendRevision writes one revision and then applies the retention bound (ADR 0011).
-func appendRevision(ctx context.Context, tx *sql.Tx, typ, id string, seq int, published, publication bool, data string) error {
+func appendRevision(ctx context.Context, tx *sql.Tx, typ, id string, seq int, published, publication bool, data string, translations sql.NullString) error {
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO revisions (type, id, seq, published, publication, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		typ, id, seq, boolToInt(published), boolToInt(publication), data, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
+		`INSERT INTO revisions (type, id, seq, published, publication, data, created_at, translations) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		typ, id, seq, boolToInt(published), boolToInt(publication), data, time.Now().UTC().Format(time.RFC3339Nano), translations); err != nil {
 		return fmt.Errorf("insert revision: %w", err)
 	}
 	return pruneRevisions(ctx, tx, typ, id)
