@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- New field types `integer`, `email` and `url`, and `multiple: true` on a `select`. Each is checked on write
+  and has its own input. A `url` accepts only `http` and `https` addresses. A multiple select cannot be used
+  in an access pattern or a label.
+
 ## v0.23.0
 
 - **Used in** on a record lists the records that refer to it, so you can see why it cannot be deleted before

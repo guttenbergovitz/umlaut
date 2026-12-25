@@ -7,6 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
+	"net/mail"
+	"net/url"
 	"regexp"
 	"slices"
 	"sort"
@@ -32,6 +35,10 @@ const (
 	Date     FieldType = "date"
 	Datetime FieldType = "datetime"
 	Slug     FieldType = "slug"
+	// Integer is a whole number; Email one address; URL an absolute http or https address.
+	Integer FieldType = "integer"
+	Email   FieldType = "email"
+	URL     FieldType = "url"
 	// Relation holds the ID of a record of the collection named by To (ADR 0015).
 	Relation FieldType = "relation"
 	// Group holds a list of entries, each an object of the fields declared under Fields (one level).
@@ -303,8 +310,8 @@ func checkField(model *Model, cname string, c Collection, fname string, f Field)
 		return fmt.Errorf("collection %s field %s: max_items applies only to repeatable fields", cname, fname)
 	case f.Repeatable && (f.Type == Relation || f.Type == Slug || f.IsMediaRef()):
 		return fmt.Errorf("collection %s field %s: %s cannot be repeatable; use multiple for references", cname, fname, f.Type)
-	case f.Multiple && f.Type != Relation && !f.IsMediaRef():
-		return fmt.Errorf("collection %s field %s: multiple applies only to relation, image or file", cname, fname)
+	case f.Multiple && f.Type != Relation && !f.IsMediaRef() && f.Type != Select:
+		return fmt.Errorf("collection %s field %s: multiple applies only to select, relation, image or file", cname, fname)
 	case f.To != "" && f.Type != Relation:
 		return fmt.Errorf("collection %s field %s: to applies only to relation", cname, fname)
 	case f.MaxLength < 0:
@@ -317,7 +324,7 @@ func checkField(model *Model, cname string, c Collection, fname string, f Field)
 // select options, a slug's source, a relation's target.
 func checkFieldType(model *Model, cname string, c Collection, fname string, f Field) error {
 	switch f.Type {
-	case Text, Textarea, Number, Boolean, Date, Datetime, RichText, Image, File:
+	case Text, Textarea, Number, Integer, Email, URL, Boolean, Date, Datetime, RichText, Image, File:
 		return nil
 	case Blocks:
 		return checkBlocks(cname, fname, f)
@@ -431,7 +438,16 @@ func checkValue(f Field, v any) string {
 	if (f.Type == Relation || f.IsMediaRef()) && f.Multiple {
 		return checkRelationList(v)
 	}
+	if f.Type == Select && f.Multiple {
+		return checkChoices(f, v)
+	}
 	switch f.Type {
+	case Integer:
+		if n, ok := asFloat(v); !ok || n != math.Trunc(n) || math.Abs(n) > 1<<53 {
+			return "expected a whole number"
+		}
+	case Email, URL:
+		return checkAddress(f, v)
 	case Text, Textarea, Relation, Image, File:
 		s, ok := v.(string)
 		if !ok {
@@ -493,6 +509,51 @@ func checkValue(f Field, v any) string {
 	return ""
 }
 
+// checkChoices checks a multiple select: a list of distinct options.
+func checkChoices(f Field, v any) string {
+	items, ok := v.([]any)
+	if !ok {
+		return "expected a list of options"
+	}
+	if f.Required && len(items) == 0 {
+		return "is required"
+	}
+	seen := map[string]bool{}
+	for _, item := range items {
+		s, ok := item.(string)
+		if !ok || !slices.Contains(f.Options, s) {
+			return "is not one of the options"
+		}
+		if seen[s] {
+			return "names an option twice"
+		}
+		seen[s] = true
+	}
+	return ""
+}
+
+// checkAddress checks an email or url field. Only http and https addresses pass, so a stored link
+// can never run script where a site renders it.
+func checkAddress(f Field, v any) string {
+	s, ok := v.(string)
+	if !ok {
+		return "expected a string"
+	}
+	if f.MaxLength > 0 && utf8.RuneCountInString(s) > f.MaxLength {
+		return fmt.Sprintf("is longer than %d characters", f.MaxLength)
+	}
+	if f.Type == Email {
+		if a, err := mail.ParseAddress(s); err != nil || a.Address != s {
+			return "expected an email address"
+		}
+		return ""
+	}
+	if u, err := url.Parse(s); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "expected an http or https address"
+	}
+	return ""
+}
+
 // ParseFilter turns the text of a filter into the typed value of the named field, the
 // way the field would hold it. It returns the reason when the text cannot be that value.
 func (c Collection) ParseFilter(name, raw string) (any, string) {
@@ -502,7 +563,7 @@ func (c Collection) ParseFilter(name, raw string) (any, string) {
 	}
 	var v any = raw
 	switch f.Type {
-	case Number:
+	case Number, Integer:
 		n, err := strconv.ParseFloat(raw, 64)
 		if err != nil {
 			return nil, "expected number"
@@ -598,7 +659,7 @@ func checkEntryFields(cname, fname string, fields map[string]Field) error {
 	}
 	for sname, sf := range fields {
 		switch sf.Type {
-		case Text, Textarea, RichText, Number, Boolean, Date, Datetime:
+		case Text, Textarea, RichText, Number, Integer, Email, URL, Boolean, Date, Datetime:
 		case Select:
 			if len(sf.Options) == 0 {
 				return fmt.Errorf("collection %s field %s.%s: select needs options", cname, fname, sname)
@@ -637,7 +698,7 @@ func checkBlock(f Field, v any) string {
 // checkLabel checks a collection's label: a field name, or a pattern whose {field} placeholders
 // all name labelable fields. Labelable fields are text-like, number, date, datetime and select.
 func checkLabel(cname string, c Collection) error {
-	labelable := map[FieldType]bool{Text: true, Textarea: true, Slug: true, Number: true, Date: true, Datetime: true, Select: true}
+	labelable := map[FieldType]bool{Text: true, Textarea: true, Slug: true, Number: true, Integer: true, Email: true, URL: true, Date: true, Datetime: true, Select: true}
 	var refs []string
 	if !strings.Contains(c.Label, "{") {
 		refs = []string{c.Label}
@@ -664,7 +725,7 @@ func checkLabel(cname string, c Collection) error {
 		if !ok {
 			return fmt.Errorf("collection %s: label names unknown field %q", cname, name)
 		}
-		if !labelable[f.Type] {
+		if !labelable[f.Type] || f.Multiple {
 			return fmt.Errorf("collection %s: label field %q of type %s cannot be shown", cname, name, f.Type)
 		}
 	}
@@ -682,7 +743,7 @@ func checkRelationFilter(cname, fname, to string, target Collection, filter map[
 		}
 		bad := fmt.Errorf("collection %s field %s: filter %q expects a value of type %s", cname, fname, name, tf.Type)
 		switch tf.Type {
-		case Text, Textarea, Slug, Date, Datetime:
+		case Text, Textarea, Slug, Email, URL, Date, Datetime:
 			if _, ok := want.(string); !ok {
 				return bad
 			}
@@ -690,7 +751,7 @@ func checkRelationFilter(cname, fname, to string, target Collection, filter map[
 			if s, ok := want.(string); !ok || !slices.Contains(tf.Options, s) {
 				return fmt.Errorf("collection %s field %s: filter %q must be one of the options of %s", cname, fname, name, to)
 			}
-		case Number:
+		case Number, Integer:
 			n, ok := asFloat(want)
 			if !ok {
 				return bad

@@ -43,8 +43,11 @@ collections:
 | `text` | a line of text; `max_length` limits it |
 | `textarea` | several lines of text; `max_length` limits it |
 | `number` | a number |
+| `integer` | a whole number |
+| `email` | one email address; `max_length` limits it |
+| `url` | an absolute `http` or `https` address; `max_length` limits it |
 | `boolean` | yes or no |
-| `select` | one of `options` |
+| `select` | one of `options`; with `multiple: true`, a list of distinct ones |
 | `date` | a calendar date |
 | `datetime` | a date and time, in RFC 3339 and UTC |
 | `slug` | a URL name; `max_length` limits it |
