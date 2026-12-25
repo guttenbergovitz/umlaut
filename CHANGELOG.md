@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: the panel's own fonts were missing and it fell back to system fonts.
+- On a phone the header takes one row instead of a quarter of the screen. On a tablet the editor uses one
+  column, with the publishing controls above the content.
+- The media library's create button says **Upload file**.
+
 ## v0.21.1
 
 - Fixed: publishing from the record editor now saves what is on screen first; edits not yet saved were left

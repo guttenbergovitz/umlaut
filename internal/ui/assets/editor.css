@@ -46,3 +46,22 @@
 .record-title-cell { display: flex; align-items: center; gap: 12px; }
 .record-title-cell .record-title { min-width: 0; }
 .publish-card [hidden] { display: none; }
+
+/* Phones: the brand, the menu and the account share one row, and the motto makes way. */
+@media (max-width: 560px) {
+  .admin-sidebar .admin-navigation:not([open]) { grid-column: 2; grid-row: 1; width: auto; }
+  .admin-sidebar .sidebar-footer { display: flex; flex-direction: row; align-items: center; gap: 4px; grid-column: 3; grid-row: 1; }
+  .admin-sidebar .sidebar-footer .nav-link span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .admin-topbar .topbar-note { display: none; }
+  .admin-topbar { justify-content: flex-end; }
+}
+
+/* Tablets: beside the menu there is no room for two columns, so the publishing card leads as a toolbar. */
+@media (min-width: 801px) and (max-width: 1100px) {
+  .admin-main .editor-grid { grid-template-columns: minmax(0, 1fr); }
+  .admin-main .editor-rail { display: contents; }
+  .admin-main .publish-card { order: -1; position: static; }
+  .publish-card .publish-primary, .publish-card .publish-actions, .publish-card nav { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .publish-card .publish-media { flex-basis: 100%; }
+  .publish-card .publish-actions > .button, .publish-card .publish-primary > .button { width: auto; flex: 0 0 auto; }
+}

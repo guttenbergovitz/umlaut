@@ -159,13 +159,15 @@ func New(accounts Accounts, data Content, trusted []netip.Addr, opts ...Option) 
 	mux := http.NewServeMux()
 	// Each kit file is its own route, so no asset path can shadow a type's routes such as /admin/{type}/options.
 	assets := ui.Assets()
-	files, err := fs.ReadDir(assets, ".")
+	serveAssets := http.StripPrefix("/admin/assets/", http.FileServerFS(assets))
+	err := fs.WalkDir(assets, ".", func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			mux.Handle("GET /admin/assets/"+path, serveAssets)
+		}
+		return err
+	})
 	if err != nil {
 		panic(err)
-	}
-	serveAssets := http.StripPrefix("/admin/assets/", http.FileServerFS(assets))
-	for _, f := range files {
-		mux.Handle("GET /admin/assets/"+f.Name(), serveAssets)
 	}
 	mux.HandleFunc("GET /admin/login", h.loginForm)
 	mux.HandleFunc("POST /admin/login", h.signIn)
