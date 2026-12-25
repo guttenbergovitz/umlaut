@@ -44,6 +44,14 @@ func (v recordsView) filtered() bool {
 	return v.Pattern != schema.ImplicitPattern || slices.ContainsFunc(v.Filters, func(f filterField) bool { return f.Value != "" })
 }
 
+// newLabel names the create button; a media record is made by uploading its file.
+func (v recordsView) newLabel() string {
+	if v.Type == schema.MediaType {
+		return "Upload file"
+	}
+	return "New record"
+}
+
 // recordsView is what the records page shows.
 type recordsView struct {
 	Type string

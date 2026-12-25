@@ -5,12 +5,16 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 )
 
 // vendoredAssets are the admin files copied from the reference checkout by task ui:assets. The
-// licence is copied as it is; the others have the product name replaced.
-var vendoredAssets = []string{"admin.css", "components.css", "admin.js", "components.js", "favicon.svg", "LUCIDE-LICENSE.txt"}
+// licences and fonts are copied as they are; the others have the product name replaced.
+var vendoredAssets = []string{"admin.css", "components.css", "admin.js", "components.js", "favicon.svg", "LUCIDE-LICENSE.txt",
+	"fonts/DM-Mono-OFL.txt", "fonts/DM-Sans-OFL.txt", "fonts/DM-Serif-Text-OFL.txt",
+	"fonts/dm-mono-latin-ext.woff2", "fonts/dm-mono-latin.woff2", "fonts/dm-sans-latin-ext.woff2",
+	"fonts/dm-sans-latin.woff2", "fonts/dm-serif-text-latin-ext.woff2", "fonts/dm-serif-text-latin.woff2"}
 
 // TestAssets_MatchTheReferenceAfterRename checks that the vendored admin files still match the
 // reference checkout, after the same product-name replacement ui:assets makes. It runs only when
@@ -26,7 +30,7 @@ func TestAssets_MatchTheReferenceAfterRename(t *testing.T) {
 		if err != nil {
 			t.Fatalf("reference %s: %v", name, err)
 		}
-		if name != "LUCIDE-LICENSE.txt" {
+		if name != "LUCIDE-LICENSE.txt" && !strings.HasPrefix(name, "fonts/") {
 			want = rename.ReplaceAll(want, []byte("umlaut"))
 		}
 		got, err := assets.ReadFile("assets/" + name)
