@@ -10,6 +10,8 @@
 
 ### Fixed
 
+- `serve` now writes the per-locale snapshot objects of localised collections. They were announced in
+  v0.15.0 but never enabled.
 - The client address behind a trusted proxy is now the last untrusted entry of `X-Forwarded-For`. The
   first entry, used before, can be sent by the client to escape the sign-in limit.
 
