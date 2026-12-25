@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
@@ -119,7 +120,8 @@ func writeSummary(w http.ResponseWriter, rec content.Record, t target) {
 // relation's filter (ADR 0024) as a JSON object. Text search is not offered (ADR 0052): id picks one record.
 func (h *handler) pickerOptions(w http.ResponseWriter, r *http.Request) {
 	s := sessionFrom(r.Context())
-	typ := r.PathValue("type")
+	// The admin script asks for "media:image" where only images fit.
+	typ, kind, _ := strings.Cut(r.PathValue("type"), ":")
 	t, err := h.loadTarget(r.Context(), s, typ, identity.ActionRead)
 	if err != nil {
 		h.fail(w, r, typ, err)
@@ -143,10 +145,26 @@ func (h *handler) pickerOptions(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, typ, err)
 		return
 	}
+	// ponytail: matches labels among the first MaxOptions records only; a full search needs an index.
+	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
 	items := make([]map[string]string, 0, len(opts))
 	for _, o := range opts {
+		if !strings.Contains(strings.ToLower(o.Label), q) {
+			continue
+		}
 		item := map[string]string{"id": o.ID, "label": o.Label}
 		if typ == schema.MediaType && h.media != nil {
+			rec, gerr := h.data.Get(r.Context(), typ, o.ID, false)
+			if gerr != nil {
+				h.fail(w, r, typ, gerr)
+				return
+			}
+			if mime, _ := rec.Data["mime"].(string); kind == "image" && !strings.HasPrefix(mime, "image/") {
+				continue
+			}
+			if !rec.Published {
+				item["label"] = draftLabel(o.Label)
+			}
 			thumb, err := h.media.ThumbnailPath(r.Context(), o.ID)
 			if err != nil {
 				h.fail(w, r, typ, err)

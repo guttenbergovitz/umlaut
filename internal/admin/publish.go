@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/guttenbergovitz/umlaut/internal/identity"
+	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
 
 // publishRecord makes a record live.
@@ -31,9 +32,24 @@ func (h *handler) setPublished(w http.ResponseWriter, r *http.Request, publish b
 		h.fail(w, r, typ, err)
 		return
 	}
-	if _, err = h.recordOf(r.Context(), t, id); err != nil {
+	rec, err := h.recordOf(r.Context(), t, id)
+	if err != nil {
 		h.fail(w, r, typ, err)
 		return
+	}
+	// Files go first, so the record is never public with a file that is not.
+	if publish && r.PostForm.Get("publish_media") != "" {
+		files, ferr := h.draftMedia(r.Context(), s, t.coll, rec)
+		if ferr != nil {
+			h.fail(w, r, typ, ferr)
+			return
+		}
+		for _, f := range files {
+			if _, ferr = h.data.Publish(r.Context(), schema.MediaType, f.ID); ferr != nil {
+				h.fail(w, r, typ, fmt.Errorf("publish media %s: %w", f.ID, ferr))
+				return
+			}
+		}
 	}
 	if publish {
 		_, err = h.data.Publish(r.Context(), typ, id)

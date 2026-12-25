@@ -168,7 +168,11 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	if err != nil {
 		return app{}, err
 	}
-	adminOpts := []admin.Option{admin.WithMedia(mediaSvc), admin.WithPreview(previewSecret), admin.WithRateLimits(rateLimits)}
+	previewURL, err := parsePreviewURL(getenv("UMLAUT_PREVIEW_URL"), previewSecret)
+	if err != nil {
+		return app{}, err
+	}
+	adminOpts := []admin.Option{admin.WithMedia(mediaSvc), admin.WithPreview(previewSecret), admin.WithPreviewURL(previewURL), admin.WithRateLimits(rateLimits)}
 	if ssoOn {
 		var oidcOpts []oidc.Option
 		if oidcFlowStore != nil {
@@ -237,6 +241,20 @@ func parsePreviewSecret(v string) ([]byte, error) {
 		return nil, errors.New("UMLAUT_PREVIEW_SECRET must be at least 32 bytes")
 	}
 	return []byte(v), nil
+}
+
+// parsePreviewURL reads UMLAUT_PREVIEW_URL, the site address drafts open at (ADR 0058).
+func parsePreviewURL(v string, secret []byte) (string, error) {
+	if v == "" {
+		return "", nil
+	}
+	if len(secret) == 0 {
+		return "", errors.New("UMLAUT_PREVIEW_URL needs UMLAUT_PREVIEW_SECRET")
+	}
+	if err := schema.CheckPreviewURL(v); err != nil {
+		return "", fmt.Errorf("UMLAUT_PREVIEW_URL: %w", err)
+	}
+	return v, nil
 }
 
 // trustedProxies parses UMLAUT_TRUSTED_PROXIES, a comma-separated list of addresses whose

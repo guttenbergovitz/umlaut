@@ -77,6 +77,18 @@ func (h *handler) preview(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
+	if locale := r.URL.Query().Get("locale"); locale != "" {
+		// The draft translations, with the editor's fallback (ADR 0058).
+		resolved, served, ok := content.ResolveLocale(h.svc.Model(), typ, rec, locale, false)
+		if !ok {
+			writeServiceError(w, content.ErrNotFound)
+			return
+		}
+		rec = resolved
+		if served != "" {
+			w.Header().Set("Content-Language", served)
+		}
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	h.writeRecord(w, r, rec)
 }

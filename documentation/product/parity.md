@@ -33,6 +33,7 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Reference pickers and list labels over an options route (up to 50 matches, by label or ID)
 - [x] Field labels, help text and editor visibility
 - [ ] Field placement and derived defaults
+- [ ] Integer, e-mail, URL and multiple-select fields
 - [x] Slug generation from a source field (ASCII words; suffix -2, -3 on collision; explicit slugs kept)
 - [x] Slug uniqueness, enforced by storage
 - [x] Schema change gate for breaking changes
@@ -50,11 +51,14 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 
 ## 3. Localisation
 
-- [ ] Locales declared in configuration
-- [ ] Localisation policy per content type
-- [ ] Translations stored as overlays on the base record
-- [ ] Localised lookup with fallback to the base locale
+- [x] Locales declared in configuration
+- [x] Localisation policy per content type (declared; `document` mode cannot be edited yet)
+- [x] Translations stored as overlays on the base record (storage only)
+- [x] Localised lookup with fallback to the base locale
 - [ ] Localised list results without underfilling pages
+- [x] Write translations through the API (ADR 0056)
+- [x] Write translations in the editor (ADR 0056)
+- [x] Translations follow draft, publish and revisions (ADR 0056)
 
 ## 4. Media
 
@@ -67,7 +71,8 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Read-only file fields in the media editor, and submit-on-choice upload (ADR 0029)
 - [ ] Low-quality placeholder preset
 - [x] File and image fields that reference the library
-- [ ] Inline upload and picker inside editorial fields
+- [x] Inline upload inside editorial fields (ADR 0057)
+- [x] Insert images into rich text from the editor (ADR 0057)
 - [ ] Downloadable documents
 - [ ] Private storage for uploads from public forms
 
@@ -82,22 +87,27 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Retention limit for revisions that keeps the latest publication
 - [x] Optimistic concurrency: refuse a save over a newer version
 - [ ] Approval step before publication
-- [ ] Soft delete (trash) with a retention period
+- [x] Soft delete (trash) with restore
+- [ ] Retention period for the trash
 - [x] Audit log of who changed what (roles, accounts, grants, field rules, tokens, failed and rate-limited sign-ins; read at GET /api/v1/audit)
-- [ ] Signed preview URLs so a separate frontend can show drafts
+- [x] Signed preview URLs so a separate frontend can show drafts
+- [x] Open a draft in the consumer site from the editor (ADR 0058)
+- [ ] Compare revisions
+- [ ] Show where a record or file is used
+- [ ] Recent changes on the dashboard
 - [ ] Navigation menus managed as content
 
 ## 6. Access and administration
 
-- [x] Persisted user accounts with a disabled state (store, service and HTTP endpoints; no admin UI yet)
+- [x] Persisted user accounts with a disabled state (with an admin screen)
 - [x] Built-in roles: admin, editor, viewer (defaults as in the reference)
-- [ ] Custom roles, created without code changes (service and grants done; HTTP endpoints for roles and rules done)
+- [x] Custom roles, created without code changes
 - [x] Permissions per role, per content type: create, read, update, delete, publish (none and all)
 - [x] Own scope: records keep their creator; lists, reads and changes are limited to them
 - [ ] Record-level scope per action: none, own records, all records
 - [x] Field-level permissions: editable, read-only, hidden
 - [ ] Collection-level permissions
-- [x] Admin sessions in cookies with CSRF protection (HTTP; no admin UI yet)
+- [x] Admin sessions in cookies with CSRF protection
 - [x] Personal API tokens, revocable, stored as hashes (REST checks each route)
 - [x] Argon2id password hashes with parameters stored per hash
 - [x] Sign-in rate limit: 10 failures per 15 minutes per address and per login, same as the reference
@@ -109,15 +119,15 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Command-line tools: reset an admin password (`umlaut admin reset-password --password-stdin`)
 - [x] Create the first admin (through the serve environment, UMLAUT_ADMIN_USERNAME and UMLAUT_ADMIN_PASSWORD)
 - [ ] Command-line tools: start a new project
-- [ ] Admin interface: forms generated from the model, navigation per collection, list views
+- [x] Admin interface: forms generated from the model, navigation per collection, list views
 - [ ] Access policy for automated agents
 
 ## 7. Delivery
 
-- [ ] REST API: lists, reads, writes and publish
+- [x] REST API: lists, reads, writes and publish
 - [ ] Published OpenAPI 3.1 description, with generated client types
 - [ ] Relation expansion in REST
-- [ ] Errors in the problem-detail format (RFC 9457) with field paths
+- [x] Errors in the problem-detail format (RFC 9457) with field paths
 - [ ] Sane API defaults and RFC 3339 timestamps everywhere
 - [x] Declared access patterns for list reads, replacing free filter and sort (ADR 0052)
 - [ ] Explicit publish contract; partial updates; field visibility rules
@@ -128,10 +138,10 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 
 ## 8. Integrations and operations
 
-- [ ] Storage backends: SQLite (default local) and DynamoDB (AWS-first serverless, ADR 0051)
-- [ ] Optional object storage for media (S3)
-- [ ] Deployable AWS serverless runtime (Lambda/IaC) wiring DynamoDB, S3 media, and snapshot publishing
-- [ ] Move in-memory OIDC flow state and sign-in rate limits out of process RAM for multi-instance Lambda
+- [x] Storage backends: SQLite (default local) and DynamoDB (AWS-first serverless, ADR 0051)
+- [x] Optional object storage for media (S3)
+- [ ] Deployable AWS serverless runtime (Lambda/IaC) wiring DynamoDB, S3 media, and snapshot publishing (templates written, never deployed)
+- [x] Move in-memory OIDC flow state and sign-in rate limits out of process RAM for multi-instance Lambda
 - [ ] Measure DynamoDB RCU/WCU on real AWS before adding any in-memory TTL cache (ADR 0052, ADR 0053)
 - [ ] Optional Git-backed content layer
 - [ ] Backup and restore

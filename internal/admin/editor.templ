@@ -5,25 +5,71 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/ui"
 )
 
-// editorBody is the record form inside its panel.
+// editorBody is the record form under its heading. The drawer shows the form alone.
 templ editorBody(v editorView) {
 	@templ.Raw(v.labelsScript())
-	@ui.Panel(ui.PanelProps{ID: "editor", Title: v.Heading, Body: editorPanel(v)})
+	if !v.Drawer {
+		<div class="page-header">
+			<div class="page-heading">
+				<h1>{ v.Heading }</h1>
+			</div>
+		</div>
+	}
+	@editorPanel(v)
 }
 
-// editorPanel is the status and publish control of a saved record, then the form.
+// editorPanel is the form, beside the status and publish controls of a saved record.
 templ editorPanel(v editorView) {
-	if v.ShowStatus {
-		<div class="editor-status">
-			if v.Published {
-				@ui.Badge(ui.BadgeProps{Label: "Published", Tone: ui.Success})
-			} else {
-				@ui.Badge(ui.BadgeProps{Label: "Draft"})
-			}
+	if v.ShowStatus && !v.Drawer {
+		<div class="editor-grid">
+			@editorContent(v)
+			<div class="editor-rail ui-stack">
+				@publishCard(v)
+			</div>
+		</div>
+	} else {
+		if v.ShowStatus {
+			@publishCard(v)
+		}
+		@editorContent(v)
+	}
+}
+
+templ editorContent(v editorView) {
+	<div class="form-card">
+		if v.Media != nil {
+			@mediaPreview(*v.Media)
+		}
+		if v.SEO != nil {
+			@seoPreview(*v.SEO)
+		}
+		@editorForm(v)
+	</div>
+}
+
+// publishCard holds the status of a saved record and everything that can be done to it.
+templ publishCard(v editorView) {
+	<section class="ui-box publish-card ui-stack editor-status" aria-label="Publishing">
+		if v.Published {
+			@ui.Badge(ui.BadgeProps{Label: "Published", Tone: ui.Success})
+		} else {
+			@ui.Badge(ui.BadgeProps{Label: "Draft"})
+		}
+		<div class="publish-actions ui-stack">
 			if v.CanPublish {
 				<form method="post" action={ templ.SafeURL(v.PublishAction) } class="publish-form">
 					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+					if !v.Published {
+						@publishMedia(v.DraftMedia)
+					}
 					@ui.Button(ui.ButtonProps{Label: v.PublishLabel, Variant: ui.ButtonSecondary, Submit: true})
+				</form>
+			}
+			if v.Republish != "" {
+				<form method="post" action={ templ.SafeURL(v.Republish) } class="publish-form">
+					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+					@publishMedia(v.DraftMedia)
+					@ui.Button(ui.ButtonProps{Label: "Publish changes", Variant: ui.ButtonPrimary, Submit: true})
 				</form>
 			}
 			if v.CanDiscard {
@@ -31,10 +77,6 @@ templ editorPanel(v editorView) {
 					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
 					@ui.Button(ui.ButtonProps{Label: "Discard changes", Variant: ui.ButtonSecondary, Submit: true})
 				</form>
-			}
-			<a class="revisions-link" href={ templ.SafeURL(v.RevisionsHref) }>Revisions</a>
-			if v.PreviewHref != "" {
-				<a class="preview-link" href={ templ.SafeURL(v.PreviewHref) } target="_blank" rel="noopener">Preview draft</a>
 			}
 			if v.CanDuplicate {
 				@ui.Button(ui.ButtonProps{Label: "Duplicate", Variant: ui.ButtonSecondary, Symbol: "plus", Href: v.DuplicateHref})
@@ -46,14 +88,29 @@ templ editorPanel(v editorView) {
 				</form>
 			}
 		</div>
+		<nav class="ui-stack" aria-label="More about this record">
+			<a class="revisions-link" href={ templ.SafeURL(v.RevisionsHref) }>Revisions</a>
+			if v.PreviewHref != "" {
+				<a class="preview-link" href={ templ.SafeURL(v.PreviewHref) } target="_blank" rel="noopener">Preview draft</a>
+			}
+			for _, tr := range v.Translations {
+				<a class="revisions-link" href={ templ.SafeURL(tr.Href) }>Translate: { tr.Locale }</a>
+			}
+		</nav>
+	</section>
+}
+
+// publishMedia offers to publish the draft files the record shows.
+templ publishMedia(files []pick) {
+	if len(files) > 0 {
+		<label class="publish-media">
+			<input type="checkbox" name="publish_media" value="1" checked/>
+			Also publish:
+			for _, f := range files {
+				<span>{ f.Label }</span>
+			}
+		</label>
 	}
-	if v.Media != nil {
-		@mediaPreview(*v.Media)
-	}
-	if v.SEO != nil {
-		@seoPreview(*v.SEO)
-	}
-	@editorForm(v)
 }
 
 templ seoPreview(p seoPreviewView) {
@@ -111,22 +168,18 @@ templ editorInput(f editorField) {
 }
 
 templ richTextField(f editorField) {
-	<div class="field" data-richtext-editor>
-		<label for={ f.Name }>{ f.Caption }</label>
+	<div class="field">
+		<label class="field-label" for={ f.Name }>{ f.Caption }</label>
 		if !f.ReadOnly {
-			<div class="richtext-toolbar" role="toolbar" aria-label={ f.Caption + " formatting" }>
-				<button type="button" data-rt-action="bold">B</button>
-				<button type="button" data-rt-action="italic">I</button>
-				<button type="button" data-rt-action="h2">H2</button>
-				<button type="button" data-rt-action="h3">H3</button>
-				<button type="button" data-rt-action="h4">H4</button>
-				<button type="button" data-rt-action="bulletList">List</button>
-				<button type="button" data-rt-action="orderedList">1. List</button>
-				<button type="button" data-rt-action="blockquote">Quote</button>
-				<button type="button" data-rt-action="link">Link</button>
+			<div class="rich-editor" data-richtext-editor data-label={ f.Caption }>
+				<div class="rich-toolbar" role="toolbar" aria-label={ f.Caption + " formatting" }>
+					for _, b := range richButtons {
+						<button type="button" class="rich-button rich-button--text" data-rt-action={ b.Action } title={ b.Title } aria-label={ b.Title }>{ b.Label }</button>
+					}
+				</div>
+				<div class="rich-surface" data-richtext-surface></div>
+				<textarea id={ f.Name } name={ f.Name } hidden>{ f.Value }</textarea>
 			</div>
-			<div class="richtext-surface" data-richtext-surface></div>
-			<textarea id={ f.Name } name={ f.Name } hidden>{ f.Value }</textarea>
 			<script type="module" src="/admin/assets/richtext.js"></script>
 		} else {
 			<textarea id={ f.Name } name={ f.Name } readonly>{ f.Value }</textarea>

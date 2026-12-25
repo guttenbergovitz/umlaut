@@ -124,6 +124,9 @@ func (h *handler) relationViews(ctx context.Context, s session, coll schema.Coll
 		f := fields[name]
 		sel := selected[name]
 		rv := relationView{Name: name, Caption: name, Multiple: f.Multiple, ReadOnly: rules[name] == identity.FieldReadOnly, Search: search[name], Target: f.To}
+		if f.Type == schema.Image {
+			rv.Target += ":image"
+		}
 		if f.Filter != nil {
 			if b, err := json.Marshal(f.Filter); err == nil {
 				rv.FilterJSON = string(b)

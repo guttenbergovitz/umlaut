@@ -189,6 +189,12 @@ paths:
           required: true
           schema:
             type: string
+        - name: locale
+          in: query
+          required: false
+          description: Resolves the draft translations for this locale, with the editor fallback.
+          schema:
+            type: string
       responses:
         '200':
           description: The draft record.
@@ -235,6 +241,92 @@ paths:
           $ref: '#/components/responses/Unauthorised'
         '404':
           description: Not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/{type}/{id}/translations/{locale}:
+    parameters:
+      - $ref: '#/components/parameters/Type'
+      - $ref: '#/components/parameters/Id'
+      - name: locale
+        in: path
+        required: true
+        description: A supported locale other than the default one.
+        schema:
+          type: string
+    get:
+      summary: Read the draft translation of a record
+      description: Needs the update right. A locale with no translation has an empty data object.
+      operationId: getTranslation
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: The translation. The ETag is the draft revision of the record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Translation'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The role may not update this record.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such record or locale, or the type is not translated field by field.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      summary: Replace the draft translation of a record
+      description: >-
+        Takes the localised fields only. An empty object removes the translation. Publishing the
+        record makes it public (ADR 0056).
+      operationId: putTranslation
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: The stored translation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Translation'
+        '400':
+          description: Malformed JSON, or a field that is not localised or does not match the model.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The role may not update this record or one of the fields.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such record or locale, or the type is not translated field by field.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: The draft changed since the revision in If-Match. Nothing was written.
           content:
             application/problem+json:
               schema:
@@ -889,6 +981,15 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    Translation:
+      type: object
+      required: [locale, data]
+      properties:
+        locale:
+          type: string
+        data:
+          type: object
+          description: The localised fields that have a value in this locale.
     Record:
       type: object
       required: [id, type, published, data]

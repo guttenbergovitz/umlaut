@@ -67,7 +67,7 @@ func revisionItem(rec content.Record, seq int, publication bool) (map[string]typ
 	if err != nil {
 		return nil, fmt.Errorf("encode revision of %s: %w", rec.ID, err)
 	}
-	return map[string]types.AttributeValue{
+	out := map[string]types.AttributeValue{
 		"pk":          sval(revPartition),
 		"id":          sval(revKey(rec.ID, seq)),
 		"record":      sval(rec.ID),
@@ -76,7 +76,15 @@ func revisionItem(rec content.Record, seq int, publication bool) (map[string]typ
 		"published":   boolAV(rec.Published),
 		"publication": boolAV(publication),
 		"at":          sval(time.Now().UTC().Format(time.RFC3339Nano)),
-	}, nil
+	}
+	if len(rec.Translations) > 0 {
+		tr, err := json.Marshal(rec.Translations)
+		if err != nil {
+			return nil, fmt.Errorf("encode translations of revision of %s: %w", rec.ID, err)
+		}
+		out["translations"] = sval(string(tr))
+	}
+	return out, nil
 }
 
 // revisionItems returns the revisions of one record, oldest first.
@@ -219,7 +227,7 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 		if err != nil {
 			return err
 		}
-		rev, err := revisionItem(rec, seq, rec.Published && !old.Published)
+		rev, err := revisionItem(rec, seq, content.Publishes(old, rec))
 		if err != nil {
 			return err
 		}
@@ -301,8 +309,15 @@ func (s *Store) Revisions(ctx context.Context, typ, id string) ([]content.Revisi
 		if err != nil {
 			return nil, fmt.Errorf("parse revision time: %w", err)
 		}
+		var translations map[string]map[string]any
+		if tr := attrS(it, "translations"); tr != "" {
+			if err := json.Unmarshal([]byte(tr), &translations); err != nil {
+				return nil, fmt.Errorf("decode translations of revision of %s: %w", id, err)
+			}
+		}
 		out = append(out, content.Revision{
-			Seq: seq, Published: attrB(it, "published"), Publication: attrB(it, "publication"),
+			Translations: translations,
+			Seq:          seq, Published: attrB(it, "published"), Publication: attrB(it, "publication"),
 			Data: data, CreatedAt: at,
 		})
 	}

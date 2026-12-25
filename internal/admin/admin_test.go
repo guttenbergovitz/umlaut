@@ -30,13 +30,7 @@ type env struct {
 
 func newEnv(t *testing.T) env {
 	t.Helper()
-	repo := memory.New()
-	ids := identitytest.Service(repo)
-	root, err := ids.Bootstrap(context.Background(), "root", password)
-	if err != nil {
-		t.Fatal(err)
-	}
-	model, err := schema.Load([]byte(`collections:
+	return newEnvModel(t, `collections:
   articles:
     label: title
     fields:
@@ -47,7 +41,18 @@ func newEnv(t *testing.T) env {
     access_patterns:
       - {name: by_title, sort: title}
       - {name: by_secret, equal: [secret]}
-`))
+`)
+}
+
+func newEnvModel(t *testing.T, yaml string) env {
+	t.Helper()
+	repo := memory.New()
+	ids := identitytest.Service(repo)
+	root, err := ids.Bootstrap(context.Background(), "root", password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	model, err := schema.Load([]byte(yaml))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,6 @@
 ---
 title: "Localisation"
-description: "How records are translated and how a reader gets the right language. Decided, not yet built."
+description: "How records are translated and how a reader gets the right language. Field-by-field translation is built."
 weight: 45
 aliases:
   - "/guide/localisation/"
@@ -9,10 +9,13 @@ aliases:
 One site in several languages. Each record holds its translations, and a reader gets the closest language they can read.
 
 **Use this when** you publish the same content in more than one language.
-**Not here yet.** This is decided but not built. Until it lands, every field has one value.
+**Partly built.** Field-by-field translation works in the panel and the API.
 
-> **Status: decided, not built.** The model below is accepted (ADR 0032, 0033). It is on the roadmap in
-> stage 3. Until it lands, every field has one value and the API has no locale parameter.
+> **Status.** Open a record and choose **Translate: pl** (or another locale). The form shows the
+> localised text, number and date fields with the original above each; an empty field falls back.
+> Save, then use **Publish changes** on the record to make it public (ADR 0056). The API has `GET` and
+> `PUT` on `/api/v1/{type}/{id}/translations/{locale}`, and `?locale=` on reads. Not built: whole-document
+> translation, translated slugs, and panel inputs for choices, structured fields and references.
 
 ## Configure the locales
 

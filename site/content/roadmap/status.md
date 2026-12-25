@@ -8,14 +8,14 @@ weight: 5
 
 | Area | Stage | Done | Total | Progress |
 | --- | --- | ---: | ---: | ---: |
-| Content model | 1 | 19 | 24 | 79% |
+| Content model | 1 | 19 | 25 | 76% |
 | Rich content | 4 | 3 | 4 | 75% |
-| Localisation | 3 | 0 | 5 | 0% |
-| Media | 2 | 8 | 12 | 66% |
-| Editorial workflow | 2 | 9 | 13 | 69% |
-| Access and administration | 1 | 15 | 22 | 68% |
-| Delivery | 3 | 2 | 11 | 18% |
-| Integrations and operations | 5 | 4 | 15 | 26% |
+| Localisation | 3 | 7 | 8 | 87% |
+| Media | 2 | 10 | 13 | 76% |
+| Editorial workflow | 2 | 12 | 18 | 66% |
+| Access and administration | 1 | 17 | 22 | 77% |
+| Delivery | 3 | 4 | 11 | 36% |
+| Integrations and operations | 5 | 7 | 15 | 46% |
 | Quality | 6 | 3 | 6 | 50% |
 
 ## Next up in each area
@@ -25,8 +25,8 @@ The first open items of every area, in the order of the parity list. Items that 
 ### Content model
 
 - Field placement and derived defaults
+- Integer, e-mail, URL and multiple-select fields
 - Schema split across several files
-- Reusable content components
 
 ### Rich content
 
@@ -34,39 +34,37 @@ The first open items of every area, in the order of the parity list. Items that 
 
 ### Localisation
 
-- Locales declared in configuration
-- Localisation policy per content type
-- Translations stored as overlays on the base record
+- Localised list results without underfilling pages
 
 ### Media
 
 - Low-quality placeholder preset
-- Inline upload and picker inside editorial fields
 - Downloadable documents
+- Private storage for uploads from public forms
 
 ### Editorial workflow
 
 - Approval step before publication
-- Soft delete (trash) with a retention period
-- Signed preview URLs so a separate frontend can show drafts
+- Retention period for the trash
+- Compare revisions
 
 ### Access and administration
 
-- Custom roles, created without code changes (service and grants done; HTTP endpoints for roles and rules done)
 - Record-level scope per action: none, own records, all records
 - Collection-level permissions
+- Password reset by e-mail
 
 ### Delivery
 
-- REST API: lists, reads, writes and publish
 - Published OpenAPI 3.1 description, with generated client types
 - Relation expansion in REST
+- Sane API defaults and RFC 3339 timestamps everywhere
 
 ### Integrations and operations
 
-- Storage backends: SQLite (default local) and DynamoDB (AWS-first serverless, ADR 0051)
-- Optional object storage for media (S3)
-- Deployable AWS serverless runtime (Lambda/IaC) wiring DynamoDB, S3 media, and snapshot publishing
+- Deployable AWS serverless runtime (Lambda/IaC) wiring DynamoDB, S3 media, and snapshot publishing (templates written, never deployed)
+- Measure DynamoDB RCU/WCU on real AWS before adding any in-memory TTL cache (ADR 0052, ADR 0053)
+- Optional Git-backed content layer
 
 ### Quality
 

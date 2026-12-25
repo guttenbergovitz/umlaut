@@ -7,6 +7,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
 )
@@ -58,6 +59,64 @@ func Run(t *testing.T, newRepo func(t *testing.T) content.Repository) {
 		}
 		if got.Live != nil {
 			t.Fatalf("Get after unpublish returned live %v, want none", got.Live)
+		}
+	})
+
+	t.Run("Translations_RoundTripWithLiveCopyAndRevisions", func(t *testing.T) {
+		repo := newRepo(t)
+		rec, err := repo.Insert(ctx, content.Record{
+			Type: "articles", Data: map[string]any{"title": "Draft"},
+			Translations: map[string]map[string]any{"pl": {"title": "Szkic"}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec.Published = true
+		rec.Live = map[string]any{"title": "Live"}
+		rec.LiveTranslations = map[string]map[string]any{"pl": {"title": "Publiczny"}}
+		if err = repo.Update(ctx, rec); err != nil {
+			t.Fatal(err)
+		}
+		got, err := repo.Get(ctx, "articles", rec.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Translations["pl"]["title"] != "Szkic" || got.LiveTranslations["pl"]["title"] != "Publiczny" {
+			t.Fatalf("Get returned draft %v and live %v translations", got.Translations, got.LiveTranslations)
+		}
+		revs, err := repo.Revisions(ctx, "articles", rec.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(revs) != 2 || revs[0].Translations["pl"]["title"] != "Szkic" || revs[1].Translations["pl"]["title"] != "Szkic" {
+			t.Fatalf("revisions do not hold the draft translations: %+v", revs)
+		}
+	})
+
+	t.Run("Revisions_EveryPublishIsAPublication", func(t *testing.T) {
+		repo := newRepo(t)
+		rec, err := repo.Insert(ctx, content.Record{Type: "articles", Data: map[string]any{"title": "Draft"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec.Published = true
+		for i := range 2 {
+			at := time.Date(2026, 1, 1, i, 0, 0, 0, time.UTC)
+			rec.LastPublishedAt = &at
+			if err = repo.Update(ctx, rec); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// A save of a published record is not a publish.
+		if err = repo.Update(ctx, rec); err != nil {
+			t.Fatal(err)
+		}
+		revs, err := repo.Revisions(ctx, "articles", rec.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(revs) != 4 || !revs[1].Publication || !revs[2].Publication || revs[3].Publication {
+			t.Fatalf("publication marks are wrong: %+v", revs)
 		}
 	})
 

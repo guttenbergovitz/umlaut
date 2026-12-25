@@ -1,6 +1,6 @@
 ---
 title: "Delivery"
-description: "2 of 11 done."
+description: "4 of 11 done."
 weight: 70
 stage: "3"
 ---
@@ -8,10 +8,10 @@ stage: "3"
 <!-- Generated from documentation/product/parity.md by scripts/roadmap.sh. Edit the source instead. -->
 
 
-- [ ] REST API: lists, reads, writes and publish
+- [x] REST API: lists, reads, writes and publish
 - [ ] Published OpenAPI 3.1 description, with generated client types
 - [ ] Relation expansion in REST
-- [ ] Errors in the problem-detail format (RFC 9457) with field paths
+- [x] Errors in the problem-detail format (RFC 9457) with field paths
 - [ ] Sane API defaults and RFC 3339 timestamps everywhere
 - [x] Declared access patterns for list reads, replacing free filter and sort (ADR 0052)
 - [ ] Explicit publish contract; partial updates; field visibility rules

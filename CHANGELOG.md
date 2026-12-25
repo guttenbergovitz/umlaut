@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.20.0
+
+The first wave of the editorial surface (ADR 0055): translations, upload and images from the record form,
+preview in the consumer site, and a tidied editor. Fixes discard after a second publish.
+
+- **Preview draft** can open your site: set `preview_url` on a type, or `UMLAUT_PREVIEW_URL` (ADR 0058).
+  The draft preview route takes `?locale=`, and the link also appears for published records with unpublished
+  changes.
+- The record editor uses the layout of the vendored stylesheet: the form beside a publishing card, and a
+  styled rich text toolbar that marks the active formatting.
+- The rich text toolbar has an **Image** button: pick or upload a picture, give it alternative text and a
+  caption. The drawer offers only images here and for image fields.
+- Image and file fields have an Upload button that opens a drawer to upload or pick a file without
+  leaving the form (ADR 0057). Uploads are drafts; publishing a record offers to publish its draft files.
+- Fixed: typing in a picker did not filter by name.
+- The panel can edit translations: a record of a type translated field by field links to a form per
+  locale, with the original text beside each field. Choices, structured fields, references and slugs
+  are not translated in the panel.
+- A published record with saved changes now offers "Publish changes"; before, the panel could only
+  unpublish it.
+- Fixed: discard after publishing a record a second time went back to the first published version.
+- Translations can be written through the API: `GET` and `PUT /api/v1/{type}/{id}/translations/{locale}`,
+  for types translated field by field. Slugs cannot be translated yet.
+- Translations now follow the record's lifecycle (ADR 0056). A public read sees them as they were at the last
+  publish, and revisions keep them, so restore and discard bring them back. SQLite gets two new columns on start.
+
 ## v0.19.0
 
 Adds a Lambda deployment of the admin plane, closes a way around the sign-in limit behind a reverse

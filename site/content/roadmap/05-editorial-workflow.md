@@ -1,6 +1,6 @@
 ---
 title: "Editorial workflow"
-description: "9 of 13 done."
+description: "12 of 18 done."
 weight: 50
 stage: "2"
 ---
@@ -17,7 +17,12 @@ stage: "2"
 - [x] Retention limit for revisions that keeps the latest publication
 - [x] Optimistic concurrency: refuse a save over a newer version
 - [ ] Approval step before publication
-- [ ] Soft delete (trash) with a retention period
+- [x] Soft delete (trash) with restore
+- [ ] Retention period for the trash
 - [x] Audit log of who changed what (roles, accounts, grants, field rules, tokens, failed and rate-limited sign-ins; read at GET /api/v1/audit)
-- [ ] Signed preview URLs so a separate frontend can show drafts
+- [x] Signed preview URLs so a separate frontend can show drafts
+- [x] Open a draft in the consumer site from the editor (ADR 0058)
+- [ ] Compare revisions
+- [ ] Show where a record or file is used
+- [ ] Recent changes on the dashboard
 - [ ] Navigation menus managed as content

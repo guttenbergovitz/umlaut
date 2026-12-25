@@ -60,7 +60,7 @@ mux:
 ## Storage
 
 Records go through a repository interface. SQLite is the durable store (ADR 0007). Originals and derivative
-cache are files under `UMLAUT_MEDIA_PATH`. A record holds its draft and its published snapshot; revisions
+cache are files under `UMLAUT_MEDIA_PATH`. A record holds its draft and its published snapshot, translations included (ADR 0056); revisions
 keep history (ADR 0011).
 
 ## Security boundaries

@@ -40,6 +40,17 @@ func newMediaEnv(t *testing.T) env {
 // upload posts a multipart form the way the browser does.
 func upload(t *testing.T, e env, cookie *http.Cookie, fields map[string]string, filename string, file []byte) *httptest.ResponseRecorder {
 	t.Helper()
+	return uploadAs(t, e, cookie, "", fields, filename, file)
+}
+
+// uploadJSON posts the form the way the media drawer does.
+func uploadJSON(t *testing.T, e env, cookie *http.Cookie, fields map[string]string, filename string, file []byte) *httptest.ResponseRecorder {
+	t.Helper()
+	return uploadAs(t, e, cookie, "application/json", fields, filename, file)
+}
+
+func uploadAs(t *testing.T, e env, cookie *http.Cookie, accept string, fields map[string]string, filename string, file []byte) *httptest.ResponseRecorder {
+	t.Helper()
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	for k, v := range fields {
@@ -61,6 +72,9 @@ func upload(t *testing.T, e env, cookie *http.Cookie, fields map[string]string, 
 	}
 	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/admin/media/upload", &body)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
+	if accept != "" {
+		req.Header.Set("Accept", accept)
+	}
 	if cookie != nil {
 		req.AddCookie(cookie)
 	}

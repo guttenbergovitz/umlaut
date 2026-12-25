@@ -1,0 +1,25 @@
+/* Rules for what the vendored stylesheets (ADR 0018) do not cover. Keep this file small: use their
+   classes first. */
+
+/* The toolbar buttons carry words, so they cannot keep the icon width. */
+.rich-button.rich-button--text {
+  width: auto;
+  min-width: 30px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.publish-card .badge,
+.publish-card .ui-badge {
+  justify-self: start;
+}
+
+.publish-media {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
