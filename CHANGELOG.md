@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: publishing from the record editor now saves what is on screen first; edits not yet saved were left
+  out. A published record offers **Publish changes** as soon as a field changes.
+
 ## v0.21.0
 
 The editorial screens at reference quality: the record editor and list follow the content model and work

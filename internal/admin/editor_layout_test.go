@@ -22,7 +22,7 @@ func TestEditorLayout_ModelOrderSidebarAndSearchSection(t *testing.T) {
 	}
 	page := e.do(t, "GET", "/admin/articles/"+rec.ID, nil, cookie).Body.String()
 	last := 0
-	for _, mark := range []string{"data-editor-form", `name="title"`, `name="body"`, "Search engines", `name="seo_title"`, "data-publish-panel", "data-save-draft", `form="publish-form"`, "editor-sidebar", `name="author"`} {
+	for _, mark := range []string{"data-editor-form", `name="title"`, `name="body"`, "Search engines", `name="seo_title"`, "data-publish-panel", "data-save-draft", `value="publish"`, "editor-sidebar", `name="author"`} {
 		at := strings.Index(page, mark)
 		if at < last {
 			t.Fatalf("%q missing or out of order", mark)

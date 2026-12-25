@@ -45,3 +45,4 @@
 .record-list > .ui-filter-bar, .record-list .ui-bulk-bar, .record-list > .list-pagination, .record-list > .ui-media-grid { padding: var(--space-4); }
 .record-title-cell { display: flex; align-items: center; gap: 12px; }
 .record-title-cell .record-title { min-width: 0; }
+.publish-card [hidden] { display: none; }

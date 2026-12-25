@@ -75,6 +75,9 @@ templ editorForm(v editorView) {
 
 // editorFields is the content of a record, with its search engine fields folded away.
 templ editorFields(v editorView) {
+	if v.Notice != "" {
+		@ui.Alert(ui.AlertProps{Message: v.Notice})
+	}
 	if len(v.Problems) > 0 {
 		@ui.ValidationAlert(v.Problems)
 	}
@@ -170,12 +173,19 @@ templ publishCard(v editorView) {
 			} else {
 				<span data-save-draft hidden></span>
 			}
-			if v.CanPublish && !v.Published {
-				@publishMedia(v.DraftMedia, v.formID("publish-form"))
-				<button type="submit" class="button button-primary" form={ v.formID("publish-form") } data-publish><span>{ v.PublishLabel }</span></button>
-			} else if v.Republish != "" {
-				@publishMedia(v.DraftMedia, v.formID("republish-form"))
-				<button type="submit" class="button button-primary" form={ v.formID("republish-form") } data-publish><span>Publish changes</span></button>
+			if label := v.publishButton(); label != "" {
+				if v.Saveable && !v.Drawer {
+					// Part of the record form: what is on screen is saved, then published.
+					for _, f := range v.DraftMedia {
+						<input type="hidden" name="media_offered" value={ f.ID }/>
+					}
+					@publishMedia(v.DraftMedia, "")
+					// Hidden until a field changes, when the record is already public.
+					<button type="submit" class="button button-primary" name="then" value="publish" data-publish hidden?={ v.publishState() == "published" }><span>{ label }</span></button>
+				} else {
+					@publishMedia(v.DraftMedia, v.formID(v.publishForm()))
+					<button type="submit" class="button button-primary" form={ v.formID(v.publishForm()) } data-publish><span>{ label }</span></button>
+				}
 			} else {
 				<span data-publish hidden></span>
 			}
@@ -215,7 +225,15 @@ templ publishCard(v editorView) {
 templ publishMedia(files []pick, form string) {
 	if len(files) > 0 {
 		<label class="publish-media">
-			<input type="checkbox" name="publish_media" value="1" form={ form } checked/>
+			<input
+				type="checkbox"
+				name="publish_media"
+				value="1"
+				if form != "" {
+					form={ form }
+				}
+				checked
+			/>
 			Also publish:
 			for _, f := range files {
 				<span>{ f.Label }</span>

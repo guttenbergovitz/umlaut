@@ -79,6 +79,8 @@ type editorView struct {
 	// SEO is a search-engine snippet preview shown when a collection declares seo: true.
 	SEO      *seoPreviewView
 	Problems []string
+	// Notice tells the viewer why the last action did less than asked.
+	Notice string
 	// ShowStatus and the fields after it are set for a saved record: its status and the control that
 	// changes it, when the viewer may publish.
 	ShowStatus    bool
@@ -255,6 +257,9 @@ func (h *handler) recordForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v.Relations = rels
+	if r.URL.Query().Get("held") == "media" {
+		v.Notice = "Saved, not published: this record uses files that are not published yet. Publish again to choose."
+	}
 	if err := h.decorate(r.Context(), t, typ, id, rec, &v); err != nil {
 		h.fail(w, r, typ, err)
 		return
@@ -337,6 +342,10 @@ func (h *handler) saveRecord(w http.ResponseWriter, r *http.Request, typ, id str
 	}
 	if fragment {
 		writeSummary(w, saved, t)
+		return
+	}
+	if !fragment && r.PostForm.Get("then") == "publish" {
+		h.publishSaved(w, r, s, typ, id)
 		return
 	}
 	http.Redirect(w, r, "/admin/"+typ+"/"+id, http.StatusSeeOther)
@@ -501,6 +510,26 @@ func (v editorView) publishState() string {
 		return "published"
 	}
 	return "draft"
+}
+
+// publishButton labels the card's main action, or is empty when there is nothing to publish. A
+// published record offers it too: the script shows it once a field changes.
+func (v editorView) publishButton() string {
+	switch {
+	case v.Republish != "", v.CanPublish && v.Published && v.Saveable && !v.Drawer:
+		return "Publish changes"
+	case v.CanPublish && !v.Published:
+		return v.PublishLabel
+	}
+	return ""
+}
+
+// publishForm names the form the button posts when the record form is not saved with it.
+func (v editorView) publishForm() string {
+	if v.Republish != "" {
+		return "republish-form"
+	}
+	return "publish-form"
 }
 
 // formID names a form of the publish card; the drawer's must not collide with the page's.
