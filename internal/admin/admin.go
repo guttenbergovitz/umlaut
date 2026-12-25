@@ -95,6 +95,7 @@ type Content interface {
 	ListPage(ctx context.Context, typ string, publicOnly bool, q content.ListQuery) (content.Page, error)
 	Get(ctx context.Context, typ, id string, publicOnly bool) (content.Record, error)
 	ListTrash(ctx context.Context, typ string) ([]content.Record, error)
+	TermLabel(ctx context.Context, typ string, rec content.Record, publicOnly bool, ownedBy string, hidden []string) string
 	Trash(ctx context.Context, typ, id string) (content.Record, error)
 	RestoreFromTrash(ctx context.Context, typ, id string) (content.Record, error)
 	CreateOwned(ctx context.Context, typ string, data map[string]any, owner string) (content.Record, error)

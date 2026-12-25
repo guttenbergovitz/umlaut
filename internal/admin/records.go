@@ -126,8 +126,18 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, typ, err)
 		return
 	}
+	owner := ""
+	if t.scope == identity.ScopeOwn {
+		owner = s.user.ID
+	}
+	var hidden []string
+	for name, rule := range t.rules {
+		if rule == identity.FieldHidden {
+			hidden = append(hidden, name)
+		}
+	}
 	for _, rec := range page.Items {
-		v.Rows = append(v.Rows, recordRow{ID: rec.ID, Label: label(t.coll, rec, t.rules), Href: "/admin/" + typ + "/" + rec.ID, Published: rec.Published,
+		v.Rows = append(v.Rows, recordRow{ID: rec.ID, Label: h.data.TermLabel(ctx, typ, rec, false, owner, hidden), Href: "/admin/" + typ + "/" + rec.ID, Published: rec.Published,
 			Changed: rec.Published && unpublishedChanges(rec), PublishedOn: rec.LastPublishedAt})
 	}
 	if typ == schema.MediaType {
