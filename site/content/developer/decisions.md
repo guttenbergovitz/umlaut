@@ -59,3 +59,4 @@ Each decision is a short record of the context, the options considered, the deci
 - [0051 AWS-first serverless positioning](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0051-aws-first-serverless-positioning.md)
 - [0052 Declared access patterns and list limits](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0052-declared-access-patterns.md)
 - [0053 Scope trim under AWS-first positioning and no embedded bbolt cache](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0053-scope-trim-and-no-embedded-bbolt-cache.md)
+- [0054 Shared state across instances](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0054-shared-state-across-instances.md)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -130,4 +131,27 @@ func TestRateLimitStore_BlocksExpiresAndClears(t *testing.T) {
 	if _, blocked, err := rl.Blocked(ctx, "ip|1.2.3.4"); err != nil || blocked {
 		t.Fatalf("after window expiry Blocked = (%v, %v), want (false, nil)", blocked, err)
 	}
+}
+
+// UpdateItem covers the two expressions RateLimitStore uses: append one hit, and replace the list.
+func (f *fakeAuthAPI) UpdateItem(_ context.Context, in *dynamodb.UpdateItemInput, _ ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	id := itemID(in.Key)
+	item := f.items[id]
+	if item == nil {
+		item = maps.Clone(in.Key)
+		f.items[id] = item
+	}
+	if kept, ok := in.ExpressionAttributeValues[":kept"]; ok {
+		item["hits"] = kept
+	} else {
+		hit := in.ExpressionAttributeValues[":hit"].(*types.AttributeValueMemberL)
+		var old []types.AttributeValue
+		if l, ok := item["hits"].(*types.AttributeValueMemberL); ok {
+			old = l.Value
+		}
+		item["hits"] = &types.AttributeValueMemberL{Value: append(slices.Clone(old), hit.Value...)}
+	}
+	return &dynamodb.UpdateItemOutput{Attributes: maps.Clone(item)}, nil
 }

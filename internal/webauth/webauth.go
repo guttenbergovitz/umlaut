@@ -23,8 +23,8 @@ const (
 
 // NewSignInLimiter returns the limiter for failed sign-ins: MaxFailures per FailureWindow, per
 // address and per login.
-func NewSignInLimiter() *identity.Limiter {
-	return identity.NewLimiter(MaxFailures, FailureWindow, time.Now)
+func NewSignInLimiter() identity.RateLimitStore {
+	return identity.NewLimiter(MaxFailures, FailureWindow, time.Now).Store()
 }
 
 // SignInKeys returns the limiter keys a sign-in is counted against: the client address and the
