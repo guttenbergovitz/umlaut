@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
@@ -67,7 +68,7 @@ func (s *Service) Options(ctx context.Context, typ string, q OptionQuery) ([]Opt
 				}
 				matched = append(matched, rec)
 			}
-			return labelled(coll, matched, q.Hidden), nil
+			return s.options(ctx, typ, coll, matched, q), nil
 		}
 	}
 	recs, err := s.repo.List(ctx, typ)
@@ -90,7 +91,20 @@ func (s *Service) Options(ctx context.Context, typ string, q OptionQuery) ([]Opt
 	if len(matched) > MaxOptions {
 		matched = matched[:MaxOptions]
 	}
-	return labelled(coll, matched, q.Hidden), nil
+	return s.options(ctx, typ, coll, matched, q), nil
+}
+
+// options labels the choices; those of a hierarchical taxonomy carry their path and sort by it.
+func (s *Service) options(ctx context.Context, typ string, coll schema.Collection, recs []Record, q OptionQuery) []Option {
+	out := labelled(coll, recs, q.Hidden)
+	if !coll.Hierarchical {
+		return out
+	}
+	for i := range out {
+		out[i].Label = s.TermLabel(ctx, typ, recs[i], q.PublicOnly, q.OwnedBy, q.Hidden)
+	}
+	slices.SortStableFunc(out, func(a, b Option) int { return strings.Compare(a.Label, b.Label) })
+	return out
 }
 
 // labelled builds the choices of records already in picker order, with hidden fields left out of the label.

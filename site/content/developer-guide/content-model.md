@@ -68,6 +68,27 @@ fold into a **Search engines** section.
       published_on: {type: date, label: Publication date, placement: sidebar}
 ```
 
+## Taxonomies
+
+`taxonomy: true` makes a collection a vocabulary of terms that other records refer to through a `relation`
+field. A term is an ordinary record, so it can have any fields, translations and SEO.
+
+With `hierarchical: true` the terms form a tree. A `parent` field is added by itself, loops are refused, and
+the panel names a term by its path, such as `Sport › News`.
+
+```yaml
+categories:
+  taxonomy: true
+  hierarchical: true
+  label: name
+  fields:
+    name: {type: text, required: true}
+    cover: {type: image}
+articles:
+  fields:
+    categories: {type: relation, to: categories, multiple: true}
+```
+
 ## Singletons
 
 `singleton: true` gives a collection one record, which the panel edits directly. Use it for site settings.

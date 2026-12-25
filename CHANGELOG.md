@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.25.0
+
+- A term of a hierarchical taxonomy is named by its path (`Sport › News`) in pickers, in the option API and
+  in its list, and pickers sort by it.
+- `hierarchical: true` adds the `parent` field by itself. A written `parent` still works.
+
 ## v0.24.1
 
 - **Delete** in the panel now moves a record to the trash, from the editor and from a list, and each list
