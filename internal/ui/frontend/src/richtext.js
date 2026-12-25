@@ -64,23 +64,39 @@ const UmlautImage = TiptapNode.create({
   draggable: true,
   addAttributes() {
     return {
-      media: { default: null },
-      alt: { default: '' },
-      caption: { default: '' },
+      media: { default: null, parseHTML: (el) => el.getAttribute('data-media') },
+      alt: { default: '', parseHTML: (el) => el.querySelector('img')?.getAttribute('alt') ?? '' },
+      caption: { default: '', parseHTML: (el) => el.querySelector('figcaption')?.textContent ?? '' },
     };
   },
   parseHTML() {
     return [{ tag: 'figure[data-media]' }];
   },
-  renderHTML({ HTMLAttributes }) {
-    const { media, alt, caption } = HTMLAttributes;
-    const img = ['img', { src: `/media/${encodeURIComponent(media ?? '')}/large.webp`, alt: alt ?? '' }];
+  // The editor shows the original through the admin route, which serves drafts too.
+  renderHTML({ node }) {
+    const { media, alt, caption } = node.attrs;
+    const img = ['img', { src: `/admin/media/${encodeURIComponent(media ?? '')}/original`, alt: alt ?? '' }];
     if (caption) {
       return ['figure', { 'data-media': media ?? '' }, img, ['figcaption', {}, caption]];
     }
     return ['figure', { 'data-media': media ?? '' }, img];
   },
 });
+
+// Picks or uploads a picture in the media drawer of the admin script, then asks for its texts.
+function insertImage(editor) {
+  document.dispatchEvent(new CustomEvent('umlaut:open-media-drawer', {
+    detail: {
+      type: 'media:image',
+      onSelect: (option) => {
+        const alt = window.prompt('Alternative text (what the image shows; empty if decorative):', '');
+        if (alt === null) return;
+        const caption = window.prompt('Caption (optional):', '') ?? '';
+        editor.chain().focus().insertContent({ type: 'image', attrs: { media: option.id, alt, caption } }).run();
+      },
+    },
+  }));
+}
 
 function parseDoc(raw) {
   if (!raw || !raw.trim()) return { type: 'doc', content: [{ type: 'paragraph' }] };
@@ -137,6 +153,7 @@ function mountEditor(host) {
       case 'bulletList': chain.toggleBulletList().run(); break;
       case 'orderedList': chain.toggleOrderedList().run(); break;
       case 'blockquote': chain.toggleBlockquote().run(); break;
+      case 'image': insertImage(editor); break;
       case 'link': {
         const href = window.prompt('Link URL (https://, /path, or #anchor):', editor.getAttributes('link').href ?? '');
         if (href === null) return;

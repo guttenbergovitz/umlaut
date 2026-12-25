@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The rich text toolbar has an **Image** button: pick or upload a picture, give it alternative text and a
+  caption. The drawer offers only images here and for image fields.
 - Image and file fields have an Upload button that opens a drawer to upload or pick a file without
   leaving the form (ADR 0057). Uploads are drafts; publishing a record offers to publish its draft files.
 - Fixed: typing in a picker did not filter by name.

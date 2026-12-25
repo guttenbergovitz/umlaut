@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -84,6 +85,11 @@ func (h *handler) uploadMedia(w http.ResponseWriter, r *http.Request) {
 	data, err := readUpload(files[0], h.media.MaxBytes())
 	if err != nil {
 		h.fail(w, r, schema.MediaType, err)
+		return
+	}
+	// Checked before the upload, so a refused file leaves no record. The service sniffs it again.
+	if r.PostFormValue("kind") == "image" && !strings.HasPrefix(http.DetectContentType(data), "image/") && !bytes.Contains(data[:min(len(data), 512)], []byte("<svg")) {
+		h.showUpload(w, r, s, title, http.StatusUnprocessableEntity, []string{"Choose an image."})
 		return
 	}
 	rec, err := h.media.Upload(r.Context(), s.user.ID, title, files[0].Filename, data)
