@@ -1,6 +1,6 @@
 ---
 title: "Editorial workflow"
-description: "13 of 18 done."
+description: "14 of 18 done."
 weight: 50
 stage: "2"
 ---
@@ -23,6 +23,6 @@ stage: "2"
 - [x] Signed preview URLs so a separate frontend can show drafts
 - [x] Open a draft in the consumer site from the editor (ADR 0058)
 - [x] Compare revisions
-- [ ] Show where a record or file is used
+- [x] Show where a record or file is used
 - [ ] Recent changes on the dashboard
 - [ ] Navigation menus managed as content
