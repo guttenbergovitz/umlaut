@@ -19,6 +19,7 @@ collections:
         type: text
         required: true
         max_length: 160
+      # Fields show in the order written; placement: sidebar moves one beside the form.
       summary:
         type: textarea
         max_length: 400

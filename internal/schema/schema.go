@@ -93,6 +93,8 @@ type Field struct {
 	Hidden bool `yaml:"hidden"`
 	// Localized marks a field that accepts per-locale overlays in fields mode (ADR 0032, ADR 0033).
 	Localized bool `yaml:"localized"`
+	// Placement "sidebar" shows the field beside the record form instead of in it.
+	Placement string `yaml:"placement"`
 }
 
 // DisplayLabel returns the field's configured label, or fallback when none is set.
@@ -107,6 +109,8 @@ func (f Field) DisplayLabel(fallback string) string {
 type Collection struct {
 	Name   string           `yaml:"name"`
 	Fields map[string]Field `yaml:"fields"`
+	// Order lists the fields as the model file writes them; see FieldNames.
+	Order []string `yaml:"-"`
 	// Taxonomy marks a vocabulary of terms that content refers to (ADR 0015).
 	Taxonomy bool `yaml:"taxonomy"`
 	// Hierarchical taxonomies form trees: each term has at most one parent term, and
@@ -160,9 +164,12 @@ func Load(data []byte) (*Model, error) {
 	if _, ok := model.Collections[MediaType]; ok {
 		return nil, fmt.Errorf("collection %q: the name is reserved for the built-in media type (ADR 0049)", MediaType)
 	}
+	order := fieldOrder(data)
 	// Names are visited in order so that the same bad model always reports the same first error.
 	for _, cname := range slices.Sorted(maps.Keys(model.Collections)) {
 		c := model.Collections[cname]
+		c.Order = order[cname]
+		model.Collections[cname] = c
 		if c.SEO {
 			if err := applySEOPreset(cname, &c); err != nil {
 				return nil, err
@@ -288,6 +295,8 @@ func checkField(model *Model, cname string, c Collection, fname string, f Field)
 	switch {
 	case f.Filter != nil && f.Type != Relation:
 		return fmt.Errorf("collection %s field %s: filter applies only to relation", cname, fname)
+	case f.Placement != "" && f.Placement != "sidebar":
+		return fmt.Errorf("collection %s field %s: placement can only be sidebar", cname, fname)
 	case f.MaxItems < 0:
 		return fmt.Errorf("collection %s field %s: max_items cannot be negative", cname, fname)
 	case f.MaxItems > 0 && !f.Repeatable:
