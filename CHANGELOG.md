@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.21.0
+
+The editorial screens at reference quality: the record editor and list follow the content model and work
+from a phone to a wide screen. Adds `placement: sidebar` to the content model.
+
+- The record list shows title, status (including unpublished changes) and when a record was last published
+  instead of its ID. Bulk actions appear once rows are selected, and rows stack into cards on a phone.
+- The record editor shows fields in the order the content model writes them. `placement: sidebar` puts a
+  field beside the form, and the search engine fields fold into their own section.
+- Saving and publishing sit together and mark unsaved changes; leaving with unsaved changes asks first, and
+  `⌘S` saves. On a phone they stay at the bottom of the screen and the menu starts closed.
+
 ## v0.20.0
 
 The first wave of the editorial surface (ADR 0055): translations, upload and images from the record form,

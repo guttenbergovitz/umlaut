@@ -55,6 +55,16 @@ collections:
 Any field can be `required: true`. A `repeatable: true` field holds a list of values of its type; `max_items` caps
 its length. A relation with `multiple: true` holds a list of records, and `filter` limits the choices (ADR 0024).
 
+## Editor layout
+
+The record editor shows fields in the order the file writes them. `placement: sidebar` on a field moves it
+beside the form, which suits settings such as a date, a category or an author. The fields of `seo: true`
+fold into a **Search engines** section.
+
+```yaml
+      published_on: {type: date, label: Publication date, placement: sidebar}
+```
+
 ## Singletons
 
 `singleton: true` gives a collection one record, which the panel edits directly. Use it for site settings.

@@ -18,93 +18,204 @@ templ editorBody(v editorView) {
 	@editorPanel(v)
 }
 
-// editorPanel is the form, beside the status and publish controls of a saved record.
+// editorPanel is the form with its publishing card and side fields. The drawer stacks them.
 templ editorPanel(v editorView) {
-	if v.ShowStatus && !v.Drawer {
-		<div class="editor-grid">
-			@editorContent(v)
-			<div class="editor-rail ui-stack">
-				@publishCard(v)
-			</div>
-		</div>
-	} else {
+	@publicationForms(v)
+	if v.Drawer {
 		if v.ShowStatus {
 			@publishCard(v)
 		}
-		@editorContent(v)
+		<div class="form-card">
+			@editorForm(v)
+		</div>
+	} else {
+		@editorForm(v)
 	}
 }
 
-templ editorContent(v editorView) {
-	<div class="form-card">
-		if v.Media != nil {
-			@mediaPreview(*v.Media)
+templ editorForm(v editorView) {
+	<form
+		method="post"
+		action={ templ.SafeURL(v.Path) }
+		if v.Drawer {
+			class="editor-form"
+			data-drawer-form
+		} else {
+			class="editor-grid"
 		}
-		if v.SEO != nil {
-			@seoPreview(*v.SEO)
+		data-editor-form
+	>
+		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		if v.Saveable && v.OpPath != "" {
+			<button type="submit" name="op" value="refresh" formaction={ templ.SafeURL(v.OpPath) } formnovalidate hidden></button>
 		}
-		@editorForm(v)
-	</div>
+		if v.Drawer {
+			@editorFields(v)
+			if v.Saveable {
+				@ui.Button(ui.ButtonProps{Label: "Save", Variant: ui.ButtonPrimary, Submit: true})
+			}
+		} else {
+			<div class="form-card editor-form">
+				@editorFields(v)
+			</div>
+			<div class="editor-rail ui-stack">
+				@publishCard(v)
+				if len(v.Side) > 0 {
+					<section class="ui-box editor-sidebar ui-stack" aria-label="Details">
+						<h2>Details</h2>
+						for _, name := range v.Side {
+							@namedField(v, name)
+						}
+					</section>
+				}
+			</div>
+		}
+	</form>
 }
 
-// publishCard holds the status of a saved record and everything that can be done to it.
-templ publishCard(v editorView) {
-	<section class="ui-box publish-card ui-stack editor-status" aria-label="Publishing">
-		if v.Published {
-			@ui.Badge(ui.BadgeProps{Label: "Published", Tone: ui.Success})
-		} else {
-			@ui.Badge(ui.BadgeProps{Label: "Draft"})
+// editorFields is the content of a record, with its search engine fields folded away.
+templ editorFields(v editorView) {
+	if len(v.Problems) > 0 {
+		@ui.ValidationAlert(v.Problems)
+	}
+	if v.Media != nil {
+		@mediaPreview(*v.Media)
+	}
+	for _, name := range v.Main {
+		@namedField(v, name)
+	}
+	if v.Drawer {
+		for _, name := range v.Side {
+			@namedField(v, name)
 		}
-		<div class="publish-actions ui-stack">
-			if v.CanPublish {
-				<form method="post" action={ templ.SafeURL(v.PublishAction) } class="publish-form">
-					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
-					if !v.Published {
-						@publishMedia(v.DraftMedia)
-					}
-					@ui.Button(ui.ButtonProps{Label: v.PublishLabel, Variant: ui.ButtonSecondary, Submit: true})
-				</form>
-			}
+	}
+	if v.SEO != nil {
+		<details class="ui-details editor-section" open?={ v.searchOpen() }>
+			<summary>Search engines</summary>
+			<div class="ui-stack editor-section__body">
+				@seoPreview(*v.SEO)
+				for _, name := range v.Search {
+					@namedField(v, name)
+				}
+			</div>
+		</details>
+	}
+}
+
+// namedField renders whichever kind of input the field of that name has.
+templ namedField(v editorView, name string) {
+	for _, f := range v.Fields {
+		if f.Name == name {
+			<div class="editor-field">
+				@editorInput(f)
+				if f.Help != "" {
+					<p class="field-help">{ f.Help }</p>
+				}
+			</div>
+		}
+	}
+	for _, sv := range v.Structured {
+		if sv.Name == name {
+			@structuredInput(sv, v.OpPath)
+		}
+	}
+	for _, rv := range v.Relations {
+		if rv.Name == name {
+			@relationInput(rv, v.OpPath)
+		}
+	}
+}
+
+// publicationForms are the forms the publishing buttons belong to. They stand outside the record
+// form, which holds the card, because forms cannot nest.
+templ publicationForms(v editorView) {
+	if v.CanPublish {
+		<form id={ v.formID("publish-form") } method="post" action={ templ.SafeURL(v.PublishAction) } class="publish-form">
+			<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		</form>
+	}
+	if v.Republish != "" {
+		<form id={ v.formID("republish-form") } method="post" action={ templ.SafeURL(v.Republish) } class="publish-form">
+			<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		</form>
+	}
+	if v.CanDiscard {
+		<form id={ v.formID("discard-form") } method="post" action={ templ.SafeURL(v.DiscardAction) } class="discard-form">
+			<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		</form>
+	}
+	if v.CanDelete {
+		<form id={ v.formID("delete-form") } method="post" action={ templ.SafeURL(v.DeleteAction) } class="delete-form">
+			<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		</form>
+	}
+}
+
+// publishCard saves the record and holds its status and everything that can be done to it.
+templ publishCard(v editorView) {
+	<section class="ui-box publish-card ui-stack editor-status" aria-label="Publishing" data-publish-panel data-status={ v.publishState() }>
+		if v.ShowStatus {
 			if v.Republish != "" {
-				<form method="post" action={ templ.SafeURL(v.Republish) } class="publish-form">
-					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
-					@publishMedia(v.DraftMedia)
-					@ui.Button(ui.ButtonProps{Label: "Publish changes", Variant: ui.ButtonPrimary, Submit: true})
-				</form>
+				@ui.Badge(ui.BadgeProps{Label: "Unpublished changes"})
+			} else if v.Published {
+				@ui.Badge(ui.BadgeProps{Label: "Published", Tone: ui.Success})
+			} else {
+				@ui.Badge(ui.BadgeProps{Label: "Draft"})
 			}
-			if v.CanDiscard {
-				<form method="post" action={ templ.SafeURL(v.DiscardAction) } class="discard-form">
-					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
-					@ui.Button(ui.ButtonProps{Label: "Discard changes", Variant: ui.ButtonSecondary, Submit: true})
-				</form>
+		}
+		<span class="field-note" data-editor-dirty aria-live="polite"></span>
+		<div class="publish-primary ui-stack">
+			if v.Saveable && !v.Drawer {
+				<button type="submit" class="button button-secondary" data-save-draft><span>Save</span></button>
+			} else {
+				<span data-save-draft hidden></span>
 			}
-			if v.CanDuplicate {
-				@ui.Button(ui.ButtonProps{Label: "Duplicate", Variant: ui.ButtonSecondary, Symbol: "plus", Href: v.DuplicateHref})
-			}
-			if v.CanDelete {
-				<form method="post" action={ templ.SafeURL(v.DeleteAction) } class="delete-form">
-					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
-					@ui.Button(ui.ButtonProps{Label: "Delete", Variant: ui.ButtonDanger, Symbol: "trash", Submit: true})
-				</form>
+			if v.CanPublish && !v.Published {
+				@publishMedia(v.DraftMedia, v.formID("publish-form"))
+				<button type="submit" class="button button-primary" form={ v.formID("publish-form") } data-publish><span>{ v.PublishLabel }</span></button>
+			} else if v.Republish != "" {
+				@publishMedia(v.DraftMedia, v.formID("republish-form"))
+				<button type="submit" class="button button-primary" form={ v.formID("republish-form") } data-publish><span>Publish changes</span></button>
+			} else {
+				<span data-publish hidden></span>
 			}
 		</div>
-		<nav class="ui-stack" aria-label="More about this record">
-			<a class="revisions-link" href={ templ.SafeURL(v.RevisionsHref) }>Revisions</a>
-			if v.PreviewHref != "" {
-				<a class="preview-link" href={ templ.SafeURL(v.PreviewHref) } target="_blank" rel="noopener">Preview draft</a>
-			}
-			for _, tr := range v.Translations {
-				<a class="revisions-link" href={ templ.SafeURL(tr.Href) }>Translate: { tr.Locale }</a>
-			}
-		</nav>
+		if v.ShowStatus {
+			<div class="publish-actions ui-stack">
+				if v.CanPublish && v.Published {
+					<button type="submit" class="button button-secondary" form={ v.formID("publish-form") }><span>{ v.PublishLabel }</span></button>
+				}
+				if v.CanDiscard {
+					<button type="submit" class="button button-secondary" form={ v.formID("discard-form") }><span>Discard changes</span></button>
+				}
+				if v.CanDuplicate {
+					@ui.Button(ui.ButtonProps{Label: "Duplicate", Variant: ui.ButtonSecondary, Symbol: "plus", Href: v.DuplicateHref})
+				}
+				if v.CanDelete {
+					<button type="submit" class="button button-danger" form={ v.formID("delete-form") }>
+						@ui.Icon("trash")
+						<span>Delete</span>
+					</button>
+				}
+			</div>
+			<nav class="ui-stack" aria-label="More about this record">
+				<a class="revisions-link" href={ templ.SafeURL(v.RevisionsHref) }>Revisions</a>
+				if v.PreviewHref != "" {
+					<a class="preview-link" href={ templ.SafeURL(v.PreviewHref) } target="_blank" rel="noopener">Preview draft</a>
+				}
+				for _, tr := range v.Translations {
+					<a class="revisions-link" href={ templ.SafeURL(tr.Href) }>Translate: { tr.Locale }</a>
+				}
+			</nav>
+		}
 	</section>
 }
 
 // publishMedia offers to publish the draft files the record shows.
-templ publishMedia(files []pick) {
+templ publishMedia(files []pick, form string) {
 	if len(files) > 0 {
 		<label class="publish-media">
-			<input type="checkbox" name="publish_media" value="1" checked/>
+			<input type="checkbox" name="publish_media" value="1" form={ form } checked/>
 			Also publish:
 			for _, f := range files {
 				<span>{ f.Label }</span>
@@ -124,33 +235,6 @@ templ seoPreview(p seoPreviewView) {
 			@ui.Badge(ui.BadgeProps{Label: "noindex"})
 		}
 	</div>
-}
-
-templ editorForm(v editorView) {
-	<form method="post" action={ templ.SafeURL(v.Path) } class="editor-form" data-editor-form data-drawer-form?={ v.Drawer }>
-		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
-		if v.Saveable && v.OpPath != "" {
-			<button type="submit" name="op" value="refresh" formaction={ templ.SafeURL(v.OpPath) } formnovalidate hidden></button>
-		}
-		if len(v.Problems) > 0 {
-			@ui.ValidationAlert(v.Problems)
-		}
-		for _, f := range v.Fields {
-			@editorInput(f)
-			if f.Help != "" {
-				<p class="field-help">{ f.Help }</p>
-			}
-		}
-		for _, sv := range v.Structured {
-			@structuredInput(sv, v.OpPath)
-		}
-		for _, rv := range v.Relations {
-			@relationInput(rv, v.OpPath)
-		}
-		if v.Saveable {
-			@ui.Button(ui.ButtonProps{Label: "Save", Variant: ui.ButtonPrimary, Submit: true})
-		}
-	</form>
 }
 
 templ editorInput(f editorField) {

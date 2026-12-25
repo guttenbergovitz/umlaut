@@ -14,7 +14,7 @@ templ bulkTable(v bulkView) {
 templ bulkRows(rows []bulkRow) {
 	for _, row := range rows {
 		<tr>
-			<td>{ row.ID }</td>
+			<td>{ row.Label }</td>
 			<td>{ row.Outcome }</td>
 		</tr>
 	}

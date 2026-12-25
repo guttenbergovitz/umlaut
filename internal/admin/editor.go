@@ -65,6 +65,8 @@ type editorView struct {
 	Path    string
 	CSRF    string
 	Fields  []editorField
+	// Main, Side and Search name the fields of the form's three places, in the order shown.
+	Main, Side, Search []string
 	// Structured holds the group and blocks fields; OpPath is where their entry buttons post.
 	Structured []structuredView
 	// Relations holds the relation pickers of the form.
@@ -463,6 +465,52 @@ func buildSEOPreview(coll schema.Collection, raw map[string]string) *seoPreviewV
 	}
 }
 
+// searchFields are the fields of the SEO preset, grouped apart from the content.
+var searchFields = []string{"seo_title", "seo_description", "seo_canonical", "seo_noindex"}
+
+// arrange decides where each field shows. A name with nothing to show renders nothing.
+func (v *editorView) arrange(coll schema.Collection) {
+	for _, name := range coll.FieldNames() {
+		switch {
+		case coll.SEO && slices.Contains(searchFields, name):
+		case coll.Fields[name].Placement == "sidebar":
+			v.Side = append(v.Side, name)
+		default:
+			v.Main = append(v.Main, name)
+		}
+	}
+	if coll.SEO {
+		v.Search = searchFields
+	}
+}
+
+// searchOpen opens the search section when one of its fields was refused.
+func (v editorView) searchOpen() bool {
+	return slices.ContainsFunc(v.Fields, func(f editorField) bool {
+		return len(f.Errors) > 0 && slices.Contains(v.Search, f.Name)
+	})
+}
+
+// publishState is what the publishing script reads; a clean published record has nothing to save
+// or publish until a field changes.
+func (v editorView) publishState() string {
+	switch {
+	case v.Republish != "":
+		return "changed"
+	case v.Published:
+		return "published"
+	}
+	return "draft"
+}
+
+// formID names a form of the publish card; the drawer's must not collide with the page's.
+func (v editorView) formID(name string) string {
+	if v.Drawer {
+		return "drawer-" + name
+	}
+	return name
+}
+
 // newEditorView builds the form. raw holds the text to show per field; errs carries a validation
 // error, whose messages go on their fields or, when a field is unknown, above the form.
 func newEditorView(coll schema.Collection, rules map[string]identity.FieldRule, heading, path, csrf string, raw map[string]string, verr *content.ValidationError) editorView {
@@ -478,8 +526,8 @@ func newEditorView(coll schema.Collection, rules map[string]identity.FieldRule, 
 		}
 	}
 	v := editorView{Heading: heading, Path: path, CSRF: csrf, Problems: problems, Saveable: true, SEO: buildSEOPreview(coll, raw)}
-	names := slices.Sorted(maps.Keys(coll.Fields))
-	for _, name := range names {
+	v.arrange(coll)
+	for _, name := range coll.FieldNames() {
 		f := coll.Fields[name]
 		if !editorKinds[f.Type] || f.Hidden || rules[name] == identity.FieldHidden {
 			continue
