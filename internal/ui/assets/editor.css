@@ -73,3 +73,4 @@
 .revision__head .restore-form { margin-left: auto; }
 .ui-diff__old, .ui-diff__new { white-space: pre-wrap; overflow-wrap: anywhere; }
 .revision__side { display: inline-block; min-width: 3.5em; margin-right: 8px; font-weight: 700; }
+.usage-note { padding: var(--space-4); }

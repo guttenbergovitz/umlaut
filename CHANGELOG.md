@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.23.0
+
+- **Used in** on a record lists the records that refer to it, so you can see why it cannot be deleted before
+  trying. Records you may not read are only mentioned.
+- Fixed: a record or file could be deleted while the public site or a translation still showed it, once the
+  draft no longer named it. Such uses now refuse the delete.
+
 ## v0.22.0
 
 - The revisions page shows, for each version, which fields differ from the current draft and the value then
