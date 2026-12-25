@@ -64,3 +64,4 @@ Each decision is a short record of the context, the options considered, the deci
 - [0056 Writing and publishing translations](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0056-writing-and-publishing-translations.md)
 - [0057 Upload and insert media from the editor](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0057-upload-and-insert-media-from-the-editor.md)
 - [0058 Preview in the consumer site](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0058-preview-in-the-consumer-site.md)
+- [0059 Forms: how the first slice is built](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0059-forms-first-slice.md)
