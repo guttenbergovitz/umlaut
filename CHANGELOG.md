@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.19.0
+
+Adds a Lambda deployment of the admin plane, closes a way around the sign-in limit behind a reverse
+proxy, and makes the server write the per-locale snapshot.
 
 ### Added
 
