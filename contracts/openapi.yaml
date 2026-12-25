@@ -9,6 +9,77 @@ info:
 servers:
   - url: http://127.0.0.1:3000
 paths:
+  /api/v1/forms/{key}:
+    parameters:
+      - $ref: '#/components/parameters/FormKey'
+    get:
+      summary: Read a form definition, to render it (ADR 0044). Served only when forms are configured.
+      security: []
+      responses:
+        '200':
+          description: The definition. Send the honeypot field empty.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Form'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/forms/{key}/submissions:
+    parameters:
+      - $ref: '#/components/parameters/FormKey'
+    post:
+      summary: Submit a form. No authentication. A browser may call it only from an allowed origin.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: One member per field, plus the empty honeypot. At most 64 KiB.
+      responses:
+        '201':
+          description: Received. message is the confirmation to show.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: string
+        '400':
+          description: A field is invalid; errors names each one.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The browser's origin is not allowed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          description: The body is over 64 KiB.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: The body is not application/json.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          description: Too many submissions from this address; see Retry-After.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/{type}:
     parameters:
       - $ref: '#/components/parameters/Type'
@@ -891,6 +962,12 @@ components:
       name: umlaut_session
       description: Session from POST /api/v1/admin/session. Writes made with it must also send X-CSRF-Token.
   parameters:
+    FormKey:
+      name: key
+      in: path
+      required: true
+      schema:
+        type: string
     Type:
       name: type
       in: path
@@ -981,6 +1058,37 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    Form:
+      type: object
+      required: [key, honeypot, fields]
+      properties:
+        key:
+          type: string
+        honeypot:
+          type: string
+          description: Name of a field to render hidden and send empty.
+        fields:
+          type: array
+          items:
+            type: object
+            required: [name, type, required]
+            properties:
+              name:
+                type: string
+              type:
+                type: string
+              label:
+                type: string
+              required:
+                type: boolean
+              multiple:
+                type: boolean
+              max_length:
+                type: integer
+              options:
+                type: array
+                items:
+                  type: string
     Translation:
       type: object
       required: [locale, data]
