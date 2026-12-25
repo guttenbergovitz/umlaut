@@ -45,6 +45,20 @@ type editorField struct {
 // translationLink leads to the translation form of one locale.
 type translationLink struct{ Locale, Href string }
 
+// richButtons are the controls of the rich text toolbar; Action is what richtext.js handles.
+var richButtons = []struct{ Action, Label, Title string }{
+	{"bold", "B", "Bold"},
+	{"italic", "I", "Italic"},
+	{"h2", "H2", "Heading 2"},
+	{"h3", "H3", "Heading 3"},
+	{"h4", "H4", "Heading 4"},
+	{"bulletList", "List", "Bulleted list"},
+	{"orderedList", "1. List", "Numbered list"},
+	{"blockquote", "Quote", "Quote"},
+	{"link", "Link", "Link"},
+	{"image", "Image", "Image"},
+}
+
 // editorView is the record form.
 type editorView struct {
 	Heading string

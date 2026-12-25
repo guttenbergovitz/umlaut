@@ -98,6 +98,7 @@ func TestDocument_LoadsReferenceStylesAndScripts(t *testing.T) {
 		`<html lang="en" data-theme-key="umlaut-theme">`,
 		`<link rel="stylesheet" href="/admin/assets/admin.css">`,
 		`<link rel="stylesheet" href="/admin/assets/components.css">`,
+		`<link rel="stylesheet" href="/admin/assets/editor.css">`,
 		`<script src="/admin/assets/admin.js" defer></script>`,
 		`<script src="/admin/assets/components.js" defer></script>`,
 		"<title>Login · Umlaut</title>",

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The record editor uses the layout of the vendored stylesheet: the form beside a publishing card, and a
+  styled rich text toolbar that marks the active formatting.
 - The rich text toolbar has an **Image** button: pick or upload a picture, give it alternative text and a
   caption. The drawer offers only images here and for image fields.
 - Image and file fields have an Upload button that opens a drawer to upload or pick a file without
