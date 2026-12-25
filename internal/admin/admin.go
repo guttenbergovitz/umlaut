@@ -127,11 +127,21 @@ type handler struct {
 	accounts Accounts
 	data     Content
 	trusted  []netip.Addr
-	limiter  *identity.Limiter
+	limiter  identity.RateLimitStore
 	media    Media
 	sso      SSO
 	// previewSecret signs the draft preview links shown on saved records (ADR 0053); empty hides them.
 	previewSecret []byte
+}
+
+// WithRateLimits replaces the in-process sign-in limit with a shared one (ADR 0054). Nil keeps
+// the default.
+func WithRateLimits(s identity.RateLimitStore) Option {
+	return func(h *handler) {
+		if s != nil {
+			h.limiter = s
+		}
+	}
 }
 
 // New returns the admin panel's HTTP handler, mounted under /admin/. trusted lists the proxy
@@ -230,7 +240,12 @@ func (h *handler) signIn(w http.ResponseWriter, r *http.Request) {
 	}
 	login := r.PostForm.Get("login")
 	ipKey, userKey := webauth.SignInKeys(r, h.trusted, login)
-	if retry, blocked := h.limiter.Blocked(ipKey, userKey); blocked {
+	retry, blocked, limitErr := h.limiter.Blocked(r.Context(), ipKey, userKey)
+	if limitErr != nil {
+		http.Error(w, "could not check the sign-in limit", http.StatusInternalServerError)
+		return
+	}
+	if blocked {
 		h.audit(r, "login.rate_limited", login)
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Max(1, math.Ceil(retry.Seconds())))))
 		render(w, r, http.StatusTooManyRequests, h.loginPage(loginView{Login: login, Error: "Too many failed sign-in attempts. Wait and try again."}))
@@ -243,14 +258,17 @@ func (h *handler) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	case errors.Is(err, identity.ErrInvalidCredentials), errors.Is(err, identity.ErrInvalidCode):
 		h.audit(r, "login.failed", login)
-		h.limiter.RecordFailure(ipKey, userKey)
+		if countErr := h.limiter.RecordFailure(r.Context(), ipKey, userKey); countErr != nil {
+			http.Error(w, "could not check the sign-in limit", http.StatusInternalServerError)
+			return
+		}
 		render(w, r, http.StatusUnauthorized, h.loginPage(loginView{Login: login, Error: "Login, password or code is wrong."}))
 		return
 	case err != nil:
 		http.Error(w, "could not start a session", http.StatusInternalServerError)
 		return
 	}
-	h.limiter.Clear(userKey)
+	_ = h.limiter.Clear(r.Context(), userKey) // an error only leaves the count in place
 	webauth.SetSessionCookie(w, r, started.Token)
 	http.Redirect(w, r, "/admin/", http.StatusSeeOther)
 }

@@ -34,6 +34,8 @@ type Service struct {
 	// writeMu serialises writes, so a reference check and the write it guards see the same
 	// records (ADR 0015). It covers one process; several processes need storage locking.
 	writeMu sync.Mutex
+	// locker extends writeMu across processes (ADR 0054); nil for a single process.
+	locker Locker
 	// publisher receives the public copy after a publish, unpublish or delete; nil writes none.
 	publisher Publisher
 	// now returns the current time for publication and trash timestamps.
@@ -71,6 +73,36 @@ func (s *Service) SetClock(now func() time.Time) {
 	s.now = now
 }
 
+// Locker is a lock held across processes. Lock waits until it is free or ctx ends and returns
+// the function that releases it.
+type Locker interface {
+	Lock(ctx context.Context) (unlock func(), err error)
+}
+
+// ErrBusy is returned when another process kept the write lock too long.
+var ErrBusy = errors.New("another write is in progress; try again")
+
+// SetLocker makes writes exclusive across processes that share the storage. Nil, the default,
+// locks this process only.
+func (s *Service) SetLocker(l Locker) { s.locker = l }
+
+// lock takes the process lock, then the shared one if there is one.
+func (s *Service) lock(ctx context.Context) (func(), error) {
+	s.writeMu.Lock()
+	if s.locker == nil {
+		return s.writeMu.Unlock, nil
+	}
+	release, err := s.locker.Lock(ctx)
+	if err != nil {
+		s.writeMu.Unlock()
+		return nil, fmt.Errorf("write lock: %w", err)
+	}
+	return func() {
+		release()
+		s.writeMu.Unlock()
+	}, nil
+}
+
 // Create validates data against the collection and stores it as a draft.
 func (s *Service) Create(ctx context.Context, typ string, data map[string]any) (Record, error) {
 	return s.CreateOwned(ctx, typ, data, "")
@@ -97,8 +129,11 @@ func (s *Service) CreateMedia(ctx context.Context, owner string, data map[string
 }
 
 func (s *Service) createRecord(ctx context.Context, typ string, data map[string]any, owner string) (Record, error) {
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
+	unlock, lockErr := s.lock(ctx)
+	if lockErr != nil {
+		return Record{}, lockErr
+	}
+	defer unlock()
 	coll, err := s.collection(typ)
 	if err != nil {
 		return Record{}, err
@@ -147,8 +182,11 @@ func (s *Service) Singleton(ctx context.Context, typ string) (Record, error) {
 // Update replaces the data of an existing record. The ID and the published state are
 // kept. Data that does not match the model is refused and the stored record is unchanged.
 func (s *Service) Update(ctx context.Context, typ, id string, data map[string]any) (Record, error) {
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
+	unlock, lockErr := s.lock(ctx)
+	if lockErr != nil {
+		return Record{}, lockErr
+	}
+	defer unlock()
 	if err := s.checkExpected(ctx, typ, id); err != nil {
 		return Record{}, err
 	}
@@ -182,8 +220,11 @@ func (s *Service) Update(ctx context.Context, typ, id string, data map[string]an
 
 // Unpublish returns a record to draft. Admins can still read it.
 func (s *Service) Unpublish(ctx context.Context, typ, id string) (Record, error) {
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
+	unlock, lockErr := s.lock(ctx)
+	if lockErr != nil {
+		return Record{}, lockErr
+	}
+	defer unlock()
 	if err := s.checkExpected(ctx, typ, id); err != nil {
 		return Record{}, err
 	}
@@ -240,8 +281,11 @@ func (s *Service) Get(ctx context.Context, typ, id string, publicOnly bool) (Rec
 
 // Publish marks a record as published.
 func (s *Service) Publish(ctx context.Context, typ, id string) (Record, error) {
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
+	unlock, lockErr := s.lock(ctx)
+	if lockErr != nil {
+		return Record{}, lockErr
+	}
+	defer unlock()
 	if err := s.checkExpected(ctx, typ, id); err != nil {
 		return Record{}, err
 	}
@@ -342,8 +386,11 @@ func (s *Service) Delete(ctx context.Context, typ, id string) error {
 	if _, err := s.collection(typ); err != nil {
 		return err
 	}
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
+	unlock, lockErr := s.lock(ctx)
+	if lockErr != nil {
+		return lockErr
+	}
+	defer unlock()
 	if _, err := s.repo.Get(ctx, typ, id); err != nil {
 		return err
 	}
@@ -362,8 +409,11 @@ func (s *Service) Trash(ctx context.Context, typ, id string) (Record, error) {
 	if _, err := s.collection(typ); err != nil {
 		return Record{}, err
 	}
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
+	unlock, lockErr := s.lock(ctx)
+	if lockErr != nil {
+		return Record{}, lockErr
+	}
+	defer unlock()
 	rec, err := s.repo.Get(ctx, typ, id)
 	if err != nil {
 		return Record{}, err
@@ -394,8 +444,11 @@ func (s *Service) RestoreFromTrash(ctx context.Context, typ, id string) (Record,
 	if err != nil {
 		return Record{}, err
 	}
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
+	unlock, lockErr := s.lock(ctx)
+	if lockErr != nil {
+		return Record{}, lockErr
+	}
+	defer unlock()
 	rec, err := s.repo.Get(ctx, typ, id)
 	if err != nil {
 		return Record{}, err

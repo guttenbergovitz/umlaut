@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.18.0
+
+Adds a CloudFormation template for the public snapshot path and moves the state that several server
+instances must share out of process memory on DynamoDB.
+
+### Added
+
+- `deploy/public-snapshot.yaml`: CloudFormation template for the public path, a private S3 bucket
+  behind CloudFront with origin access control, and a writer policy for the server.
+
+### Changed
+
+- On `--dynamodb-prefix`, failed sign-in limits are shared by all instances, and content writes take
+  one lock kept in the identity table (ADR 0054). A write that cannot get it answers 409.
+- Sign-in and bearer requests are refused with 500 when the limit store cannot be reached.
+- `internal/snapshot`: objects written to S3 carry `Cache-Control: public, max-age=60`.
+
+### Fixed
+
+- `internal/snapshot`: `.md` records and `llms.txt` on S3 are no longer labelled `application/json`.
+
 ## v0.17.0
 
 Adds signed draft preview endpoints in the REST API and a "Preview draft" link in the admin editor.

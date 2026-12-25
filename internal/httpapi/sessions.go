@@ -14,7 +14,12 @@ import (
 // records the refusal; otherwise it returns the keys to count a failure against.
 func (h *handler) checkSignInLimit(w http.ResponseWriter, r *http.Request, login string) (ipKey, userKey string, ok bool) {
 	ipKey, userKey = webauth.SignInKeys(r, h.trusted, login)
-	if retry, blocked := h.limiter.Blocked(ipKey, userKey); blocked {
+	retry, blocked, err := h.limiter.Blocked(r.Context(), ipKey, userKey)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, limiterDown)
+		return ipKey, userKey, false
+	}
+	if blocked {
 		_ = h.ids.Record(r.Context(), identity.AuditEvent{Actor: "anonymous", Action: "login.rate_limited", Target: login})
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Max(1, math.Ceil(retry.Seconds())))))
 		writeError(w, http.StatusTooManyRequests, "too many failed sign-in attempts; wait and try again")
@@ -23,9 +28,24 @@ func (h *handler) checkSignInLimit(w http.ResponseWriter, r *http.Request, login
 	return ipKey, userKey, true
 }
 
-func (h *handler) signInFailed(r *http.Request, ipKey, userKey, login string) {
+// limiterDown is the answer when the failure limit cannot be read or written. Sign-in then stops,
+// because going on would allow unlimited guesses.
+const limiterDown = "could not check the sign-in limit; try again later"
+
+// signInFailed counts one failure. When it cannot, it answers the request and returns false.
+func (h *handler) signInFailed(w http.ResponseWriter, r *http.Request, ipKey, userKey, login string) bool {
 	_ = h.ids.Record(r.Context(), identity.AuditEvent{Actor: "anonymous", Action: "login.failed", Target: login})
-	h.limiter.RecordFailure(ipKey, userKey)
+	if err := h.limiter.RecordFailure(r.Context(), ipKey, userKey); err != nil {
+		writeError(w, http.StatusInternalServerError, limiterDown)
+		return false
+	}
+	return true
+}
+
+// clearFailures forgets a login's failures. An error only leaves the count in place, so the
+// sign-in that succeeded goes on.
+func (h *handler) clearFailures(r *http.Request, userKey string) {
+	_ = h.limiter.Clear(r.Context(), userKey)
 }
 
 // startSession signs in with a login and password and sets the session cookie. The CSRF
@@ -55,14 +75,16 @@ func (h *handler) startSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if errors.Is(err, identity.ErrInvalidCredentials) || errors.Is(err, identity.ErrInvalidCode) {
-			h.signInFailed(r, ipKey, userKey, body.Login)
+			if !h.signInFailed(w, r, ipKey, userKey, body.Login) {
+				return
+			}
 			writeError(w, http.StatusUnauthorized, "invalid login, password or code")
 			return
 		}
 		writeError(w, http.StatusInternalServerError, "could not start a session")
 		return
 	}
-	h.limiter.Clear(userKey)
+	h.clearFailures(r, userKey)
 	webauth.SetSessionCookie(w, r, started.Token)
 	writeJSON(w, http.StatusCreated, map[string]any{"login": started.User.Login, "role": started.User.Role, "csrf_token": started.CSRF})
 }

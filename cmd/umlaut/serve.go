@@ -29,6 +29,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/snapshot"
 	"github.com/guttenbergovitz/umlaut/internal/store/dynamostore"
 	"github.com/guttenbergovitz/umlaut/internal/store/sqlitestore"
+	"github.com/guttenbergovitz/umlaut/internal/webauth"
 )
 
 // app is what serve runs: the listen address, the whole handler, a cleanup for the database, and the
@@ -89,6 +90,8 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	var repo content.Repository = content.NewMemoryRepository()
 	var idRepo identity.Repository = memory.New()
 	var oidcFlowStore oidc.FlowStore
+	var rateLimits identity.RateLimitStore // nil: each handler limits in process
+	var writeLock content.Locker
 	cleanup := func() {}
 	ok := false
 	defer func() {
@@ -121,6 +124,8 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		repo = cStore
 		idRepo = iStore
 		oidcFlowStore = dynamostore.NewFlowStore(iStore)
+		rateLimits = dynamostore.NewRateLimitStore(iStore, webauth.MaxFailures, webauth.FailureWindow, nil)
+		writeLock = dynamostore.NewWriteLock(iStore)
 	}
 	totpKey, err := parseTOTPKey(getenv("UMLAUT_TOTP_KEY"))
 	if err != nil {
@@ -135,6 +140,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		return app{}, err
 	}
 	svc := content.NewService(model, repo)
+	svc.SetLocker(writeLock)
 	sink, err := newSnapshotSink(context.Background(), *snapshotDir, *snapshotS3)
 	if err != nil {
 		return app{}, err
@@ -156,7 +162,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	if err != nil {
 		return app{}, err
 	}
-	api := httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN"), httpapi.TrustedProxies(proxies...), httpapi.PreviewSecret(previewSecret))
+	api := httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN"), httpapi.TrustedProxies(proxies...), httpapi.PreviewSecret(previewSecret), httpapi.RateLimits(rateLimits))
 	mediaSvc, err := newMedia(getenv, svc)
 	if err != nil {
 		return app{}, err
@@ -166,7 +172,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	if err != nil {
 		return app{}, err
 	}
-	adminOpts := []admin.Option{admin.WithMedia(mediaSvc), admin.WithPreview(previewSecret)}
+	adminOpts := []admin.Option{admin.WithMedia(mediaSvc), admin.WithPreview(previewSecret), admin.WithRateLimits(rateLimits)}
 	if ssoOn {
 		var oidcOpts []oidc.Option
 		if oidcFlowStore != nil {

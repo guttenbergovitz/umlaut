@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"path"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -14,6 +15,21 @@ type S3API interface {
 	PutObject(ctx context.Context, in *s3.PutObjectInput, opts ...func(*s3.Options)) (*s3.PutObjectOutput, error)
 	DeleteObject(ctx context.Context, in *s3.DeleteObjectInput, opts ...func(*s3.Options)) (*s3.DeleteObjectOutput, error)
 	ListObjectsV2(ctx context.Context, in *s3.ListObjectsV2Input, opts ...func(*s3.Options)) (*s3.ListObjectsV2Output, error)
+}
+
+// CacheControl is set on every object. Keys are overwritten on publish, so the lifetime bounds how long
+// CloudFront and browsers may serve the previous copy, including a record that was unpublished.
+const CacheControl = "public, max-age=60"
+
+// contentType follows the key's extension; the sink writes JSON records, Markdown records and llms.txt.
+func contentType(key string) string {
+	switch path.Ext(key) {
+	case ".md":
+		return "text/markdown; charset=utf-8"
+	case ".txt":
+		return "text/plain; charset=utf-8"
+	}
+	return "application/json"
 }
 
 // S3Sink keeps the public copy as objects in a bucket. Keys are used as given, under Prefix.
@@ -29,10 +45,11 @@ func (s S3Sink) Put(ctx context.Context, key string, body []byte) error {
 		return err
 	}
 	_, err := s.API.PutObject(ctx, &s3.PutObjectInput{
-		Bucket:      aws.String(s.Bucket),
-		Key:         aws.String(s.Prefix + key),
-		Body:        bytes.NewReader(body),
-		ContentType: aws.String("application/json"),
+		Bucket:       aws.String(s.Bucket),
+		Key:          aws.String(s.Prefix + key),
+		Body:         bytes.NewReader(body),
+		ContentType:  aws.String(contentType(key)),
+		CacheControl: aws.String(CacheControl),
 	})
 	if err != nil {
 		return fmt.Errorf("put %s: %w", key, err)

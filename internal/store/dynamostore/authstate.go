@@ -3,7 +3,9 @@ package dynamostore
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 
@@ -126,34 +128,93 @@ func (r *RateLimitStore) Blocked(ctx context.Context, keys ...string) (time.Dura
 	return retry, true, nil
 }
 
-// RecordFailure appends the current timestamp to each key's sliding window.
+// RecordFailure appends the current timestamp to each key's sliding window. The append is one
+// update, so concurrent failures from several instances are all counted.
 func (r *RateLimitStore) RecordFailure(ctx context.Context, keys ...string) error {
 	now := r.now()
-	ttl := now.Add(r.window).Unix()
+	ttl := strconv.FormatInt(now.Add(r.window).Unix(), 10)
 	for _, k := range keys {
-		entries, err := r.loadPruned(ctx, k, now)
-		if err != nil {
-			return err
-		}
-		entries = append(entries, now.UnixNano())
-		body, err := json.Marshal(entries)
-		if err != nil {
-			return fmt.Errorf("encode rate limit %s: %w", k, err)
-		}
-		_, err = r.store.api.PutItem(ctx, &dynamodb.PutItemInput{
-			TableName: str(r.store.table),
-			Item: map[string]types.AttributeValue{
-				"pk":  sval(rateLimitPartition),
-				"sk":  sval(k),
-				"doc": sval(string(body)),
-				"ttl": &types.AttributeValueMemberN{Value: strconv.FormatInt(ttl, 10)},
+		out, err := r.store.api.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+			TableName:                str(r.store.table),
+			Key:                      keyOf(rateLimitPartition, k),
+			UpdateExpression:         str("SET hits = list_append(if_not_exists(hits, :none), :hit), #ttl = :ttl"),
+			ExpressionAttributeNames: map[string]string{"#ttl": "ttl"},
+			ExpressionAttributeValues: map[string]types.AttributeValue{
+				":none": &types.AttributeValueMemberL{Value: []types.AttributeValue{}},
+				":hit":  hitList([]int64{now.UnixNano()}),
+				":ttl":  &types.AttributeValueMemberN{Value: ttl},
 			},
+			ReturnValues: types.ReturnValueAllNew,
 		})
 		if err != nil {
-			return fmt.Errorf("put rate limit %s: %w", k, err)
+			return fmt.Errorf("record failure %s: %w", k, err)
+		}
+		if err := r.compact(ctx, k, out.Attributes, now); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// compact drops failures that left the window, so a key that keeps failing slowly does not grow
+// without end. It is skipped when another write got there first.
+func (r *RateLimitStore) compact(ctx context.Context, key string, item map[string]types.AttributeValue, now time.Time) error {
+	all := hits(item)
+	kept := r.inWindow(all, now)
+	if len(kept) == len(all) {
+		return nil
+	}
+	_, err := r.store.api.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName:           str(r.store.table),
+		Key:                 keyOf(rateLimitPartition, key),
+		UpdateExpression:    str("SET hits = :kept"),
+		ConditionExpression: str("size(hits) = :n"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":kept": hitList(kept),
+			":n":    &types.AttributeValueMemberN{Value: strconv.Itoa(len(all))},
+		},
+	})
+	var raced *types.ConditionalCheckFailedException
+	if err != nil && !errors.As(err, &raced) {
+		return fmt.Errorf("compact rate limit %s: %w", key, err)
+	}
+	return nil
+}
+
+func hitList(ns []int64) types.AttributeValue {
+	out := make([]types.AttributeValue, len(ns))
+	for i, n := range ns {
+		out[i] = &types.AttributeValueMemberN{Value: strconv.FormatInt(n, 10)}
+	}
+	return &types.AttributeValueMemberL{Value: out}
+}
+
+func hits(item map[string]types.AttributeValue) []int64 {
+	list, ok := item["hits"].(*types.AttributeValueMemberL)
+	if !ok {
+		return nil
+	}
+	var out []int64
+	for _, v := range list.Value {
+		if n, ok := v.(*types.AttributeValueMemberN); ok {
+			if ns, err := strconv.ParseInt(n.Value, 10, 64); err == nil {
+				out = append(out, ns)
+			}
+		}
+	}
+	return out
+}
+
+// inWindow returns the failures still inside the window, oldest first.
+func (r *RateLimitStore) inWindow(all []int64, now time.Time) []int64 {
+	var kept []int64
+	for _, ns := range all {
+		if now.Sub(time.Unix(0, ns)) < r.window {
+			kept = append(kept, ns)
+		}
+	}
+	slices.Sort(kept)
+	return kept
 }
 
 // Clear removes the failure bucket for one key.
@@ -178,18 +239,5 @@ func (r *RateLimitStore) loadPruned(ctx context.Context, key string, now time.Ti
 	if err != nil {
 		return nil, fmt.Errorf("get rate limit %s: %w", key, err)
 	}
-	if len(res.Item) == 0 {
-		return nil, nil
-	}
-	var raw []int64
-	if err := json.Unmarshal([]byte(attrS(res.Item, "doc")), &raw); err != nil {
-		return nil, fmt.Errorf("decode rate limit %s: %w", key, err)
-	}
-	kept := raw[:0]
-	for _, ns := range raw {
-		if now.Sub(time.Unix(0, ns)) < r.window {
-			kept = append(kept, ns)
-		}
-	}
-	return kept, nil
+	return r.inWindow(hits(res.Item), now), nil
 }
