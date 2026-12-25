@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.26.0
+
+- Forms: declare them in a YAML file (`--forms`, `UMLAUT_FORMS_PATH`) and a site can post submissions to
+  `/api/v1/forms/{key}/submissions`. They are validated like content, limited per address, protected by a
+  honeypot, stored apart from content and removed after `retention_days`. Browsers may submit only from
+  `UMLAUT_FORMS_ORIGINS`. There is no inbox or e-mail yet. SQLite or memory only.
+
 ## v0.25.0
 
 - A term of a hierarchical taxonomy is named by its path (`Sport › News`) in pickers, in the option API and

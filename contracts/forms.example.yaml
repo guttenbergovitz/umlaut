@@ -1,0 +1,12 @@
+# Forms (ADR 0044, 0059). Pass with --forms or UMLAUT_FORMS_PATH.
+# Field types: text, textarea, number, integer, email, url, boolean, date, datetime, select.
+forms:
+  contact:
+    message: Thank you. We will answer soon.   # shown after sending
+    retention_days: 90                          # required: submissions are personal data
+    fields:
+      name: {type: text, required: true, label: Name, max_length: 200}
+      email: {type: email, required: true, label: E-mail}
+      topic: {type: select, options: [sales, support]}
+      body: {type: textarea, required: true, label: Message, max_length: 5000}
+      consent: {type: boolean, required: true, label: I agree}   # a required boolean must be true
