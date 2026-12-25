@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The record editor shows fields in the order the content model writes them. `placement: sidebar` puts a
+  field beside the form, and the search engine fields fold into their own section.
+- Saving and publishing sit together and mark unsaved changes; leaving with unsaved changes asks first, and
+  `⌘S` saves. On a phone they stay at the bottom of the screen and the menu starts closed.
+
 ## v0.20.0
 
 The first wave of the editorial surface (ADR 0055): translations, upload and images from the record form,
