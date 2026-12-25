@@ -10,7 +10,7 @@ weight: 5
 | --- | --- | ---: | ---: | ---: |
 | Content model | 1 | 19 | 25 | 76% |
 | Rich content | 4 | 3 | 4 | 75% |
-| Localisation | 3 | 4 | 7 | 57% |
+| Localisation | 3 | 6 | 8 | 75% |
 | Media | 2 | 8 | 13 | 61% |
 | Editorial workflow | 2 | 11 | 18 | 61% |
 | Access and administration | 1 | 17 | 22 | 77% |
@@ -35,8 +35,7 @@ The first open items of every area, in the order of the parity list. Items that 
 ### Localisation
 
 - Localised list results without underfilling pages
-- Write translations through the API and the editor (ADR 0056)
-- Translations follow draft, publish and revisions (ADR 0056)
+- Write translations in the editor (ADR 0056)
 
 ### Media
 
