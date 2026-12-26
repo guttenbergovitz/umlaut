@@ -1,6 +1,7 @@
 package forms
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -30,6 +31,8 @@ type Options struct {
 	Proxies []netip.Addr
 	// Limits counts submissions per client address; nil counts in this process.
 	Limits identity.RateLimitStore
+	// Mail sends the notifications of forms that name recipients.
+	Mail *Mailer
 	// Now is the clock; nil uses the system one.
 	Now func() time.Time
 }
@@ -152,9 +155,17 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	if _, err := h.store.Add(ctx, Submission{Form: form.Key, CreatedAt: now, Data: data}); err != nil {
+	submission := Submission{Form: form.Key, CreatedAt: now, Data: data}
+	if _, err := h.store.Add(ctx, submission); err != nil {
 		h.fail(w, r, err)
 		return
+	}
+	// The submission is kept already, so a mail failure is logged and the visitor is not told.
+	// ponytail: sent while the visitor waits, no retry; queue it if a slow server becomes a problem.
+	if h.Mail != nil && len(form.Notify) > 0 {
+		if err := h.Mail.Notify(context.WithoutCancel(ctx), form, submission); err != nil {
+			slog.ErrorContext(ctx, "form notification", "form", form.Key, "err", err)
+		}
 	}
 	reply(w, http.StatusCreated, map[string]string{"message": form.Message})
 }
