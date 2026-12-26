@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/mail"
 	"slices"
 	"strings"
 
@@ -24,7 +25,9 @@ type Form struct {
 	Key           string
 	Message       string
 	RetentionDays int
-	Fields        schema.Collection
+	// Notify lists the addresses each submission is mailed to.
+	Notify []string
+	Fields schema.Collection
 }
 
 // Set holds the forms of one installation.
@@ -53,6 +56,7 @@ func Load(data []byte) (*Set, error) {
 		Forms map[string]struct {
 			Message       string    `yaml:"message"`
 			RetentionDays int       `yaml:"retention_days"`
+			Notify        []string  `yaml:"notify"`
 			Fields        yaml.Node `yaml:"fields"`
 		} `yaml:"forms"`
 	}
@@ -93,7 +97,15 @@ func Load(data []byte) (*Set, error) {
 		if def.Message == "" {
 			def.Message = defaultMessage
 		}
-		set.forms[key] = Form{Key: key, Message: def.Message, RetentionDays: def.RetentionDays, Fields: coll}
+		var notify []string
+		for _, to := range def.Notify {
+			address, err := mail.ParseAddress(to)
+			if err != nil {
+				return nil, fmt.Errorf("form %s: notify %q: %w", key, to, err)
+			}
+			notify = append(notify, address.Address)
+		}
+		set.forms[key] = Form{Key: key, Message: def.Message, RetentionDays: def.RetentionDays, Notify: notify, Fields: coll}
 	}
 	return set, nil
 }

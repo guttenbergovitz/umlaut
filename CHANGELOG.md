@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.28.0
+
+- A form can mail each submission: list addresses in `notify` and set `UMLAUT_SMTP_URL` and
+  `UMLAUT_SMTP_FROM`. Mail leaves the machine only over TLS, goes only to the declared addresses, and a
+  failed delivery loses nothing because the submission is stored first.
+
 ## v0.27.0
 
 - The panel has an inbox for each form: read submissions, mark them read or unread, delete them and export
