@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.29.0
 
 - Password reset by e-mail (ADR 0048). Set `UMLAUT_SMTP_URL`, `UMLAUT_SMTP_FROM` and
   `UMLAUT_PUBLIC_BASE_URL` to turn it on. The link works once for 30 minutes, the answer never says whether
