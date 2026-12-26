@@ -17,6 +17,26 @@ Users sign in to the panel with a login and password. Sessions carry a CSRF toke
 
 The first administrator comes from `UMLAUT_ADMIN_USERNAME` and `UMLAUT_ADMIN_PASSWORD`, and is created once.
 
+## Forgotten password
+
+Set all three to show **Forgot your password?** on the sign-in page:
+
+```bash
+UMLAUT_SMTP_URL=smtp://user:password@smtp.example.org:587
+UMLAUT_SMTP_FROM=cms@example.org
+UMLAUT_PUBLIC_BASE_URL=https://cms.example.org   # the panel's address; links are built from it
+```
+
+- Ask by login or e-mail address. The answer is the same whether or not an account matches.
+- A link goes only to an active account that has an e-mail address and a password. An account that
+  signs in only through single sign-on gets none. Several accounts with one address each get their own.
+- An administrator sets addresses on the **Users** page.
+- The link works once, for 30 minutes. A new request, a new password or a new address ends it.
+- A reset ends the account's sessions and API tokens. A second factor stays on.
+- Requests are limited like sign-ins.
+
+Without these settings, use the command line below.
+
 ## Single sign-on
 
 Set `UMLAUT_OIDC_ISSUER_URL`, `UMLAUT_OIDC_CLIENT_ID`, `UMLAUT_OIDC_CLIENT_SECRET` and `UMLAUT_OIDC_REDIRECT_URL` together. Setting only some of them stops the server. The sign-in page then shows a single sign-on button. The password form stays, so you can always get in when the provider is down.

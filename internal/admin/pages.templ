@@ -23,5 +23,28 @@ templ loginForm(v loginView) {
 		@ui.TextField(ui.TextFieldProps{ID: "code", Caption: "Second factor code (if your account has one)", Type: "text"})
 		@ui.Button(ui.ButtonProps{Label: "Sign in", Variant: ui.ButtonPrimary, Symbol: "chevron_right", Submit: true})
 	</form>
+	if v.Reset {
+		<p class="login-link"><a href="/admin/password-reset">Forgot your password?</a></p>
+	}
 }
 
+
+templ resetRequestForm() {
+	<form method="post" action="/admin/password-reset">
+		@ui.TextField(ui.TextFieldProps{ID: "login", Caption: "Username or e-mail", Type: "text"})
+		@ui.Button(ui.ButtonProps{Label: "Send the link", Variant: ui.ButtonPrimary, Symbol: "chevron_right", Submit: true})
+	</form>
+	@backToSignIn()
+}
+
+templ resetConfirmForm(token string) {
+	<form method="post" action="/admin/password-reset/confirm">
+		<input type="hidden" name="token" value={ token }/>
+		@ui.TextField(ui.TextFieldProps{ID: "new", Caption: "New password (at least 12 characters)", Type: "password"})
+		@ui.Button(ui.ButtonProps{Label: "Change password", Variant: ui.ButtonPrimary, Symbol: "chevron_right", Submit: true})
+	</form>
+}
+
+templ backToSignIn() {
+	<p class="login-link"><a href="/admin/login">Back to sign in</a></p>
+}

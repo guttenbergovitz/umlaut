@@ -51,6 +51,13 @@ type AuditEvent struct {
 	Detail string
 }
 
+// ResetToken lets its holder set a new password once (ADR 0048). Only the digest is stored.
+type ResetToken struct {
+	Hash      string
+	UserID    string
+	ExpiresAt time.Time
+}
+
 // User is an account. PasswordHash is an Argon2id encoding, never the password.
 // Session is a signed-in browser session (ADR 0013). Only the digest of the
 // session token is stored. The CSRF token is kept so the panel can read it again.
@@ -136,6 +143,13 @@ type Repository interface {
 	AppendAudit(ctx context.Context, ev AuditEvent) error
 	// ListAudit returns the newest events first, at most limit of them.
 	ListAudit(ctx context.Context, limit int) ([]AuditEvent, error)
+	// PutResetToken stores a password reset token, replacing any earlier one of the same user.
+	PutResetToken(ctx context.Context, t ResetToken) error
+	// TakeResetToken removes the token with this digest and returns it. Only one caller can take a
+	// token. An unknown or expired token is ErrNotFound.
+	TakeResetToken(ctx context.Context, hash string, now time.Time) (ResetToken, error)
+	// DeleteResetTokens forgets the reset token of a user. Having none is not an error.
+	DeleteResetTokens(ctx context.Context, userID string) error
 	// CreateSession stores a signed-in session.
 	CreateSession(ctx context.Context, sess Session) error
 	// SessionByHash returns a session that has not expired at now, or ErrNotFound.
