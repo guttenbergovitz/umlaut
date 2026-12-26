@@ -1,5 +1,10 @@
 package identity
 
+import (
+	"context"
+	"errors"
+)
+
 // Action is something a user does to a content type (ADR 0012).
 type Action string
 
@@ -76,4 +81,31 @@ func isBuiltin(role string) bool {
 // does, and custom roles never do.
 func Can(u User, p Permission) bool {
 	return u.Status == StatusActive && u.Role == "admin" && p == PermUsersManage
+}
+
+// GrantedScope is Scope without the defaults of the built-in roles: only a grant an administrator
+// made counts, and administrators have everything. It guards data that reading content must not
+// reach, such as form submissions.
+func (s *Service) GrantedScope(ctx context.Context, u User, typ string, act Action) (Scope, error) {
+	if u.ID == "" {
+		return ScopeNone, nil
+	}
+	fresh, err := s.repo.GetUser(ctx, u.ID)
+	if errors.Is(err, ErrNotFound) {
+		return ScopeNone, nil
+	}
+	if err != nil || fresh.Status != StatusActive {
+		return ScopeNone, err
+	}
+	if fresh.Role == "admin" {
+		return ScopeAll, nil
+	}
+	grants, err := s.repo.Grants(ctx, fresh.Role, typ)
+	if err != nil {
+		return ScopeNone, err
+	}
+	if sc, ok := grants[act]; ok {
+		return sc, nil
+	}
+	return ScopeNone, nil
 }
