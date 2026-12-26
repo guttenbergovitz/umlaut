@@ -4,6 +4,7 @@ forms:
   contact:
     message: Thank you. We will answer soon.   # shown after sending
     retention_days: 90                          # required: submissions are personal data
+    notify: [office@example.org]                # mailed each submission; needs UMLAUT_SMTP_URL
     fields:
       name: {type: text, required: true, label: Name, max_length: 200}
       email: {type: email, required: true, label: E-mail}
