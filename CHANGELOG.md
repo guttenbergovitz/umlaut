@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.27.0
 
 - The panel has an inbox for each form: read submissions, mark them read or unread, delete them and export
   CSV. Only administrators see it until a role is granted the form; reading content does not give access.
