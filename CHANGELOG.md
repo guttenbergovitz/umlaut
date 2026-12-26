@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.28.0
 
 - A form can mail each submission: list addresses in `notify` and set `UMLAUT_SMTP_URL` and
   `UMLAUT_SMTP_FROM`. Mail leaves the machine only over TLS, goes only to the declared addresses, and a
