@@ -209,7 +209,7 @@ func Load(data []byte) (*Model, error) {
 // each of its fields.
 // reservedNames are collection names the admin panel uses for its own fixed paths (ADR 0020).
 var reservedNames = map[string]bool{
-	"assets": true, "audit": true, "login": true, "logout": true, "users": true, "roles": true,
+	"assets": true, "audit": true, "login": true, "logout": true, "users": true, "roles": true, "password-reset": true,
 	MediaType: true,
 }
 

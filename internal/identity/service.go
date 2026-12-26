@@ -484,14 +484,7 @@ func (s *Service) SetPassword(ctx context.Context, actor User, userID, pw string
 	if err != nil {
 		return fmt.Errorf("hash password: %w", err)
 	}
-	target.PasswordHash = hash
-	if err := s.repo.UpdateUser(ctx, target); err != nil {
-		return err
-	}
-	if err := s.repo.RevokeUserTokens(ctx, target.ID); err != nil {
-		return err
-	}
-	if err := s.repo.DeleteUserSessions(ctx, target.ID); err != nil {
+	if err := s.replacePassword(ctx, target, hash); err != nil {
 		return err
 	}
 	return s.Record(ctx, AuditEvent{Actor: actor.Login, Action: "password.set", Target: target.Login})
@@ -511,14 +504,7 @@ func (s *Service) ResetPassword(ctx context.Context, login, pw string) error {
 	if err != nil {
 		return fmt.Errorf("hash password: %w", err)
 	}
-	u.PasswordHash = hash
-	if err := s.repo.UpdateUser(ctx, u); err != nil {
-		return err
-	}
-	if err := s.repo.RevokeUserTokens(ctx, u.ID); err != nil {
-		return err
-	}
-	if err := s.repo.DeleteUserSessions(ctx, u.ID); err != nil {
+	if err := s.replacePassword(ctx, u, hash); err != nil {
 		return err
 	}
 	return s.Record(ctx, AuditEvent{Actor: "cli", Action: "password.reset", Target: login})

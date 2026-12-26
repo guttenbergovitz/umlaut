@@ -13,7 +13,7 @@ weight: 5
 | Localisation | 3 | 7 | 8 | 87% |
 | Media | 2 | 10 | 13 | 76% |
 | Editorial workflow | 2 | 14 | 18 | 77% |
-| Access and administration | 1 | 17 | 22 | 77% |
+| Access and administration | 1 | 18 | 22 | 81% |
 | Delivery | 3 | 4 | 11 | 36% |
 | Integrations and operations | 5 | 7 | 15 | 46% |
 | Quality | 6 | 3 | 6 | 50% |
@@ -52,7 +52,7 @@ The first open items of every area, in the order of the parity list. Items that 
 
 - Record-level scope per action: none, own records, all records
 - Collection-level permissions
-- Password reset by e-mail
+- Command-line tools: start a new project
 
 ### Delivery
 

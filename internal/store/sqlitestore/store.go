@@ -72,7 +72,7 @@ func Open(path string) (*Store, error) {
 	// One connection serialises access, which SQLite needs for writes and keeps the
 	// proof of concept simple. Raise it with a measurement, not a guess.
 	db.SetMaxOpenConns(1)
-	if _, err := db.ExecContext(context.Background(), schema+";\n"+identitySchema+";\n"+linkSchema+";\n"+tokenSchema+";\n"+roleSchema+";\n"+grantSchema+";\n"+fieldSchema+";\n"+auditSchema+";\n"+sessionSchema+";\n"+totpSchema+";\n"+recoverySchema); err != nil {
+	if _, err := db.ExecContext(context.Background(), schema+";\n"+identitySchema+";\n"+linkSchema+";\n"+tokenSchema+";\n"+roleSchema+";\n"+grantSchema+";\n"+fieldSchema+";\n"+auditSchema+";\n"+sessionSchema+";\n"+totpSchema+";\n"+recoverySchema+";\n"+resetSchema); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("create schema: %w", err)
 	}

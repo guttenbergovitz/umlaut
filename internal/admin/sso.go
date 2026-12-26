@@ -32,6 +32,7 @@ func WithSSO(p SSO) Option {
 // loginPage renders the sign-in page, showing the SSO button only when SSO is configured.
 func (h *handler) loginPage(v loginView) templ.Component {
 	v.SSO = h.sso != nil
+	v.Reset = h.mailer != nil
 	return loginPage(v)
 }
 
