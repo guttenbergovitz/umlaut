@@ -1,6 +1,6 @@
 ---
 title: "Localisation"
-description: "How records are translated and how a reader gets the right language. Field-by-field translation is built."
+description: "Translate records, and choose what a reader gets when a translation is missing."
 weight: 45
 aliases:
   - "/guide/localisation/"
@@ -9,13 +9,6 @@ aliases:
 One site in several languages. Each record holds its translations, and a reader gets the closest language they can read.
 
 **Use this when** you publish the same content in more than one language.
-**Partly built.** Field-by-field translation works in the panel and the API.
-
-> **Status.** Open a record and choose **Translate: pl** (or another locale). The form shows the
-> localised text, number and date fields with the original above each; an empty field falls back.
-> Save, then use **Publish changes** on the record to make it public (ADR 0056). The API has `GET` and
-> `PUT` on `/api/v1/{type}/{id}/translations/{locale}`, and `?locale=` on reads. Not built: whole-document
-> translation, translated slugs, and panel inputs for choices, structured fields and references.
 
 ## Configure the locales
 
@@ -43,18 +36,53 @@ Each type picks a policy:
 collections:
   pages:
     localisation:
-      mode: document
-      fallback: chain
+      mode: fields
       public_fallback: none
+    fields:
+      title: {type: text, localized: true}
 ```
 
-`fallback` applies in the editor: a missing translation shows the value of the next language in the chain.
-`public_fallback` applies to readers. The default `none` returns no value rather than another language's
-text, so a reader never sees the wrong language by accident.
+`public_fallback` is what readers get when a record has no translation at all in the language they ask for:
+
+| `public_fallback` | A record not translated into German |
+| --- | --- |
+| `none` (default) | is not found |
+| `default` | is served in the default language |
+| `chain` | is served in the first fallback language that has it |
+
+`fallback` is the same choice for signed-in reads and previews, and defaults to `chain`.
+
+A record that has **some** German text is served as German, and every field left empty shows the
+default-language value.
+
+`document` mode is not editable yet: such a type can be declared and read, but the panel offers no translation.
+
+## Translate a record
+
+1. Open the record and choose **Translate: pl** (or another language).
+2. Fill in the fields. The original is shown above each one. Leave a field empty to keep the original.
+3. Save. The translation is now part of the draft.
+4. Choose **Publish changes** on the record. All languages become public together.
+
+Clearing every field and saving removes the translation.
+
+The form offers localised text, textarea, rich text, number, integer, email, URL, date and datetime fields.
+Yes/no, select, relation, media, structured and slug fields have no translation input.
+
+## Read a language from your site
+
+```
+GET /api/v1/pages/{id}?locale=pl
+```
+
+The `Content-Language` header of a single read names the language served. A list with `?locale=` leaves out
+records that are not available in it, so a page may hold fewer items than asked for.
+
+Programs write translations with `GET` and `PUT` on `/api/v1/{type}/{id}/translations/{locale}`.
 
 ## Relations, media and system fields
 
 These are shared across languages. A relation points at the same record in every language, and a media item is
-the same file; only its alt text and caption can be translated, as part of a rich text document.
+the same file. The alt text and caption of an image inside rich text are translated with that document.
 
 Next: [localisation architecture](../../developer/localisation/) for how translations are stored.
