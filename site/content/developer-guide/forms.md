@@ -17,6 +17,7 @@ forms:
       email: {type: email, required: true}
       body: {type: textarea, required: true, max_length: 5000}
       consent: {type: boolean, required: true}   # a required boolean must be true
+    notify: [office@example.org]                 # optional
 ```
 
 Field types: `text`, `textarea`, `number`, `integer`, `email`, `url`, `boolean`, `date`, `datetime`, `select`.
@@ -47,4 +48,21 @@ one arrives or the inbox is opened. Without `--db` they last until the process e
 
 The panel lists each form under **Forms**: open a submission, mark it read, delete it, or **Export CSV**.
 Administrators always see it. Any other role needs a grant on the form (**Roles**, then the form's name):
-the built-in right to read content does not reach submissions. There is no e-mail yet.
+the built-in right to read content does not reach submissions.
+
+## E-mail
+
+A form with `notify` mails each submission to those addresses. Set the server and the sender:
+
+```bash
+UMLAUT_SMTP_URL=smtp://user:password@smtp.example.org:587   # smtps:// for TLS from the start (465)
+UMLAUT_SMTP_FROM=cms@example.org
+```
+
+- umlaut does not start if a form has `notify` and `UMLAUT_SMTP_URL` is empty.
+- Special characters in the user or password are percent-encoded. Amazon SES works with its SMTP
+  credentials.
+- TLS is required unless the server is on the same machine.
+- The submission is stored first. A delivery that fails is logged and not retried; the inbox still has it.
+- The message carries the submitted values, and `retention_days` does not reach the copy in a mailbox.
+- Only the addresses in `notify` receive mail. Nothing is sent to an address a visitor typed.

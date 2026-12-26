@@ -189,8 +189,12 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		if ferr != nil {
 			return app{}, ferr
 		}
+		mailer, ferr := formsMailer(set, getenv("UMLAUT_SMTP_URL"), getenv("UMLAUT_SMTP_FROM"))
+		if ferr != nil {
+			return app{}, ferr
+		}
 		mux.Handle("/api/v1/forms/", forms.Handler(set, formStore, forms.Options{
-			Origins: splitList(getenv("UMLAUT_FORMS_ORIGINS")), Proxies: proxies,
+			Origins: splitList(getenv("UMLAUT_FORMS_ORIGINS")), Proxies: proxies, Mail: mailer,
 		}))
 		adminOpts = append(adminOpts, admin.WithForms(set, formStore))
 	}
@@ -215,6 +219,24 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	}
 	ok = true
 	return app{addr: *addr, handler: root, cleanup: cleanup, media: mediaSvc}, nil
+}
+
+// formsMailer builds the mail sender. A form that promises mail must be able to send it, so a
+// missing server stops the start instead of losing notifications quietly.
+func formsMailer(set *forms.Set, server, from string) (*forms.Mailer, error) {
+	for _, key := range set.Keys() {
+		if f, _ := set.Get(key); len(f.Notify) > 0 && server == "" {
+			return nil, fmt.Errorf("serve: form %s has notify, so UMLAUT_SMTP_URL and UMLAUT_SMTP_FROM must be set", key)
+		}
+	}
+	if server == "" {
+		return nil, nil
+	}
+	mailer, err := forms.NewMailer(server, from)
+	if err != nil {
+		return nil, fmt.Errorf("serve: mail: %w", err)
+	}
+	return mailer, nil
 }
 
 // loadForms reads the forms file. A collection named forms would share the forms' address.
