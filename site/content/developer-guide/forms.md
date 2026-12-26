@@ -43,5 +43,8 @@ const response = await fetch("https://cms.example.org/api/v1/forms/contact/submi
 ## Where submissions go
 
 They are kept in the SQLite database, apart from content, and removed after `retention_days` when the next
-one arrives. Without `--db` they last until the process ends. There is no inbox in the panel and no e-mail
-yet.
+one arrives or the inbox is opened. Without `--db` they last until the process ends.
+
+The panel lists each form under **Forms**: open a submission, mark it read, delete it, or **Export CSV**.
+Administrators always see it. Any other role needs a grant on the form (**Roles**, then the form's name):
+the built-in right to read content does not reach submissions. There is no e-mail yet.

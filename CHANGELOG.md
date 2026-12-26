@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The panel has an inbox for each form: read submissions, mark them read or unread, delete them and export
+  CSV. Only administrators see it until a role is granted the form; reading content does not give access.
+  Changes and exports are written to the audit log, and exported text cannot run as a spreadsheet formula.
+
 ## v0.26.0
 
 - Forms: declare them in a YAML file (`--forms`, `UMLAUT_FORMS_PATH`) and a site can post submissions to

@@ -108,6 +108,10 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("create submissions table: %w", err)
 	}
+	if err := addReadColumn(context.Background(), db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	for _, stmt := range []string{claimSchema, claimIndexSchema} {
 		if _, err := db.ExecContext(context.Background(), stmt); err != nil {
 			_ = db.Close()

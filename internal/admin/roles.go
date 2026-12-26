@@ -105,7 +105,7 @@ func (h *handler) roleTypePage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	s := sessionFrom(ctx)
 	slug, typ := r.PathValue("slug"), r.PathValue("type")
-	coll, err := h.data.Type(typ)
+	coll, actions, err := h.grantable(typ)
 	if err != nil {
 		h.fail(w, r, typ, errUnknownType)
 		return
@@ -119,7 +119,7 @@ func (h *handler) roleTypePage(w http.ResponseWriter, r *http.Request) {
 		Path: "/admin/roles/" + slug + "/types/" + typ, CSRF: s.csrf,
 		Heading: "Permissions of " + slug + " on " + typ, Role: slug, Type: typ,
 	}
-	for _, act := range roleActions {
+	for _, act := range actions {
 		scope := grants[act]
 		if scope == "" {
 			scope = identity.ScopeNone
@@ -146,11 +146,12 @@ func (h *handler) saveRoleType(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slug, typ := r.PathValue("slug"), r.PathValue("type")
-	if _, err := h.data.Type(typ); err != nil {
+	_, actions, err := h.grantable(typ)
+	if err != nil {
 		h.fail(w, r, typ, errUnknownType)
 		return
 	}
-	for _, act := range roleActions {
+	for _, act := range actions {
 		raw := r.PostForm.Get("action_" + string(act))
 		if raw == "" {
 			continue
@@ -205,7 +206,7 @@ func (h *handler) renderRoles(w http.ResponseWriter, r *http.Request, status int
 		h.fail(w, r, "", fmt.Errorf("list roles: %w", err))
 		return
 	}
-	v := rolesView{Path: "/admin/roles", CSRF: s.csrf, Alert: alert, Types: h.data.TypeNames()}
+	v := rolesView{Path: "/admin/roles", CSRF: s.csrf, Alert: alert, Types: append(h.data.TypeNames(), h.formKeys()...)}
 	for _, b := range identity.BuiltinRoles() {
 		v.Roles = append(v.Roles, roleRow{Slug: b.Slug, Name: b.Name, Description: b.Description, BuiltIn: true})
 	}

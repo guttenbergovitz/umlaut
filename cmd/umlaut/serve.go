@@ -184,6 +184,16 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		}
 		adminOpts = append(adminOpts, admin.WithSSO(oidc.New(ssoCfg, oidcOpts...)))
 	}
+	if *formsPath != "" {
+		set, ferr := loadForms(*formsPath, model, *dynamoPrefix)
+		if ferr != nil {
+			return app{}, ferr
+		}
+		mux.Handle("/api/v1/forms/", forms.Handler(set, formStore, forms.Options{
+			Origins: splitList(getenv("UMLAUT_FORMS_ORIGINS")), Proxies: proxies,
+		}))
+		adminOpts = append(adminOpts, admin.WithForms(set, formStore))
+	}
 	mux.Handle("/admin/", admin.New(ids, svc, proxies, adminOpts...))
 	if getenv("UMLAUT_CATALOGUE") == "1" {
 		mux.Handle("GET /dev/catalogue", catalogueHandler())
@@ -193,15 +203,6 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok", "version": version})
 	})
 	mux.Handle("/", api)
-	if *formsPath != "" {
-		set, ferr := loadForms(*formsPath, model, *dynamoPrefix)
-		if ferr != nil {
-			return app{}, ferr
-		}
-		mux.Handle("/api/v1/forms/", forms.Handler(set, formStore, forms.Options{
-			Origins: splitList(getenv("UMLAUT_FORMS_ORIGINS")), Proxies: proxies,
-		}))
-	}
 	mux.Handle("GET /media/", mediaSvc.Handler())
 	if saveBaseline != nil {
 		if err := saveBaseline(); err != nil {
@@ -231,6 +232,12 @@ func loadForms(path string, model *schema.Model, dynamoPrefix string) (*forms.Se
 	set, err := forms.Load(data)
 	if err != nil {
 		return nil, fmt.Errorf("forms %s: %w", path, err)
+	}
+	// Role grants name forms and collections alike, so one name cannot mean both.
+	for _, key := range set.Keys() {
+		if _, taken := model.Collections[key]; taken {
+			return nil, fmt.Errorf("forms %s: %s is already the name of a collection", path, key)
+		}
 	}
 	return set, nil
 }
