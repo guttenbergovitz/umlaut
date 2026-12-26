@@ -7,4 +7,6 @@ type loginView struct {
 	Error string
 	// SSO shows the single sign-on button.
 	SSO bool
+	// Reset shows the way to the password reset.
+	Reset bool
 }

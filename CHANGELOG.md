@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Password reset by e-mail (ADR 0048). Set `UMLAUT_SMTP_URL`, `UMLAUT_SMTP_FROM` and
+  `UMLAUT_PUBLIC_BASE_URL` to turn it on. The link works once for 30 minutes, the answer never says whether
+  an account exists, and a reset ends the account's sessions and API tokens. `password-reset` is now a
+  reserved collection name.
+
 ## v0.28.0
 
 - A form can mail each submission: list addresses in `notify` and set `UMLAUT_SMTP_URL` and

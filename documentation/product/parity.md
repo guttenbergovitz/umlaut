@@ -113,7 +113,7 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Sign-in rate limit: 10 failures per 15 minutes per address and per login, same as the reference
 - [x] Forwarded client address believed only from configured proxies
 - [x] Last active administrator cannot be disabled or demoted
-- [ ] Password reset by e-mail
+- [x] Password reset by e-mail
 - [x] Two-factor sign-in with a one-time code
 - [x] Optional single sign-on through OpenID Connect, with local break-glass login
 - [x] Command-line tools: reset an admin password (`umlaut admin reset-password --password-stdin`)

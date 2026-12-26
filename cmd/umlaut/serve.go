@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -27,6 +28,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/media/derive"
 	"github.com/guttenbergovitz/umlaut/internal/oidc"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
+	"github.com/guttenbergovitz/umlaut/internal/smtpmail"
 	"github.com/guttenbergovitz/umlaut/internal/snapshot"
 	"github.com/guttenbergovitz/umlaut/internal/store/dynamostore"
 	"github.com/guttenbergovitz/umlaut/internal/store/sqlitestore"
@@ -184,13 +186,23 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		}
 		adminOpts = append(adminOpts, admin.WithSSO(oidc.New(ssoCfg, oidcOpts...)))
 	}
+	mailer, err := newMailer(getenv)
+	if err != nil {
+		return app{}, err
+	}
+	// Reset needs a mail server and the panel's public address (ADR 0048).
+	if base := getenv("UMLAUT_PUBLIC_BASE_URL"); mailer != nil && base != "" {
+		if err = checkBaseURL(base); err != nil {
+			return app{}, err
+		}
+		adminOpts = append(adminOpts, admin.WithPasswordReset(mailer, base))
+	}
 	if *formsPath != "" {
 		set, ferr := loadForms(*formsPath, model, *dynamoPrefix)
 		if ferr != nil {
 			return app{}, ferr
 		}
-		mailer, ferr := formsMailer(set, getenv("UMLAUT_SMTP_URL"), getenv("UMLAUT_SMTP_FROM"))
-		if ferr != nil {
+		if ferr = checkFormMail(set, mailer); ferr != nil {
 			return app{}, ferr
 		}
 		mux.Handle("/api/v1/forms/", forms.Handler(set, formStore, forms.Options{
@@ -221,22 +233,39 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	return app{addr: *addr, handler: root, cleanup: cleanup, media: mediaSvc}, nil
 }
 
-// formsMailer builds the mail sender. A form that promises mail must be able to send it, so a
-// missing server stops the start instead of losing notifications quietly.
-func formsMailer(set *forms.Set, server, from string) (*forms.Mailer, error) {
-	for _, key := range set.Keys() {
-		if f, _ := set.Get(key); len(f.Notify) > 0 && server == "" {
-			return nil, fmt.Errorf("serve: form %s has notify, so UMLAUT_SMTP_URL and UMLAUT_SMTP_FROM must be set", key)
-		}
-	}
+// newMailer builds the mail sender, or none when no server is configured.
+func newMailer(getenv func(string) string) (*smtpmail.Mailer, error) {
+	server := getenv("UMLAUT_SMTP_URL")
 	if server == "" {
 		return nil, nil
 	}
-	mailer, err := forms.NewMailer(server, from)
+	mailer, err := smtpmail.NewMailer(server, getenv("UMLAUT_SMTP_FROM"))
 	if err != nil {
 		return nil, fmt.Errorf("serve: mail: %w", err)
 	}
 	return mailer, nil
+}
+
+// checkFormMail stops the start when a form promises mail that cannot be sent, instead of losing
+// notifications quietly.
+func checkFormMail(set *forms.Set, mailer *smtpmail.Mailer) error {
+	for _, key := range set.Keys() {
+		if f, _ := set.Get(key); len(f.Notify) > 0 && mailer == nil {
+			return fmt.Errorf("serve: form %s has notify, so UMLAUT_SMTP_URL and UMLAUT_SMTP_FROM must be set", key)
+		}
+	}
+	return nil
+}
+
+// checkBaseURL accepts an absolute address. Reset links carry a secret, so plain HTTP is for this
+// machine only.
+func checkBaseURL(base string) error {
+	u, err := url.Parse(base)
+	local := err == nil && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1")
+	if err != nil || u.Host == "" || (u.Scheme != "https" && (u.Scheme != "http" || !local)) || u.RawQuery != "" {
+		return errors.New("serve: UMLAUT_PUBLIC_BASE_URL must be the panel's https address")
+	}
+	return nil
 }
 
 // loadForms reads the forms file. A collection named forms would share the forms' address.

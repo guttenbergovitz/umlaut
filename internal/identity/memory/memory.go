@@ -28,6 +28,7 @@ type Repo struct {
 	fields   map[string]map[string]map[string]identity.FieldRule      // role -> type -> field
 	audit    []identity.AuditEvent
 	sessions map[string]identity.Session
+	resets   map[string]identity.ResetToken
 }
 
 // New returns an empty repository.
@@ -44,6 +45,7 @@ func New() *Repo {
 		grants:   map[string]map[string]map[identity.Action]identity.Scope{},
 		fields:   map[string]map[string]map[string]identity.FieldRule{},
 		sessions: map[string]identity.Session{},
+		resets:   map[string]identity.ResetToken{},
 	}
 }
 
@@ -299,6 +301,32 @@ func (r *Repo) ListAudit(_ context.Context, limit int) ([]identity.AuditEvent, e
 		out = append(out, r.audit[i])
 	}
 	return out, nil
+}
+
+func (r *Repo) PutResetToken(_ context.Context, t identity.ResetToken) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.resets[t.UserID] = t
+	return nil
+}
+
+func (r *Repo) TakeResetToken(_ context.Context, hash string, now time.Time) (identity.ResetToken, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for user, t := range r.resets {
+		if t.Hash == hash && t.ExpiresAt.After(now) {
+			delete(r.resets, user)
+			return t, nil
+		}
+	}
+	return identity.ResetToken{}, identity.ErrNotFound
+}
+
+func (r *Repo) DeleteResetTokens(_ context.Context, userID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.resets, userID)
+	return nil
 }
 
 func (r *Repo) CreateSession(_ context.Context, sess identity.Session) error {

@@ -86,6 +86,8 @@ type Accounts interface {
 	Own
 	Users
 	Roles
+	RequestReset(ctx context.Context, who string) ([]identity.ResetGrant, error)
+	CompleteReset(ctx context.Context, token, pw string) error
 	Record(ctx context.Context, ev identity.AuditEvent) error
 	Audit(ctx context.Context, actor identity.User, limit int) ([]identity.AuditEvent, error)
 }
@@ -136,7 +138,10 @@ type handler struct {
 	trusted  []netip.Addr
 	limiter  identity.RateLimitStore
 	media    Media
-	sso      SSO
+	// mailer and baseURL are set when password reset is on (ADR 0048).
+	mailer  Mailer
+	baseURL string
+	sso     SSO
 	// previewSecret signs the draft preview links shown on saved records (ADR 0053); empty hides them.
 	previewSecret []byte
 	// previewURL is the site address for types without their own preview_url (ADR 0058).
@@ -178,6 +183,7 @@ func New(accounts Accounts, data Content, trusted []netip.Addr, opts ...Option) 
 	}
 	mux.HandleFunc("GET /admin/login", h.loginForm)
 	mux.HandleFunc("POST /admin/login", h.signIn)
+	h.resetRoutes(mux)
 	mux.HandleFunc("GET /admin/sso/start", h.ssoStart)
 	mux.HandleFunc("GET /admin/sso/callback", h.ssoCallback)
 	mux.HandleFunc("POST /admin/logout", h.requireSession(h.logout))

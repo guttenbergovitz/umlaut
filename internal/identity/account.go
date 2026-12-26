@@ -44,14 +44,7 @@ func (s *Service) ChangeOwnPassword(ctx context.Context, actor User, current, ne
 	if err != nil {
 		return fmt.Errorf("hash password: %w", err)
 	}
-	fresh.PasswordHash = hash
-	if err := s.repo.UpdateUser(ctx, fresh); err != nil {
-		return err
-	}
-	if err := s.repo.RevokeUserTokens(ctx, fresh.ID); err != nil {
-		return err
-	}
-	if err := s.repo.DeleteUserSessions(ctx, fresh.ID); err != nil {
+	if err := s.replacePassword(ctx, fresh, hash); err != nil {
 		return err
 	}
 	return s.Record(ctx, AuditEvent{Actor: fresh.Login, Action: "password.change", Target: fresh.Login})

@@ -48,6 +48,10 @@ func (s *Service) SetEmail(ctx context.Context, actor User, userID, email string
 	if err := s.repo.UpdateUser(ctx, target); err != nil {
 		return err
 	}
+	// A link sent to the old address must not work.
+	if err := s.repo.DeleteResetTokens(ctx, target.ID); err != nil {
+		return err
+	}
 	return s.Record(ctx, AuditEvent{Actor: actor.Login, Action: "user.email", Target: target.Login})
 }
 
@@ -64,6 +68,9 @@ func (s *Service) SetEmailByLogin(ctx context.Context, login, email string) erro
 	}
 	u.Email = e
 	if err := s.repo.UpdateUser(ctx, u); err != nil {
+		return err
+	}
+	if err := s.repo.DeleteResetTokens(ctx, u.ID); err != nil {
 		return err
 	}
 	return s.Record(ctx, AuditEvent{Actor: "operator", Action: "user.email", Target: u.Login})
