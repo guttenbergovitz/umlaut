@@ -1,0 +1,72 @@
+package admin
+
+import (
+	"strconv"
+
+	"github.com/guttenbergovitz/umlaut/internal/ui"
+)
+
+// inboxBody lists the submissions of a form; each one opens in place.
+templ inboxBody(v inboxView) {
+	<div class="page-header">
+		<div class="page-heading">
+			<h1>{ v.Title }</h1>
+			<p class="field-note">{ strconv.Itoa(v.Unread) } unread. Submissions are removed after { strconv.Itoa(v.RetentionDays) } days.</p>
+		</div>
+		if len(v.Rows) > 0 {
+			<div class="page-actions">
+				@ui.Button(ui.ButtonProps{Label: "Export CSV", Variant: ui.ButtonSecondary, Href: v.Path + "/export.csv"})
+			</div>
+		}
+	</div>
+	if len(v.Rows) == 0 {
+		<section class="ui-box record-list">
+			<div class="empty-state">
+				<h3>Nothing here yet.</h3>
+			</div>
+		</section>
+	} else {
+		<div class="ui-stack">
+			for _, row := range v.Rows {
+				<details class="ui-box submission">
+					<summary>
+						if row.Read {
+							@ui.Badge(ui.BadgeProps{Label: "Read"})
+						} else {
+							@ui.Badge(ui.BadgeProps{Label: "Unread", Tone: ui.Success})
+						}
+						<strong>{ row.Summary }</strong>
+						<time class="record-date" datetime={ row.At.Format("2006-01-02T15:04:05Z07:00") }>{ row.At.UTC().Format("2 Jan 2006, 15:04") } UTC</time>
+					</summary>
+					<dl>
+						for _, f := range row.Values {
+							<dt>{ f.Label }</dt>
+							<dd>{ f.Value }</dd>
+						}
+					</dl>
+					<div class="ui-cluster u-gap-small">
+						if v.CanUpdate {
+							<form method="post" action={ templ.SafeURL(v.Path + "/" + row.ID + "/" + markOp(row.Read)) }>
+								<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+								@ui.Button(ui.ButtonProps{Label: "Mark " + markOp(row.Read), Variant: ui.ButtonSecondary, Submit: true})
+							</form>
+						}
+						if v.CanDelete {
+							<form method="post" action={ templ.SafeURL(v.Path + "/" + row.ID + "/delete") }>
+								<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+								@ui.Button(ui.ButtonProps{Label: "Delete for good", Variant: ui.ButtonDanger, Symbol: "trash", Submit: true})
+							</form>
+						}
+					</div>
+				</details>
+			}
+		</div>
+	}
+}
+
+func markOp(read bool) string {
+	if read {
+		return "unread"
+	}
+	return "read"
+}

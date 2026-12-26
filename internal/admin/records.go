@@ -286,6 +286,13 @@ func (h *handler) nav(ctx context.Context, u identity.User, active string) ([]ui
 		}},
 		{Heading: "Content", Icon: "file", Active: active != "", Items: items},
 	}
+	inboxes, err := h.formLinks(ctx, u, active)
+	if err != nil {
+		return nil, err
+	}
+	if len(inboxes) > 0 {
+		groups = append(groups, ui.NavGroup{Heading: "Forms", Icon: "file", Active: true, Items: inboxes})
+	}
 	if admin := adminNav(u, active); len(admin.Items) > 0 {
 		groups = append(groups, admin)
 	}

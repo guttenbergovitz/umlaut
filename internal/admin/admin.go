@@ -15,6 +15,7 @@ import (
 	"github.com/a-h/templ"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
+	"github.com/guttenbergovitz/umlaut/internal/forms"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"github.com/guttenbergovitz/umlaut/internal/ui"
@@ -36,6 +37,7 @@ type Sessions interface {
 type Permissions interface {
 	// Scope says which records of a type the user may act on with act.
 	Scope(ctx context.Context, u identity.User, typ string, act identity.Action) (identity.Scope, error)
+	GrantedScope(ctx context.Context, u identity.User, typ string, act identity.Action) (identity.Scope, error)
 	// FieldRules says which fields of a type the user may see, edit or not see at all.
 	FieldRules(ctx context.Context, u identity.User, typ string) (map[string]identity.FieldRule, error)
 }
@@ -139,6 +141,9 @@ type handler struct {
 	previewSecret []byte
 	// previewURL is the site address for types without their own preview_url (ADR 0058).
 	previewURL string
+	// forms and submissions are set when the installation serves forms (ADR 0059).
+	forms       *forms.Set
+	submissions forms.Store
 }
 
 // WithRateLimits replaces the in-process sign-in limit with a shared one (ADR 0054). Nil keeps
@@ -209,6 +214,11 @@ func New(accounts Accounts, data Content, trusted []netip.Addr, opts ...Option) 
 	mux.HandleFunc("POST /admin/roles/{slug}/types/{type}", h.requireSession(h.saveRoleType))
 	mux.HandleFunc("GET /admin/users/{id}/tokens", h.requireSession(h.tokensPage))
 	mux.HandleFunc("POST /admin/users/{id}/tokens/{token}/revoke", h.requireSession(h.revokeToken))
+	if h.forms != nil {
+		mux.HandleFunc("GET /admin/inbox/{key}/submissions", h.requireSession(h.inbox))
+		mux.HandleFunc("GET /admin/inbox/{key}/export.csv", h.requireSession(h.exportSubmissions))
+		mux.HandleFunc("POST /admin/inbox/{key}/{id}/{op}", h.requireSession(h.changeSubmission))
+	}
 	if h.media != nil {
 		mux.HandleFunc("GET /admin/media/upload", h.requireSession(h.uploadForm))
 		mux.HandleFunc("POST /admin/media/upload", h.requireSession(h.uploadMedia))
