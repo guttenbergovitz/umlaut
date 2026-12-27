@@ -165,23 +165,37 @@ func entriesFrom(f schema.Field, v any) []entry {
 	return out
 }
 
-// applyOperation changes the entries of one field for an add, remove, up, down or retype request.
-// The request names the field and the index it acts on. Retype changes nothing here: the entry's
-// type came from the form, so its sub-fields already follow the new block when the page is shown.
+// applyOperation changes the entries of one field for an add, copy, remove, up or down request.
+// The request names the field and the index it acts on. "add.<block>" adds a block of that type.
 func applyOperation(f schema.Field, entries []entry, kind string, idx int) ([]entry, error) {
-	switch kind {
-	case "add":
+	kind, block, _ := strings.Cut(kind, ".")
+	full := func() error {
 		if !f.Repeatable && len(entries) > 0 {
-			return entries, errOnlyOne
+			return errOnlyOne
 		}
 		if f.MaxItems > 0 && len(entries) >= f.MaxItems {
-			return entries, errAtMaximum
+			return errAtMaximum
 		}
-		e := entry{Values: map[string]string{}}
-		if f.Type == schema.Blocks && len(f.Blocks) > 0 {
-			e.Type = f.BlockNames()[0]
+		return nil
+	}
+	switch kind {
+	case "add":
+		if _, known := f.Blocks[block]; f.Type == schema.Blocks && !known {
+			return entries, errMalformed
 		}
-		return append(entries, e), nil
+		if err := full(); err != nil {
+			return entries, err
+		}
+		return append(entries, entry{Type: block, Values: map[string]string{}}), nil
+	case "copy":
+		if idx < 0 || idx >= len(entries) {
+			return entries, errMalformed
+		}
+		if err := full(); err != nil {
+			return entries, err
+		}
+		again := entry{Type: entries[idx].Type, Values: maps.Clone(entries[idx].Values)}
+		return slices.Insert(entries, idx+1, again), nil
 	case "remove":
 		if idx < 0 || idx >= len(entries) {
 			return entries, errMalformed
@@ -196,11 +210,6 @@ func applyOperation(f schema.Field, entries []entry, kind string, idx int) ([]en
 			return entries, errMalformed
 		}
 		entries[idx], entries[other] = entries[other], entries[idx]
-		return entries, nil
-	case "retype":
-		if idx < 0 || idx >= len(entries) {
-			return entries, errMalformed
-		}
 		return entries, nil
 	}
 	return entries, errMalformed

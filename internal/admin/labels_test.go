@@ -39,7 +39,7 @@ collections:
 	}
 	page := out.String()
 	last := -1
-	for _, want := range []string{"Page sections", `value="zed"`, ">Opening<", `value="alpha"`, ">alpha<", "Main heading", "Keep it short.", "Button link"} {
+	for _, want := range []string{"Page sections", "1. Opening", "Main heading", "Keep it short.", "Button link", ">Add Opening<", ">Add alpha<"} {
 		at := strings.Index(page, want)
 		if at < last || at < 0 {
 			t.Fatalf("%q missing or out of order in %s", want, page)

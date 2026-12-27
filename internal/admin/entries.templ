@@ -15,42 +15,50 @@ templ structuredInput(s structuredView, opPath string) {
 			@ui.ValidationAlert(s.Errors)
 		}
 		for _, e := range s.Entries {
-			<div class="entry">
-				<input type="hidden" name={ e.Prefix + ".__present" } value="1"/>
-				if s.Kind == schema.Blocks {
-					<label class="field-label" for={ e.Prefix + ".type" }>Block</label>
-					<select class="ui-select" id={ e.Prefix + ".type" } name={ e.Prefix + ".type" } disabled?={ s.ReadOnly }>
-						for _, b := range e.Blocks {
-							<option value={ b.Name } selected?={ b.Name == e.Type }>{ b.Caption }</option>
-						}
-					</select>
-					if !s.ReadOnly {
-						@ui.ActionButton(ui.ActionButtonProps{Label: "Change block", Variant: ui.ButtonSecondary, Name: "op", Value: e.Retype, FormAction: opPath})
+			<details class="entry" open?={ e.Open }>
+				<summary autofocus?={ e.Focus }>{ e.Title }</summary>
+				<div class="entry-body">
+					<input type="hidden" name={ e.Prefix + ".__present" } value="1"/>
+					if s.Kind == schema.Blocks {
+						<input type="hidden" name={ e.Prefix + ".type" } value={ e.Type }/>
 					}
-				}
-				for _, f := range e.Fields {
-					if f.Relation != nil {
-						@relationInput(*f.Relation, opPath)
-					} else {
-						@editorInput(f)
+					for _, f := range e.Fields {
+						<div class="editor-field">
+							if f.Relation != nil {
+								@relationInput(*f.Relation, opPath)
+							} else {
+								@editorInput(f)
+							}
+							if f.Help != "" {
+								<p class="field-help">{ f.Help }</p>
+							}
+						</div>
 					}
-					if f.Help != "" {
-						<p class="field-help">{ f.Help }</p>
+					if s.Repeatable && !s.ReadOnly {
+						<div class="entry-actions">
+							if !e.First {
+								@ui.ActionButton(ui.ActionButtonProps{Label: "Up", Variant: ui.ButtonSecondary, Name: "op", Value: e.Up, FormAction: opPath})
+							}
+							if !e.Last {
+								@ui.ActionButton(ui.ActionButtonProps{Label: "Down", Variant: ui.ButtonSecondary, Name: "op", Value: e.Down, FormAction: opPath})
+							}
+							@ui.ActionButton(ui.ActionButtonProps{Label: "Duplicate", Variant: ui.ButtonSecondary, Name: "op", Value: e.Copy, FormAction: opPath, Disabled: !s.CanAdd})
+							@ui.ActionButton(ui.ActionButtonProps{Label: "Remove", Variant: ui.ButtonDanger, Name: "op", Value: e.Remove, FormAction: opPath})
+						</div>
 					}
-				}
-				if s.Repeatable && !s.ReadOnly {
-					if !e.First {
-						@ui.ActionButton(ui.ActionButtonProps{Label: "Up", Variant: ui.ButtonSecondary, Name: "op", Value: e.Up, FormAction: opPath})
-					}
-					if !e.Last {
-						@ui.ActionButton(ui.ActionButtonProps{Label: "Down", Variant: ui.ButtonSecondary, Name: "op", Value: e.Down, FormAction: opPath})
-					}
-					@ui.ActionButton(ui.ActionButtonProps{Label: "Remove", Variant: ui.ButtonDanger, Name: "op", Value: e.Remove, FormAction: opPath})
-				}
-			</div>
+				</div>
+			</details>
 		}
 		if s.Repeatable && !s.ReadOnly {
-			@ui.ActionButton(ui.ActionButtonProps{Label: "Add entry", Variant: ui.ButtonPrimary, Name: "op", Value: "add:" + s.Name, FormAction: opPath, Disabled: !s.CanAdd})
+			<div class="entry-actions">
+				if s.Kind == schema.Blocks {
+					for _, b := range s.Blocks {
+						@ui.ActionButton(ui.ActionButtonProps{Label: "Add " + b.Caption, Variant: ui.ButtonSecondary, Name: "op", Value: "add." + b.Name + ":" + s.Name, FormAction: opPath, Disabled: !s.CanAdd})
+					}
+				} else {
+					@ui.ActionButton(ui.ActionButtonProps{Label: "Add entry", Variant: ui.ButtonSecondary, Name: "op", Value: "add:" + s.Name, FormAction: opPath, Disabled: !s.CanAdd})
+				}
+			</div>
 		}
 	</fieldset>
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.33.0
+
+- Page sections are added by type in one step, fold to a line naming them and can be duplicated. The type
+  selector with its "Change block" button is gone: a section keeps the type it was added with.
+
 ## v0.32.1
 
 - A record or picture chosen inside a section shows its name, not its ID.
