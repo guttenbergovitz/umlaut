@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.43.0
+
+- `image` and `file` fields take `accept`, a list of formats, and `max_items` when they are `multiple`.
+
 ## v0.42.0
 
 - A `select` option can have a label shown in the panel, and a multiple select a `max_items` limit.

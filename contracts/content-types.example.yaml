@@ -67,6 +67,8 @@ collections:
                 type: image
               attachment:
                 type: file
+                # accept: jpg, png, gif, webp, avif, svg, pdf.
+                accept: [pdf]
               people:
                 type: relation
                 to: authors
