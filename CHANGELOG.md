@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The Lambda template passes on the mail, preview, forms and token settings, and the build can pack the forms and
+  image preset files. The form submission limit is shared between instances.
+
 ## v0.45.0
 
 - The dashboard lists the latest changes. Records gain the time and author of their last save; SQLite databases gain

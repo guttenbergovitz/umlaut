@@ -207,7 +207,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 			return app{}, ferr
 		}
 		mux.Handle("/api/v1/forms/", forms.Handler(set, formStore, forms.Options{
-			Origins: splitList(getenv("UMLAUT_FORMS_ORIGINS")), Proxies: proxies, Mail: mailer,
+			Origins: splitList(getenv("UMLAUT_FORMS_ORIGINS")), Proxies: proxies, Mail: mailer, Limits: rateLimits,
 		}))
 		adminOpts = append(adminOpts, admin.WithForms(set, formStore))
 	}
