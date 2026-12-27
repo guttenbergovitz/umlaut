@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.39.0
 
 - Records are found by any part of their title in lists, pickers and the command palette. The public API has no
   search, as before.
