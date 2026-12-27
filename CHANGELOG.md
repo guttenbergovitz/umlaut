@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.38.0
 
 - Rich text holds YouTube and Vimeo videos. The server asks the provider once for the title and picture;
   no provider HTML is stored, and no player is loaded in the editor.
