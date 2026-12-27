@@ -1,6 +1,6 @@
 ---
 title: "Rich content"
-description: "3 of 4 done."
+description: "4 of 7 done."
 weight: 20
 stage: "4"
 ---
@@ -10,5 +10,8 @@ stage: "4"
 
 - [x] Structured rich text, with a validated subset
 - [x] Images inside rich text
+- [x] Tables inside rich text
+- [ ] Table field
+- [ ] Video and map embeds inside rich text
 - [ ] Markdown authoring alongside structured rich text
 - [x] Preset for search-engine metadata fields

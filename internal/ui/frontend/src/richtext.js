@@ -1,5 +1,6 @@
 import { Editor, Node as TiptapNode } from '@tiptap/core';
 import Link from '@tiptap/extension-link';
+import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import StarterKit from '@tiptap/starter-kit';
 
 // Allowed attributes mirroring internal/richtext (ADR 0030, ADR 0031).
@@ -7,6 +8,7 @@ const ALLOWED = {
   heading: ['level'],
   orderedList: ['start'],
   image: ['media', 'alt', 'caption'],
+  table: ['caption'],
 };
 
 const MAX_HREF_BYTES = 2048;
@@ -55,6 +57,53 @@ const UmlautLink = Link.extend({
     return { href: { default: null } };
   },
 });
+
+// A table may carry a caption; it is edited in the table bar.
+const UmlautTable = Table.extend({
+  addAttributes() {
+    return { caption: { default: '', parseHTML: (el) => el.querySelector('caption')?.textContent ?? '' } };
+  },
+});
+
+// Cells hold paragraphs only and are never merged (ADR 0031), also when pasted from elsewhere.
+const plainCell = (cell) => cell.extend({
+  content: 'paragraph+',
+  addAttributes() {
+    return {
+      colspan: { default: 1, parseHTML: () => 1 },
+      rowspan: { default: 1, parseHTML: () => 1 },
+      colwidth: { default: null, parseHTML: () => null },
+    };
+  },
+});
+
+// A pasted cell with a heading or a list would break the table apart, so its content becomes paragraphs.
+function flattenCells(html) {
+  if (!/<t[dh][\s>]/i.test(html)) return html;
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const blocks = 'h1,h2,h3,h4,h5,h6,blockquote,ul,ol,li,div,pre';
+  // Innermost first, so a wrapper is judged after its content.
+  for (const el of [...doc.querySelectorAll(`:is(td,th) :is(${blocks})`)].reverse()) {
+    if (el.querySelector('p') || el.matches('ul,ol')) {
+      el.replaceWith(...el.childNodes);
+      continue;
+    }
+    const paragraph = doc.createElement('p');
+    paragraph.append(...el.childNodes);
+    el.replaceWith(paragraph);
+  }
+  return doc.body.innerHTML;
+}
+
+const TABLE_ACTIONS = {
+  rowAdd: 'addRowAfter',
+  columnAdd: 'addColumnAfter',
+  rowDelete: 'deleteRow',
+  columnDelete: 'deleteColumn',
+  headerRow: 'toggleHeaderRow',
+  headerColumn: 'toggleHeaderColumn',
+  tableDelete: 'deleteTable',
+};
 
 // Block image referencing a media record ID (ADR 0031), never an arbitrary URL.
 const UmlautImage = TiptapNode.create({
@@ -130,10 +179,17 @@ function mountEditor(host) {
         isAllowedUri: (url) => validHref(url),
       }),
       UmlautImage,
+      UmlautTable.configure({ resizable: false }),
+      TableRow,
+      plainCell(TableCell),
+      plainCell(TableHeader),
     ],
     content: parseDoc(input.value),
     // The classes are those of the vendored stylesheet (ADR 0018).
-    editorProps: { attributes: { class: 'rich-content', 'aria-label': host.dataset.label ?? 'Rich text' } },
+    editorProps: {
+      attributes: { class: 'rich-content', 'aria-label': host.dataset.label ?? 'Rich text' },
+      transformPastedHTML: flattenCells,
+    },
     onUpdate({ editor: instance }) {
       input.value = JSON.stringify(clean(instance.getJSON()));
       input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -143,10 +199,23 @@ function mountEditor(host) {
   // The stylesheet hides the toolbar until the editor is ready, and marks the pressed buttons.
   host.dataset.ready = '';
   const levels = { h2: 2, h3: 3, h4: 4 };
+  const tableBar = host.querySelector('[data-rt-table]');
+  const caption = host.querySelector('[data-rt-caption]');
+  caption?.addEventListener('input', () => editor.commands.updateAttributes('table', { caption: caption.value }));
+  // Enter in the caption goes back to the text rather than submitting the record.
+  caption?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    editor.commands.focus();
+  });
   editor.on('transaction', () => {
+    if (tableBar) {
+      tableBar.hidden = !editor.isActive('table');
+      if (document.activeElement !== caption) caption.value = editor.getAttributes('table').caption ?? '';
+    }
     for (const button of host.querySelectorAll('[data-rt-action]')) {
       const action = button.dataset.rtAction;
-      if (action === 'image') continue;
+      if (action === 'image' || action === 'table' || action in TABLE_ACTIONS) continue;
       const active = levels[action] ? editor.isActive('heading', { level: levels[action] }) : editor.isActive(action);
       button.setAttribute('aria-pressed', String(active));
     }
@@ -158,6 +227,10 @@ function mountEditor(host) {
     event.preventDefault();
     const action = button.dataset.rtAction;
     const chain = editor.chain().focus();
+    if (action in TABLE_ACTIONS) {
+      chain[TABLE_ACTIONS[action]]().run();
+      return;
+    }
     switch (action) {
       case 'bold': chain.toggleBold().run(); break;
       case 'italic': chain.toggleItalic().run(); break;
@@ -168,6 +241,10 @@ function mountEditor(host) {
       case 'orderedList': chain.toggleOrderedList().run(); break;
       case 'blockquote': chain.toggleBlockquote().run(); break;
       case 'image': insertImage(editor); break;
+      case 'table':
+        // One table at a time: tables do not nest.
+        if (!editor.isActive('table')) chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+        break;
       case 'link': {
         const href = window.prompt('Link URL (https://, /path, or #anchor):', editor.getAttributes('link').href ?? '');
         if (href === null) return;

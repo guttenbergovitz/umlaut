@@ -348,6 +348,12 @@ templ richTextField(f editorField) {
 						<button type="button" class="rich-button rich-button--text" data-rt-action={ b.Action } title={ b.Title } aria-label={ b.Title }>{ b.Label }</button>
 					}
 				</div>
+				<div class="rich-table" role="toolbar" aria-label={ f.Caption + " table" } data-rt-table hidden>
+					for _, b := range tableButtons {
+						<button type="button" class="button button-secondary button-small" data-rt-action={ b.Action }>{ b.Label }</button>
+					}
+					<input type="text" class="ui-input" data-rt-caption maxlength="500" placeholder="Table caption" aria-label="Table caption"/>
+				</div>
 				<div class="rich-surface" data-richtext-surface></div>
 				<textarea id={ f.Name } name={ f.Name } hidden>{ f.Value }</textarea>
 			</div>
