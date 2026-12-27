@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A record or picture chosen inside a section shows its name, not its ID.
+
 ## v0.32.0
 
 - Groups and blocks may hold `image`, `file` and `relation` fields (ADR 0060). They are checked, counted as

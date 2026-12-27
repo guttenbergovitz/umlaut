@@ -25,3 +25,17 @@ func TestEntries_KeepReferences(t *testing.T) {
 		t.Fatalf("round trip = %v", again)
 	}
 }
+
+// The picker script names a chosen record from this block; without it a section shows an ID.
+func TestLabels_NameChoicesInsideSections(t *testing.T) {
+	picker := func(id, label string) *relationView {
+		return &relationView{Picks: []pick{{ID: id, Label: label, Selected: true}, {ID: "other", Label: "Not chosen"}}}
+	}
+	v := editorView{
+		Relations:  []relationView{*picker("a1", "Top")},
+		Structured: []structuredView{{Entries: []entryView{{Fields: []editorField{{Relation: picker("m1", "Red dot")}, {}}}}}},
+	}
+	if got, want := v.labelsJSON(), `{"a1":"Top","m1":"Red dot"}`; got != want {
+		t.Fatalf("labels = %s, want %s", got, want)
+	}
+}

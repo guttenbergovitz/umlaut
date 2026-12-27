@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
@@ -205,11 +206,22 @@ func (v editorView) labelsScript() string {
 	return `<script type="application/json" data-reference-labels>` + v.labelsJSON() + `</script>`
 }
 
-// labelsJSON gives the labels of the chosen records of the single relations, for the picker to show
-// without a search. Go escapes HTML characters in JSON, so the block is safe inside a script element.
+// labelsJSON gives the labels of the chosen records of the single references, those inside sections
+// too, for the picker to show without a search. Go escapes HTML characters in JSON, so the block is
+// safe inside a script element.
 func (v editorView) labelsJSON() string {
+	relations := slices.Clone(v.Relations)
+	for _, s := range v.Structured {
+		for _, e := range s.Entries {
+			for _, f := range e.Fields {
+				if f.Relation != nil {
+					relations = append(relations, *f.Relation)
+				}
+			}
+		}
+	}
 	labels := map[string]string{}
-	for _, r := range v.Relations {
+	for _, r := range relations {
 		if r.Multiple {
 			continue
 		}
