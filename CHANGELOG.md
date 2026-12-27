@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.40.0
 
 - A `table` field type holds one table, with a header placement, size limits, an optional caption and links in
   cells when the model allows them.
