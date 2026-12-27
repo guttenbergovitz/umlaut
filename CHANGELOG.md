@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.43.0
 
 - `image` and `file` fields take `accept`, a list of formats, and `max_items` when they are `multiple`.
 
