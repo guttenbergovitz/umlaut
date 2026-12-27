@@ -90,3 +90,11 @@
 .submission dd { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .login-link { margin-top: 1rem; text-align: center; font-size: 0.875rem; }
+
+/* A list inside a section is boxes within boxes: let them shrink, and spend less on padding on a phone. */
+.entry-body { grid-template-columns: minmax(0, 1fr); }
+.entry-body fieldset, .collection-list, .collection-item { min-width: 0; }
+@media (max-width: 560px) {
+  .entry-body { padding-inline: 8px; }
+  .entry-body fieldset, .entry-body .collection-item { padding-inline: 8px; }
+}

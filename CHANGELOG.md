@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.35.0
+
+- A list of chosen records or pictures is a list of rows that can be searched by name, moved and removed,
+  and keeps that order. The multi-select box and its Search button are gone.
+
 ## v0.34.1
 
 - **Fixed:** the Users page offered no built-in roles, so an administrator, editor or viewer could not be

@@ -1,8 +1,10 @@
 package admin
 
 import (
+	"context"
 	"net/url"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/guttenbergovitz/umlaut/internal/schema"
@@ -37,5 +39,25 @@ func TestLabels_NameChoicesInsideSections(t *testing.T) {
 	}
 	if got, want := v.labelsJSON(), `{"a1":"Top","m1":"Red dot"}`; got != want {
 		t.Fatalf("labels = %s, want %s", got, want)
+	}
+}
+
+// A list of chosen records is edited in order: one row per record, posted in the order shown.
+func TestRelationInput_ListsChoicesInTheirOrder(t *testing.T) {
+	picks := []pick{{ID: "a", Label: "Ann", Selected: true}, {ID: "b", Label: "Bob", Selected: true}, {ID: "c", Label: "Cy"}}
+	r := relationView{Name: "people", Caption: "People", Multiple: true, Target: "authors", Picks: []pick{picks[1], picks[0]}}
+	var out strings.Builder
+	if err := relationInput(r, "/op").Render(context.Background(), &out); err != nil {
+		t.Fatal(err)
+	}
+	rows, _, _ := strings.Cut(out.String(), "<template>")
+	b, a := strings.Index(rows, `name="people" value="b"`), strings.Index(rows, `name="people" value="a"`)
+	if b < 0 || a < b || strings.Contains(rows, `value="c"`) || strings.Contains(out.String(), "<select") {
+		t.Fatalf("rows out of order: %s", rows)
+	}
+	for _, want := range []string{"data-collection-action=\"add\"", "data-collection-action=\"up\"", "data-reference-picker"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %s", want)
+		}
 	}
 }
