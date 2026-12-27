@@ -66,6 +66,22 @@ The value is a rich text document with a single `table` node. The header cells m
 panel keeps them there as rows and columns are added or removed. Cells hold text, bold, italic and, if `cells`
 says so, links. Pictures in cells are not supported. A table may sit inside a group or a block.
 
+## Select options
+
+```yaml
+channels:
+  type: select
+  multiple: true
+  max_items: 2
+  options:
+    - {value: web, label: Website}
+    - newsletter
+```
+
+An option is written as its value, or as `value` and `label`. Records store and the API returns the value; the panel
+shows the label. A label can change freely, a value cannot without migrating the records that hold it. `max_items`
+limits how many options a `multiple` select takes. Public forms offer and show values.
+
 ## Defaults and limits
 
 ```yaml

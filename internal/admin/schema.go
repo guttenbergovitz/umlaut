@@ -90,7 +90,7 @@ func fieldDetail(f schema.Field) string {
 		parts = append(parts, fmt.Sprintf("max %d characters", f.MaxLength))
 	}
 	if len(f.Options) > 0 {
-		parts = append(parts, "options: "+strings.Join(f.Options, ", "))
+		parts = append(parts, "options: "+strings.Join(f.Options.Values(), ", "))
 	}
 	if f.From != "" {
 		parts = append(parts, "generated from "+f.From)

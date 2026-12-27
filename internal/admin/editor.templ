@@ -313,14 +313,14 @@ templ editorInput(f editorField) {
 		<fieldset class="choices" disabled?={ f.ReadOnly }>
 			<legend>{ f.Caption }</legend>
 			for _, o := range f.Options {
-				<label class="choice"><input type="checkbox" name={ f.Name } value={ o } checked?={ f.chosen(o) }/> { o }</label>
+				<label class="choice"><input type="checkbox" name={ f.Name } value={ o.Value } checked?={ f.chosen(o.Value) }/> { f.Options.Label(o.Value) }</label>
 			}
 			for _, msg := range f.Errors {
 				<p class="field-error">{ msg }</p>
 			}
 		</fieldset>
 	} else if f.Kind == schema.Select {
-		@ui.SelectField(ui.SelectFieldProps{ID: f.Name, Caption: f.Caption, Value: f.Value, Options: f.Options, Errors: f.Errors})
+		@ui.SelectField(ui.SelectFieldProps{ID: f.Name, Caption: f.Caption, Value: f.Value, Options: f.Options.Values(), Label: f.Options.Label, Errors: f.Errors})
 	} else if f.Kind == schema.Textarea {
 		@ui.TextAreaField(ui.TextAreaFieldProps{ID: f.Name, Caption: f.Caption, Value: f.Value, Errors: f.Errors, ReadOnly: f.ReadOnly})
 	} else if f.Kind == schema.RichText || f.Kind == schema.Table {

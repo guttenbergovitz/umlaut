@@ -254,7 +254,11 @@ func entryTitle(f schema.Field, e entry, i int) string {
 		default:
 			continue
 		}
-		if words := []rune(strings.TrimSpace(e.Values[sub])); len(words) > 0 {
+		shown := e.Values[sub]
+		if holder.Fields[sub].Type == schema.Select {
+			shown = holder.Fields[sub].Options.Label(shown)
+		}
+		if words := []rune(strings.TrimSpace(shown)); len(words) > 0 {
 			if len(words) > 60 {
 				words = append(words[:60], '…')
 			}
