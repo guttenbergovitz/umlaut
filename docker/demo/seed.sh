@@ -35,9 +35,10 @@ spring=$(create articles "{\"title\":\"Spring programme in Łódź\",\"summary\"
 create articles "{\"title\":\"How we work\",\"summary\":\"A short note about the team.\",\"author\":\"$ana\",\"categories\":[\"$news\"],
   \"body\":{\"type\":\"doc\",\"content\":[$(text 'This draft text is here to be edited.')]}}" >/dev/null
 
-create pages "{\"title\":\"Home\",\"sections\":[
+create homepage "{\"title\":\"Home\",\"sections\":[
   {\"type\":\"hero\",\"heading\":\"Welcome\"},
   {\"type\":\"prose\",\"body\":{\"type\":\"doc\",\"content\":[$(text 'A page built from sections.')]}},
   {\"type\":\"featured\",\"heading\":\"Read next\",\"articles\":[\"$spring\"]}]}" >/dev/null
+create pages '{"title":"About us"}' >/dev/null
 create settings '{"title":"Demo site"}' >/dev/null
 echo "demo content created"

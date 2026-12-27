@@ -17,6 +17,17 @@ type usersView struct {
 	Login string
 	Roles []identity.Role
 	Rows  []userRow
+	// Account is the one whose page this is; empty on the list.
+	Account userRow
+}
+
+func (v usersView) roleName(slug string) string {
+	for _, role := range v.Roles {
+		if role.Slug == slug {
+			return role.Name
+		}
+	}
+	return slug
 }
 
 // userRow is one account.
@@ -35,6 +46,7 @@ type tokensView struct {
 	Heading string
 	CSRF    string
 	Path    string
+	Account string
 	Rows    []tokenRow
 }
 
@@ -48,6 +60,11 @@ type tokenRow struct {
 
 // usersPage lists the accounts. Only users.manage may see them; the identity service checks.
 func (h *handler) usersPage(w http.ResponseWriter, r *http.Request) {
+	h.renderUsers(w, r, http.StatusOK, "", "")
+}
+
+// userPage is one account with everything that can be changed about it.
+func (h *handler) userPage(w http.ResponseWriter, r *http.Request) {
 	h.renderUsers(w, r, http.StatusOK, "", "")
 }
 
@@ -78,7 +95,7 @@ func (h *handler) setUserRole(w http.ResponseWriter, r *http.Request) {
 		h.usersFailure(w, r, err, "")
 		return
 	}
-	http.Redirect(w, r, "/admin/users", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/users/"+r.PathValue("id")+"/account", http.StatusSeeOther)
 }
 
 // setUserStatus enables or disables an account.
@@ -102,7 +119,7 @@ func (h *handler) setUserStatus(w http.ResponseWriter, r *http.Request) {
 		h.usersFailure(w, r, err, "")
 		return
 	}
-	http.Redirect(w, r, "/admin/users", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/users/"+r.PathValue("id")+"/account", http.StatusSeeOther)
 }
 
 // setUserEmail sets the e-mail address used to link an external OIDC identity to this account.
@@ -116,7 +133,7 @@ func (h *handler) setUserEmail(w http.ResponseWriter, r *http.Request) {
 		h.usersFailure(w, r, err, "")
 		return
 	}
-	http.Redirect(w, r, "/admin/users", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/users/"+r.PathValue("id")+"/account", http.StatusSeeOther)
 }
 
 // setUserPassword sets a new password for an account. The account's tokens and sessions end.
@@ -130,7 +147,7 @@ func (h *handler) setUserPassword(w http.ResponseWriter, r *http.Request) {
 		h.usersFailure(w, r, err, "")
 		return
 	}
-	http.Redirect(w, r, "/admin/users", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/users/"+r.PathValue("id")+"/account", http.StatusSeeOther)
 }
 
 // tokensPage lists one account's tokens.
@@ -148,7 +165,7 @@ func (h *handler) tokensPage(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, "", err)
 		return
 	}
-	v := tokensView{Heading: "Tokens of " + login, CSRF: s.csrf, Path: "/admin/users/" + id + "/tokens"}
+	v := tokensView{Heading: "Tokens of " + login, CSRF: s.csrf, Path: "/admin/users/" + id + "/tokens", Account: "/admin/users/" + id + "/account"}
 	for _, tk := range tokens {
 		v.Rows = append(v.Rows, tokenRow{
 			ID:        tk.ID,
@@ -190,7 +207,7 @@ func (h *handler) revokeToken(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/admin/users/"+userID+"/tokens", http.StatusSeeOther)
 }
 
-// usersFailure answers a refused change: the reason shows on the users page with the status that
+// usersFailure answers a refused change: the reason shows on the page it was made on with the status that
 // fits it. Anything unexpected is an internal error.
 func (h *handler) usersFailure(w http.ResponseWriter, r *http.Request, err error, login string) {
 	switch {
@@ -245,6 +262,17 @@ func (h *handler) renderUsers(w http.ResponseWriter, r *http.Request, status int
 			Active: u.Status == identity.StatusActive,
 			Status: string(u.Status),
 		})
+	}
+	if id := r.PathValue("id"); id != "" {
+		for _, row := range v.Rows {
+			if row.ID == id {
+				v.Account = row
+				h.page(w, r, status, row.Login, "users", userBody(v))
+				return
+			}
+		}
+		h.fail(w, r, "", errNoRecord)
+		return
 	}
 	h.page(w, r, status, "Users", "users", usersBody(v))
 }

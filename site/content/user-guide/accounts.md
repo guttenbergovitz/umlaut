@@ -30,7 +30,7 @@ UMLAUT_PUBLIC_BASE_URL=https://cms.example.org   # the panel's address; links ar
 - Ask by login or e-mail address. The answer is the same whether or not an account matches.
 - A link goes only to an active account that has an e-mail address and a password. An account that
   signs in only through single sign-on gets none. Several accounts with one address each get their own.
-- An administrator sets addresses on the **Users** page.
+- An administrator sets an address on the account's page: **Users**, then the login.
 - The link works once, for 30 minutes. A new request, a new password or a new address ends it.
 - A reset ends the account's sessions and API tokens. A second factor stays on.
 - Requests are limited like sign-ins.

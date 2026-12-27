@@ -93,7 +93,7 @@ func TestDashboard_HasOverviewNavAndCollections(t *testing.T) {
 	e := newEntriesEnv(t)
 	cookie := signIn(t, e, "root")
 	body := e.do(t, "GET", "/admin/", nil, cookie).Body.String()
-	for _, want := range []string{"Overview", "<h2>Collections</h2>", `class="dashboard-type-row__counts">0 / 0 published`, `class="dashboard-type-row__new"`} {
+	for _, want := range []string{"Overview", "<h2>Content</h2>", `class="dashboard-type-row__counts">0 / 0 published`, `class="dashboard-type-row__new"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("dashboard missing %q", want)
 		}

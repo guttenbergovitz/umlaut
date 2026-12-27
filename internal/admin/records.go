@@ -1,7 +1,6 @@
 package admin
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -56,8 +55,10 @@ func (v recordsView) newLabel() string {
 
 // recordsView is what the records page shows.
 type recordsView struct {
-	Type string
-	Path string
+	// Title is what people read; Type is the key the addresses use.
+	Title string
+	Type  string
+	Path  string
 	// Pattern is the access pattern the list reads through (ADR 0052); Patterns offers each one.
 	Pattern  string
 	Patterns []string
@@ -113,6 +114,7 @@ func (h *handler) records(w http.ResponseWriter, r *http.Request) {
 	}
 	v := recordsView{
 		Type:      typ,
+		Title:     h.typeName(typ),
 		CanCreate: createScope != identity.ScopeNone,
 		Path:      r.URL.Path,
 		Pattern:   q.Pattern,
@@ -284,7 +286,7 @@ func (h *handler) nav(ctx context.Context, u identity.User, active string) ([]ui
 		if err != nil {
 			return nil, fmt.Errorf("load type %s: %w", name, err)
 		}
-		link := ui.NavLink{Label: cmp.Or(coll.Name, name), Href: "/admin/" + url.PathEscape(name), Icon: typeIcon(name, coll), Active: name == active}
+		link := ui.NavLink{Label: schema.DisplayName(coll.Name, name), Href: "/admin/" + url.PathEscape(name), Icon: typeIcon(name, coll), Active: name == active}
 		if coll.Singleton {
 			singletons = append(singletons, link)
 		} else {
@@ -379,4 +381,13 @@ func typeIcon(name string, coll schema.Collection) string {
 		return "sliders"
 	}
 	return "file"
+}
+
+// typeName is what people read for a content type.
+func (h *handler) typeName(typ string) string {
+	coll, err := h.data.Type(typ)
+	if err != nil {
+		return schema.DisplayName("", typ)
+	}
+	return schema.DisplayName(coll.Name, typ)
 }

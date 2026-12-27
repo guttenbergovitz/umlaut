@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.51.0
+
+- A form's page shows what the form asks for and how it is configured; Schema shows each type as its file writes it.
+- Types and forms without a `name` are shown with a capital letter, everywhere the same; the dashboard no longer
+  offers **New** for a singleton. The local demo has its home page as a singleton.
+- On a phone the menu has a menu icon and takes the screen while open.
+- The users list only lists; e-mail, role, password, access and tokens are on the account's own page.
+- The links under the publishing buttons read as a menu, with icons.
+
 ## v0.50.0
 
 - The publishing column of a record can be closed, and stays closed until opened again.

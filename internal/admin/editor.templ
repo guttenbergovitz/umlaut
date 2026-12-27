@@ -292,19 +292,33 @@ templ publishCard(v editorView) {
 					</button>
 				}
 			</div>
-			<nav class="ui-stack" aria-label="More about this record">
-				<a class="revisions-link" href={ templ.SafeURL(v.RevisionsHref) }>Revisions</a>
-				<a class="revisions-link" href={ templ.SafeURL(v.UsageHref) }>Used in</a>
-				<a class="revisions-link" href={ templ.SafeURL(v.APIHref) } target="_blank" rel="noopener" data-api-json>API JSON</a>
+			<nav class="record-links" aria-label="More about this record">
+				@recordLink(v.RevisionsHref, "layers", "Revisions")
+				@recordLink(v.UsageHref, "folder", "Used in")
+				<a class="record-links__item" href={ templ.SafeURL(v.APIHref) } target="_blank" rel="noopener" data-api-json>
+					@ui.Icon("code")
+					<span>API JSON</span>
+				</a>
 				if v.PreviewHref != "" {
-					<a class="preview-link" href={ templ.SafeURL(v.PreviewHref) } target="_blank" rel="noopener">Preview draft</a>
+					<a class="record-links__item preview-link" href={ templ.SafeURL(v.PreviewHref) } target="_blank" rel="noopener">
+						@ui.Icon("eye")
+						<span>Preview draft</span>
+					</a>
 				}
 				for _, tr := range v.Translations {
-					<a class="revisions-link" href={ templ.SafeURL(tr.Href) }>Translate: { tr.Locale }</a>
+					@recordLink(tr.Href, "edit", "Translate: "+tr.Locale)
 				}
 			</nav>
 		}
 	</section>
+}
+
+// recordLink is one place to go from a record.
+templ recordLink(href, icon, label string) {
+	<a class="record-links__item" href={ templ.SafeURL(href) }>
+		@ui.Icon(icon)
+		<span>{ label }</span>
+	</a>
 }
 
 // reviewPanel shows where the draft stands with its reviewer. It decides about what is saved.

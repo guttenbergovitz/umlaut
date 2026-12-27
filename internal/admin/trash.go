@@ -20,6 +20,7 @@ type trashRow struct {
 }
 
 type trashView struct {
+	Title     string
 	Type      string
 	CSRF      string
 	CanDelete bool
@@ -61,7 +62,8 @@ func (h *handler) trashPage(w http.ResponseWriter, r *http.Request) {
 			PurgeAction:   "/admin/" + typ + "/" + rec.ID + "/delete",
 		})
 	}
-	h.page(w, r, http.StatusOK, typ, typ+" trash", trashBody(v))
+	v.Title = h.typeName(typ)
+	h.page(w, r, http.StatusOK, typ, v.Title+" · Trash", trashBody(v))
 }
 
 func (h *handler) trashRecord(w http.ResponseWriter, r *http.Request) {

@@ -5,10 +5,10 @@ import "github.com/guttenbergovitz/umlaut/internal/ui"
 templ trashBody(v trashView) {
 	<div class="page-header">
 		<div class="page-heading">
-			<h1>{ v.Type } trash</h1>
+			<h1>{ v.Title } · Trash</h1>
 		</div>
 		<div class="page-actions">
-			@ui.Button(ui.ButtonProps{Label: "Back to " + v.Type, Variant: ui.ButtonSecondary, Href: "/admin/" + v.Type})
+			@ui.Button(ui.ButtonProps{Label: "Back to " + v.Title, Variant: ui.ButtonSecondary, Href: "/admin/" + v.Type})
 		</div>
 	</div>
 	<section class="ui-box record-list">

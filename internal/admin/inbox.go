@@ -64,7 +64,7 @@ func (h *handler) formLinks(ctx context.Context, u identity.User, active string)
 			return nil, err
 		}
 		if ok {
-			out = append(out, ui.NavLink{Label: key, Href: inboxPath(url.PathEscape(key)) + "/submissions", Icon: "inbox", Active: active == "form:"+key})
+			out = append(out, ui.NavLink{Label: schema.DisplayName("", key), Href: inboxPath(url.PathEscape(key)) + "/submissions", Icon: "inbox", Active: active == "form:"+key})
 		}
 	}
 	return out, nil
@@ -108,6 +108,9 @@ type inboxView struct {
 	CanUpdate, CanDelete  bool
 	RetentionDays, Unread int
 	Rows                  []inboxRow
+	// What the form asks for, as declared, and where it is sent.
+	Definition       schemaType
+	Source, Endpoint string
 }
 
 type inboxRow struct {
@@ -163,7 +166,8 @@ func (h *handler) inbox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx, s := r.Context(), sessionFrom(r.Context())
-	v := inboxView{Path: inboxPath(form.Key), Title: form.Key, CSRF: s.csrf, RetentionDays: form.RetentionDays}
+	v := inboxView{Path: inboxPath(form.Key), Title: schema.DisplayName("", form.Key), CSRF: s.csrf, RetentionDays: form.RetentionDays,
+		Definition: formDefinition(form), Source: form.Source, Endpoint: "/api/v1/forms/" + form.Key + "/submissions"}
 	var err error
 	if v.CanUpdate, err = h.mayInbox(ctx, s.user, form.Key, identity.ActionUpdate); err == nil {
 		v.CanDelete, err = h.mayInbox(ctx, s.user, form.Key, identity.ActionDelete)
@@ -277,4 +281,12 @@ func (h *handler) changeSubmission(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, inboxPath(form.Key)+"/submissions", http.StatusSeeOther)
+}
+
+// formDefinition describes a form's fields. The fields were loaded from a rebuilt model, so only the
+// form's own source is what its author wrote.
+func formDefinition(form forms.Form) schemaType {
+	t := describeType(form.Key, form.Fields)
+	t.Source = ""
+	return t
 }

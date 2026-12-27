@@ -9,7 +9,7 @@ import (
 templ recordsBody(v recordsView) {
 	<div class="page-header">
 		<div class="page-heading">
-			<h1>{ v.Type }</h1>
+			<h1>{ v.Title }</h1>
 		</div>
 		<div class="page-actions">
 			@ui.Button(ui.ButtonProps{Label: "Trash", Variant: ui.ButtonSecondary, Symbol: "trash", Href: "/admin/" + v.Type + "/trash"})
