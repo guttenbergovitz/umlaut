@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.32.1
 
 - A record or picture chosen inside a section shows its name, not its ID.
 
