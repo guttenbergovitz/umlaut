@@ -22,6 +22,7 @@ These are the types the schema accepts today. The full description of each optio
 | `slug` | a URL name, unique among the records of its type | `required`, `max_length`, `from` (the text field it is generated from) |
 | `relation` | a record of another type | `to`, `multiple`, `filter` |
 | `richtext` | formatted text as a validated document | `required` |
+| `table` | one table | `required`, `cells`, `header`, `max_rows`, `max_columns`, `caption` |
 | `image` | an image from the media library | `required`, `multiple` |
 | `file` | any file from the media library | `required`, `multiple` |
 | `group` | a fixed set of fields kept together: one set, or a list with `repeatable` | `fields`, `repeatable`, `max_items` |
@@ -49,6 +50,22 @@ if it wants a player, swaps one in on click: `https://www.youtube-nocookie.com/e
 `https://player.vimeo.com/video/{id}?h={hash}`. The pictures are served by the provider, so a reader's browser
 contacts it; say so in the site's privacy notice.
 
+## Table
+
+```yaml
+prices:
+  type: table
+  cells: [text, link]   # default: text only
+  header: row           # none (default), row, column or both
+  max_rows: 50          # at most 100
+  max_columns: 6        # at most 20
+  caption: true
+```
+
+The value is a rich text document with a single `table` node. The header cells must be where `header` says; the
+panel keeps them there as rows and columns are added or removed. Cells hold text, bold, italic and, if `cells`
+says so, links. Pictures in cells are not supported. A table may sit inside a group or a block.
+
 ## Layout in the panel
 
 `label` and `help` caption a field, and `hidden: true` keeps it off the form. On a top-level field
@@ -57,6 +74,4 @@ first tab, "Content". Layout does not change stored data or the API.
 
 There are no `video`, `location` or JSON field types
 ([ADR 0053](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0053-scope-trim-and-no-embedded-bbolt-cache.md)).
-A `table` field is planned
-([ADR 0062](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0062-tables-and-embeds-back-in-scope.md));
-tables and videos are available inside rich text.
+Tables are also available inside rich text, and videos only there.
