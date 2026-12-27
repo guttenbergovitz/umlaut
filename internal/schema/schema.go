@@ -92,6 +92,8 @@ type Field struct {
 	Fields map[string]Field `yaml:"fields"`
 	// Blocks declares the block types of a blocks field, each with its own fields.
 	Blocks map[string]Field `yaml:"blocks"`
+	// Order lists Fields or Blocks as the model file writes them; see FieldNames and BlockNames.
+	Order []string `yaml:"-"`
 	// Label is the human-readable caption shown in the admin editor (defaults to the field name).
 	Label string `yaml:"label"`
 	// Help is optional guidance shown beneath the field in the admin editor.
@@ -171,11 +173,12 @@ func Load(data []byte) (*Model, error) {
 	if _, ok := model.Collections[MediaType]; ok {
 		return nil, fmt.Errorf("collection %q: the name is reserved for the built-in media type (ADR 0049)", MediaType)
 	}
-	order := fieldOrder(data)
+	nodes := fieldNodes(data)
 	// Names are visited in order so that the same bad model always reports the same first error.
 	for _, cname := range slices.Sorted(maps.Keys(model.Collections)) {
 		c := model.Collections[cname]
-		c.Order = order[cname]
+		node := nodes[cname]
+		c.Order = keepOrder(c.Fields, &node)
 		model.Collections[cname] = c
 		if c.SEO {
 			if err := applySEOPreset(cname, &c); err != nil {

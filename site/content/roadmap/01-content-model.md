@@ -1,6 +1,6 @@
 ---
 title: "Content model"
-description: "20 of 30 done."
+description: "21 of 30 done."
 weight: 10
 stage: "1"
 ---
@@ -25,7 +25,7 @@ stage: "1"
 - [x] Reference pickers and list labels over an options route (up to 50 matches, by label or ID)
 - [x] Field labels, help text and editor visibility
 - [ ] Field placement and derived defaults
-- [ ] Labels and written field order inside blocks and groups
+- [x] Labels and written field order inside blocks and groups
 - [ ] Images, files and relations inside blocks and groups
 - [ ] Block editing: add by type, collapse, duplicate and reorder
 - [ ] Validation errors and required marks at the field

@@ -120,10 +120,13 @@ func (h *handler) labelsOf(ctx context.Context, s session, typ string, ids []str
 func (h *handler) relationViews(ctx context.Context, s session, coll schema.Collection, rules map[string]identity.FieldRule, selected map[string][]string, search map[string]string) ([]relationView, error) {
 	fields := relationFields(coll, rules)
 	var out []relationView
-	for _, name := range slices.Sorted(maps.Keys(fields)) {
-		f := fields[name]
+	for _, name := range coll.FieldNames() {
+		f, ok := fields[name]
+		if !ok {
+			continue
+		}
 		sel := selected[name]
-		rv := relationView{Name: name, Caption: name, Multiple: f.Multiple, ReadOnly: rules[name] == identity.FieldReadOnly, Search: search[name], Target: f.To}
+		rv := relationView{Name: name, Caption: f.DisplayLabel(name), Multiple: f.Multiple, ReadOnly: rules[name] == identity.FieldReadOnly, Search: search[name], Target: f.To}
 		if f.Type == schema.Image {
 			rv.Target += ":image"
 		}
@@ -304,14 +307,15 @@ func (h *handler) newRelatedFields(ctx context.Context, s session, relName, typ 
 		return false, nil, err
 	}
 	var out []editorField
-	for _, name := range slices.Sorted(maps.Keys(editableFields(tgt.coll, tgt.rules))) {
-		f := tgt.coll.Fields[name]
-		if !editorKinds[f.Type] || f.Type == schema.Boolean {
+	editable := editableFields(tgt.coll, tgt.rules)
+	for _, name := range tgt.coll.FieldNames() {
+		f, ok := editable[name]
+		if !ok || !editorKinds[f.Type] || f.Type == schema.Boolean {
 			continue
 		}
 		out = append(out, editorField{
 			Name:      relName + "__new." + name,
-			Caption:   name,
+			Caption:   f.DisplayLabel(name),
 			Kind:      f.Type,
 			InputType: inputType(f.Type),
 			Options:   f.Options,
