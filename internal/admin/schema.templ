@@ -20,6 +20,7 @@ templ schemaTable(t schemaType) {
 		<p>Shown by: { t.Label }</p>
 	}
 	<p>API name: <code>{ t.Name }</code></p>
+	@configured(t.Source)
 	@ui.DataTable(ui.TableProps{Class: "ui-table", Headers: []string{"Field", "Type", "Required", "Detail"}, Body: schemaRows(t.Fields)})
 }
 
@@ -37,5 +38,15 @@ templ schemaRows(fields []schemaField) {
 			</td>
 			<td>{ f.Detail }</td>
 		</tr>
+	}
+}
+
+// configured shows a definition as its file writes it, folded until asked for.
+templ configured(source string) {
+	if source != "" {
+		<details class="configured">
+			<summary class="button button-secondary">As configured</summary>
+			<pre class="api-json" tabindex="0">{ source }</pre>
+		</details>
 	}
 }

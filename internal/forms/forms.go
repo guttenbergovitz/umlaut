@@ -28,6 +28,8 @@ type Form struct {
 	// Notify lists the addresses each submission is mailed to.
 	Notify []string
 	Fields schema.Collection
+	// Source is the form as the forms file writes it.
+	Source string
 }
 
 // Set holds the forms of one installation.
@@ -69,6 +71,7 @@ func Load(data []byte) (*Set, error) {
 		return nil, errors.New("the forms file declares no forms")
 	}
 	set := &Set{forms: map[string]Form{}}
+	sources := schema.Definitions(data, "forms")
 	for _, key := range slices.Sorted(maps.Keys(file.Forms)) {
 		def := file.Forms[key]
 		if def.RetentionDays <= 0 {
@@ -105,7 +108,7 @@ func Load(data []byte) (*Set, error) {
 			}
 			notify = append(notify, address.Address)
 		}
-		set.forms[key] = Form{Key: key, Message: def.Message, RetentionDays: def.RetentionDays, Notify: notify, Fields: coll}
+		set.forms[key] = Form{Key: key, Message: def.Message, RetentionDays: def.RetentionDays, Notify: notify, Fields: coll, Source: sources[key]}
 	}
 	return set, nil
 }

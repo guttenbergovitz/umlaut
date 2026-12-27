@@ -19,6 +19,12 @@ templ inboxBody(v inboxView) {
 			</div>
 		}
 	</div>
+	<details class="ui-box submission form-definition">
+		<summary><strong>What this form asks for</strong></summary>
+		<p>A site sends it with <code>POST { v.Endpoint }</code>.</p>
+		@schemaTable(v.Definition)
+		@configured(v.Source)
+	</details>
 	if len(v.Rows) == 0 {
 		<section class="ui-box record-list">
 			<div class="empty-state">

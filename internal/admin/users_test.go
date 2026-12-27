@@ -197,10 +197,21 @@ func TestUsers_CreateWithoutCSRFIsForbidden(t *testing.T) {
 // Without the built-in roles in the list, a fresh install cannot create an editor in the panel.
 func TestUsers_OffersTheBuiltInRoles(t *testing.T) {
 	e := newEnv(t)
-	body := e.do(t, "GET", "/admin/users", nil, signIn(t, e, "root")).Body.String()
-	for _, want := range []string{`<option value="admin"`, `<option value="editor"`, `<option value="viewer"`, `<option value="admin" selected`, `<option value="editor" selected`} {
+	cookie := signIn(t, e, "root")
+	body := e.do(t, "GET", "/admin/users", nil, cookie).Body.String()
+	for _, want := range []string{`<option value="admin"`, `<option value="editor" selected`, `<option value="viewer"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page lacks %q", want)
 		}
+	}
+	// The account's own page offers its current role as the chosen one.
+	_, after, found := strings.Cut(body, `href="/admin/users/`)
+	if !found {
+		t.Fatal("list links to no account")
+	}
+	id, _, _ := strings.Cut(after, "/")
+	own := e.do(t, "GET", "/admin/users/"+id+"/account", nil, cookie).Body.String()
+	if !strings.Contains(own, `<option value="admin" selected`) {
+		t.Error("account page does not show the current role")
 	}
 }
