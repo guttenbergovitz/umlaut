@@ -75,3 +75,4 @@ Routine implementation choices do not need one.
 | 0057 | Upload and insert media from the editor | Accepted |
 | 0058 | Preview in the consumer site | Accepted |
 | 0059 | Forms: how the first slice is built | Accepted |
+| 0060 | Images, files and relations inside blocks and groups | Accepted |
