@@ -51,6 +51,9 @@ templ editorForm(v editorView) {
 		}
 	>
 		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		if v.Revision != "" {
+			<input type="hidden" name="revision" value={ v.Revision }/>
+		}
 		if v.Saveable && v.OpPath != "" {
 			<button type="submit" name="op" value="refresh" formaction={ templ.SafeURL(v.OpPath) } formnovalidate hidden></button>
 		}

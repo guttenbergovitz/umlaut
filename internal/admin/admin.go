@@ -100,6 +100,7 @@ type Content interface {
 	Get(ctx context.Context, typ, id string, publicOnly bool) (content.Record, error)
 	ListTrash(ctx context.Context, typ string) ([]content.Record, error)
 	TermLabel(ctx context.Context, typ string, rec content.Record, publicOnly bool, ownedBy string, hidden []string) string
+	DraftRevision(ctx context.Context, typ, id string) (int, error)
 	Trash(ctx context.Context, typ, id string) (content.Record, error)
 	RestoreFromTrash(ctx context.Context, typ, id string) (content.Record, error)
 	CreateOwned(ctx context.Context, typ string, data map[string]any, owner string) (content.Record, error)

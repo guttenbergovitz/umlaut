@@ -94,6 +94,15 @@ func (h *handler) showTranslation(w http.ResponseWriter, r *http.Request, t targ
 			v.OriginalHTML[name] = html
 		}
 	}
+	// A refused form keeps the revision it was opened at; a stale one takes the current revision, so
+	// saving again replaces on purpose.
+	v.Form.Revision = r.PostForm.Get("revision")
+	if v.Form.Revision == "" || status == http.StatusConflict {
+		v.Form.Revision = h.draftRevision(r.Context(), t.typ, rec.ID)
+	}
+	if status == http.StatusConflict {
+		v.Form.Notice = staleMessage
+	}
 	h.page(w, r, status, t.typ, t.typ, translationBody(v))
 }
 
@@ -127,7 +136,11 @@ func (h *handler) saveTranslation(w http.ResponseWriter, r *http.Request, typ, i
 			overlay[name] = v
 		}
 	}
-	_, err := h.data.SetTranslation(r.Context(), typ, id, locale, overlay)
+	_, err := h.data.SetTranslation(expectFormRevision(r.Context(), r.PostForm), typ, id, locale, overlay)
+	if stale(err) {
+		h.showTranslation(w, r, t, rec, http.StatusConflict, raw, nil)
+		return
+	}
 	var verr *content.ValidationError
 	if errors.As(err, &verr) {
 		h.showTranslation(w, r, t, rec, http.StatusUnprocessableEntity, raw, verr)

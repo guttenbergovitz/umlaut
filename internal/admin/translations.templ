@@ -21,6 +21,10 @@ templ translationBody(v translationView) {
 templ translationForm(v translationView) {
 	<form method="post" action={ templ.SafeURL(v.Form.Path) } class="editor-form" data-editor-form>
 		<input type="hidden" name="csrf_token" value={ v.Form.CSRF }/>
+			<input type="hidden" name="revision" value={ v.Form.Revision }/>
+		if v.Form.Notice != "" {
+			@ui.Alert(ui.AlertProps{Message: v.Form.Notice})
+		}
 		if len(v.Form.Problems) > 0 {
 			@ui.ValidationAlert(v.Form.Problems)
 		}
