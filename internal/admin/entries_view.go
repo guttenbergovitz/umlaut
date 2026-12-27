@@ -444,6 +444,8 @@ func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 	}
 	v.Relations = rels
 	if rec != nil {
+		// Redrawing the form does not make it newer.
+		v.Revision = r.PostForm.Get("revision")
 		if err := h.decorate(ctx, t, typ, id, stored, &v); err != nil {
 			h.fail(w, r, typ, err)
 			return

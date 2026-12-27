@@ -85,6 +85,8 @@ type editorView struct {
 	TabOf       map[string]string
 	Needed      map[string]bool
 	ActiveField string
+	// Revision is the draft revision the form shows; a save from an older one is refused.
+	Revision string
 	// Structured holds the group and blocks fields; OpPath is where their entry buttons post.
 	Structured []structuredView
 	// Relations holds the relation pickers of the form.
@@ -286,6 +288,7 @@ func (h *handler) recordForm(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("held") == "media" {
 		v.Notice = "Saved, not published: this record uses files that are not published yet. Publish again to choose."
 	}
+	v.Revision = h.draftRevision(r.Context(), typ, id)
 	if err := h.decorate(r.Context(), t, typ, id, rec, &v); err != nil {
 		h.fail(w, r, typ, err)
 		return
@@ -338,10 +341,17 @@ func (h *handler) saveRecord(w http.ResponseWriter, r *http.Request, typ, id str
 	if len(problems) > 0 {
 		err = &content.ValidationError{Errors: problems}
 	} else {
-		saved, err = h.data.Update(r.Context(), typ, id, merged)
+		saved, err = h.data.Update(expectFormRevision(r.Context(), r.PostForm), typ, id, merged)
 	}
 	var verr *content.ValidationError
-	if errors.As(err, &verr) {
+	// A stale save shows the form again, as a refused one does, with what was typed.
+	revision, status := r.PostForm.Get("revision"), http.StatusUnprocessableEntity
+	notice := ""
+	if stale(err) {
+		revision, status, notice = h.draftRevision(r.Context(), typ, id), http.StatusConflict, staleMessage
+		verr = &content.ValidationError{}
+	}
+	if verr != nil || errors.As(err, &verr) {
 		formPath := "/admin/" + typ + "/" + id
 		if fragment {
 			formPath = drawerPath(id)
@@ -354,12 +364,14 @@ func (h *handler) saveRecord(w http.ResponseWriter, r *http.Request, typ, id str
 			return
 		}
 		v.Relations = rels
+		v.Revision = revision
+		v.Notice = notice
 		if fragment {
 			v.Drawer = true
-			render(w, r, http.StatusUnprocessableEntity, editorBody(v))
+			render(w, r, status, editorBody(v))
 			return
 		}
-		h.page(w, r, http.StatusUnprocessableEntity, typ, typ, editorBody(v))
+		h.page(w, r, status, typ, typ, editorBody(v))
 		return
 	}
 	if err != nil {

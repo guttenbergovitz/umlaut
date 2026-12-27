@@ -77,6 +77,7 @@ func (h *handler) showDrawer(w http.ResponseWriter, r *http.Request, typ, id str
 		return
 	}
 	v := newEditorView(t.coll, t.rules, label(t.coll, rec, t.rules), drawerPath(id), s.csrf, recordValues(t.coll, rec), nil)
+	v.Revision = h.draftRevision(r.Context(), typ, id)
 	rels, relErr := h.formRelations(r.Context(), s, t, &v, rec.Data, rec.Data, nil)
 	if relErr != nil {
 		h.fail(w, r, typ, relErr)
