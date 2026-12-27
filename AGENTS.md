@@ -47,6 +47,11 @@ cp -rf source dest          # NOT: cp -r source dest
 - `apt-get` - use `-y` flag
 - `brew` - use `HOMEBREW_NO_AUTO_UPDATE=1` env var
 
+## Direction
+
+What to build next, in which order and how to check it: `documentation/product/roadmap.md`. Read it before
+picking a task.
+
 <!-- BEGIN BEADS INTEGRATION v:1 profile:full hash:9c890b20 -->
 ## Issue Tracking with bd (beads)
 
