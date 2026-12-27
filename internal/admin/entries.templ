@@ -22,24 +22,32 @@ templ structuredInput(s structuredView, opPath string) {
 					@entryFields(s, e, opPath)
 				</div>
 			} else {
+				<div class="entry-item">
+				if !s.ReadOnly {
+					// Beside the header, not in it: a button inside a summary is not reachable by every reader,
+					// and these have to work while the section is folded.
+					<div class="entry-move">
+						if !e.First {
+							<button class="button button-secondary" type="submit" name="op" value={ e.Up } formaction={ templ.SafeURL(opPath) } formnovalidate aria-label={ "Move " + e.Title + " up" } title="Move up">↑</button>
+						}
+						if !e.Last {
+							<button class="button button-secondary" type="submit" name="op" value={ e.Down } formaction={ templ.SafeURL(opPath) } formnovalidate aria-label={ "Move " + e.Title + " down" } title="Move down">↓</button>
+						}
+					</div>
+				}
 				<details class="entry" open?={ e.Open }>
 					<summary autofocus?={ e.Focus }>{ e.Title }</summary>
 					<div class="entry-body">
 						@entryFields(s, e, opPath)
 						if s.Repeatable && !s.ReadOnly {
 							<div class="entry-actions">
-								if !e.First {
-									@ui.ActionButton(ui.ActionButtonProps{Label: "Up", Variant: ui.ButtonSecondary, Name: "op", Value: e.Up, FormAction: opPath})
-								}
-								if !e.Last {
-									@ui.ActionButton(ui.ActionButtonProps{Label: "Down", Variant: ui.ButtonSecondary, Name: "op", Value: e.Down, FormAction: opPath})
-								}
 								@ui.ActionButton(ui.ActionButtonProps{Label: "Duplicate", Variant: ui.ButtonSecondary, Name: "op", Value: e.Copy, FormAction: opPath, Disabled: !s.CanAdd})
 								@ui.ActionButton(ui.ActionButtonProps{Label: "Remove", Variant: ui.ButtonDanger, Name: "op", Value: e.Remove, FormAction: opPath})
 							</div>
 						}
 					</div>
 				</details>
+				</div>
 			}
 		}
 		if s.Repeatable && !s.ReadOnly {

@@ -143,7 +143,9 @@ func (f Field) DisplayLabel(fallback string) string {
 
 // Collection is a named set of fields.
 type Collection struct {
-	Name   string           `yaml:"name"`
+	Name string `yaml:"name"`
+	// Icon names a symbol of the panel's set for the sidebar; unknown ones are ignored (ADR 0068).
+	Icon   string           `yaml:"icon"`
 	Fields map[string]Field `yaml:"fields"`
 	// Order lists the fields as the model file writes them; see FieldNames.
 	Order []string `yaml:"-"`
@@ -255,21 +257,22 @@ const MediaType = "media"
 // builtinMedia is the media collection every model has. Its file fields (filename, mime, bytes,
 // width, height) are set only by an upload.
 func builtinMedia() Collection {
-	return Collection{Label: "title", Fields: map[string]Field{
-		"title":    {Type: Text, Required: true, MaxLength: 200},
-		"alt":      {Type: Text, MaxLength: 500},
-		"focal_x":  {Type: Number},
-		"focal_y":  {Type: Number},
-		"crop_x":   {Type: Number},
-		"crop_y":   {Type: Number},
-		"crop_w":   {Type: Number},
-		"crop_h":   {Type: Number},
-		"filename": {Type: Text},
-		"mime":     {Type: Text},
-		"bytes":    {Type: Number},
-		"width":    {Type: Number},
-		"height":   {Type: Number},
-	}}
+	return Collection{
+		Name: "Media", Label: "title", Fields: map[string]Field{
+			"title":    {Type: Text, Required: true, MaxLength: 200},
+			"alt":      {Type: Text, MaxLength: 500},
+			"focal_x":  {Type: Number},
+			"focal_y":  {Type: Number},
+			"crop_x":   {Type: Number},
+			"crop_y":   {Type: Number},
+			"crop_w":   {Type: Number},
+			"crop_h":   {Type: Number},
+			"filename": {Type: Text},
+			"mime":     {Type: Text},
+			"bytes":    {Type: Number},
+			"width":    {Type: Number},
+			"height":   {Type: Number},
+		}}
 }
 
 // seoPresetFields are the optional metadata fields added when a collection declares seo: true.

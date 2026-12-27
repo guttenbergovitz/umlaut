@@ -83,3 +83,4 @@ Routine implementation choices do not need one.
 | 0065 | A video field | Accepted |
 | 0066 | Named sections in the editor | Accepted |
 | 0067 | Approval before publication | Accepted |
+| 0068 | Sidebar icons per collection | Accepted |

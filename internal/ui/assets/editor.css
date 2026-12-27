@@ -33,8 +33,11 @@
 .publish-primary:not(:has(button)) { display: none; }
 
 /* Sections: each folds to a line that names it. */
-.structured > .entry { border: 1px solid var(--border); border-radius: 12px; margin-bottom: var(--space-4); }
-.entry > summary { cursor: pointer; padding: 12px var(--space-4); font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.structured .entry { border: 1px solid var(--border); border-radius: 12px; margin-bottom: var(--space-4); }
+.entry-item { position: relative; }
+.entry-move { position: absolute; top: 5px; right: 6px; display: flex; gap: 4px; }
+.entry-move .button { min-height: 32px; min-width: 32px; padding: 4px 8px; }
+.entry > summary { cursor: pointer; min-height: 44px; padding: 12px 88px 12px var(--space-4); font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
 .entry-body { display: grid; gap: var(--space-4); padding: 0 var(--space-4) var(--space-4); }
 .entry-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -116,3 +119,40 @@
 .title-results { list-style: none; margin: var(--space-small) 0 0; padding: 0; }
 .title-results[hidden] { display: none; }
 .title-results li { padding: 4px 0; }
+
+/* The dialog that asks for a link or an image's texts in rich text. */
+.rich-dialog { width: min(30rem, calc(100vw - 2rem)); }
+.rich-dialog__actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* The kit's panel pads only its header; what a page puts under it gets the same room here. Tables
+   that are a direct child still run edge to edge. */
+.panel > form,
+.panel > p,
+.panel > .alert,
+.panel > .button,
+.panel > .new-token,
+.panel > .new-totp,
+.panel > .recovery-codes { margin: var(--space-medium); }
+.panel td > a + a { margin-left: 12px; }
+
+.api-dialog { width: min(48rem, calc(100vw - 2rem)); }
+.api-json {
+  max-height: 32vh;
+  overflow: auto;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+  font-size: 12px;
+}
+.panel + .panel { margin-top: var(--space-medium); }
+.user-create > .ui-select { display: block; margin-bottom: 21px; }
+
+/* The way back to a closed right column shows only while it is closed; an error in it opens it below
+   the form. A phone stacks the columns, so there is nothing to close. */
+.editor-rail-toggle { display: none; }
+@media (min-width: 801px) {
+  .editor-grid[data-rail-collapsed='true'] .editor-rail-toggle { display: flex; width: max-content; margin-left: auto; }
+  .editor-grid[data-rail-collapsed='true'] .editor-rail:has([aria-invalid='true']) { display: flex; }
+}

@@ -5,7 +5,8 @@ import (
 )
 
 templ usersBody(v usersView) {
-	@ui.Panel(ui.PanelProps{ID: "users", Title: "Users", Body: usersControls(v)})
+	@ui.Panel(ui.PanelProps{ID: "add-user", Title: "Add user", Body: usersControls(v)})
+	@ui.Panel(ui.PanelProps{ID: "users", Title: "Users", Body: usersList(v)})
 }
 
 templ usersControls(v usersView) {
@@ -25,6 +26,9 @@ templ usersControls(v usersView) {
 		</select>
 		@ui.Button(ui.ButtonProps{Label: "Create user", Variant: ui.ButtonPrimary, Symbol: "plus", Submit: true})
 	</form>
+}
+
+templ usersList(v usersView) {
 	@ui.DataTable(ui.TableProps{Class: "ui-table list", Headers: []string{"Login", "Name", "E-mail", "Role", "Status", "Actions"}, Body: userRows(v)})
 }
 
