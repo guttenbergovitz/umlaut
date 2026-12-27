@@ -24,7 +24,7 @@ These are the types the schema accepts today. The full description of each optio
 | `richtext` | formatted text as a validated document | `required` |
 | `image` | an image from the media library | `required`, `multiple` |
 | `file` | any file from the media library | `required`, `multiple` |
-| `group` | a fixed set of fields kept together | `fields` |
+| `group` | a fixed set of fields kept together: one set, or a list with `repeatable` | `fields`, `repeatable`, `max_items` |
 | `blocks` | an ordered list of typed entries | `blocks` (each with its own `fields`), `max_items` |
 
 A group or block holds the plain types, `select`, and since ADR 0060 also `image`, `file` and `relation` (with
@@ -32,6 +32,15 @@ A group or block holds the plain types, `select`, and since ADR 0060 also `image
 section cannot be deleted. A role that may not read one of the referenced types sees the whole section
 read-only. A record is searched by name there; **New** and
 **Edit** beside it open the record in a side panel.
+
+Without `repeatable` a group holds one object. The panel does not store one that is left empty, and its
+required fields apply only when it is filled in.
+
+## Layout in the panel
+
+`label` and `help` caption a field, and `hidden: true` keeps it off the form. On a top-level field
+`placement: sidebar` puts it beside the form and `tab: Name` puts it on a tab. Fields without a tab are on a
+first tab, "Content". Layout does not change stored data or the API.
 
 Under [ADR 0053](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0053-scope-trim-and-no-embedded-bbolt-cache.md),
 niche types such as `table`, `video`, and geocoded `location` are out of scope unless a concrete need
