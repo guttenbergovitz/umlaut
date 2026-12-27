@@ -374,6 +374,11 @@ func (s *Service) refProblems(ctx context.Context, coll schema.Collection, data 
 	var problems []schema.FieldError
 	for _, ref := range coll.Refs(data) {
 		to := ref.Def.Target()
+		if ref.Def.IsMediaRef() && ref.Def.MaxItems > 0 && len(ref.IDs) > ref.Def.MaxItems {
+			message := fmt.Sprintf("takes at most %d files", ref.Def.MaxItems)
+			problems = append(problems, schema.FieldError{Field: ref.Field, Message: ref.Where() + message, Entry: ref.Entry, Sub: ref.Sub})
+			continue
+		}
 		for _, id := range ref.IDs {
 			target, err := s.active(ctx, to, id)
 			if err != nil && !errors.Is(err, ErrNotFound) {
@@ -386,6 +391,8 @@ func (s *Service) refProblems(ctx context.Context, coll schema.Collection, data 
 				message = "must name an existing " + to + " record"
 			case ref.Def.Type == schema.Image && !strings.HasPrefix(mime, "image/"):
 				message = "must name an image media record"
+			case ref.Def.IsMediaRef() && !ref.Def.Accepts(mime):
+				message = "must be a file of: " + strings.Join(ref.Def.Accept, ", ")
 			// A filtered relation accepts only records that meet its filter (ADR 0024).
 			case ref.Def.Type == schema.Relation && !schema.MatchesFilter(target.Data, ref.Def.Filter):
 				message = "must name a " + to + " record that matches the filter"

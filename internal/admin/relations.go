@@ -134,7 +134,11 @@ func (h *handler) relationViews(ctx context.Context, s session, coll schema.Coll
 // caption, with sel chosen.
 func (h *handler) picker(ctx context.Context, s session, name, caption string, f schema.Field, readOnly bool, sel []string) (relationView, error) {
 	rv := relationView{Name: name, Caption: required(f.DisplayLabel(caption), f), Multiple: f.Multiple, ReadOnly: readOnly, Target: f.To}
-	if f.Type == schema.Image {
+	// The admin script narrows the library and the upload dialog by these suffixes.
+	switch {
+	case len(f.Accept) > 0:
+		rv.Target += ":accept:" + strings.Join(f.Accept, ",")
+	case f.Type == schema.Image:
 		rv.Target += ":image"
 	}
 	if f.Filter != nil {
