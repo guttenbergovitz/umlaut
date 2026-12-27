@@ -78,3 +78,4 @@ Routine implementation choices do not need one.
 | 0060 | Images, files and relations inside blocks and groups | Accepted |
 | 0061 | Single groups and editor tabs | Accepted |
 | 0062 | Tables and embeds are back in scope | Accepted |
+| 0063 | Finding records by title in the panel | Accepted |
