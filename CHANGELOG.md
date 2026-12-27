@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.44.0
 
 - A record's history says who saved each version. SQLite databases gain a column at start; older versions show no
   name.
