@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.50.0
 
 - The publishing column of a record can be closed, and stays closed until opened again.
 - A page section moves with **↑** and **↓** in its header, folded or not.
