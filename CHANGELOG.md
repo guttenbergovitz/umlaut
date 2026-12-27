@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.45.2
 
 - The local demo has its own content model covering the whole editor, and starts with sample records.
 
