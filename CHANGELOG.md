@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.31.0
 
 - Forms work on DynamoDB. Submissions are kept in the identity table.
 - `task demo:up` runs umlaut in containers on LocalStack with a mail catcher; `task demo:prune` removes it,
