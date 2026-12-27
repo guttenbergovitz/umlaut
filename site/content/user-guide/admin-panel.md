@@ -42,6 +42,9 @@ needs to reach the provider for those, and without it the video is added by its 
 OpenStreetMap address from the browser's address bar goes in as a map card. Short share links such as
 `maps.app.goo.gl` are refused.
 
+A **video** field takes a YouTube or Vimeo link. After saving it shows the video's address in the provider's
+usual form.
+
 Fields a record cannot be saved without are marked **(required)**. When a save is refused, the list at the top
 links to each field, and its section is open with the message at the field.
 
