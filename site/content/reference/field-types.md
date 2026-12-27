@@ -66,6 +66,21 @@ The value is a rich text document with a single `table` node. The header cells m
 panel keeps them there as rows and columns are added or removed. Cells hold text, bold, italic and, if `cells`
 says so, links. Pictures in cells are not supported. A table may sit inside a group or a block.
 
+## Defaults and limits
+
+```yaml
+stars:
+  type: integer
+  default: 3
+  min: 1
+  max: 5
+```
+
+`default` works on `text`, `textarea`, `number`, `integer`, `email`, `url`, `boolean`, `date`, `datetime` and
+`select`, on a top-level field that is not repeatable. Write a date in quotes. The API gives it to a new record that
+leaves the field out; a new form in the panel shows it, and a field the editor clears stays empty. Records that
+already exist are not changed. `min` and `max` bound `number` and `integer`, inside groups and blocks too.
+
 ## Layout in the panel
 
 `label` and `help` caption a field, and `hidden: true` keeps it off the form. On a top-level field

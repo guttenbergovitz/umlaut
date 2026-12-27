@@ -96,7 +96,7 @@ func (h *handler) newDrawer(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, typ, err)
 		return
 	}
-	v := newEditorView(t.coll, t.rules, "New "+typ, "/admin/"+typ+"/drawer/new", s.csrf, nil, nil)
+	v := newEditorView(t.coll, t.rules, "New "+typ, "/admin/"+typ+"/drawer/new", s.csrf, defaultValues(t.coll), nil)
 	rels, relErr := h.formRelations(r.Context(), s, t, &v, nil, nil, nil)
 	if relErr != nil {
 		h.fail(w, r, typ, relErr)
