@@ -69,6 +69,10 @@ type Record struct {
 	LastPublishedAt *time.Time
 	// DeletedAt is set when the record is moved to Trash (soft delete). Nil means active.
 	DeletedAt *time.Time
+	// UpdatedAt and UpdatedBy say when the record was last written and by whom (ADR 0064). The store
+	// sets them on Insert and Update; a record not written since they were added has neither.
+	UpdatedAt *time.Time
+	UpdatedBy string
 	// Translations stores per-locale overlay maps (fields mode) or full editions (document mode)
 	// keyed by locale code (ADR 0032, ADR 0033).
 	Translations map[string]map[string]any

@@ -12,7 +12,7 @@ weight: 5
 | Rich content | 4 | 10 | 12 | 83% |
 | Localisation | 3 | 7 | 8 | 87% |
 | Media | 2 | 10 | 13 | 76% |
-| Editorial workflow | 2 | 15 | 19 | 78% |
+| Editorial workflow | 2 | 16 | 19 | 84% |
 | Access and administration | 1 | 18 | 22 | 81% |
 | Delivery | 3 | 4 | 11 | 36% |
 | Integrations and operations | 5 | 9 | 17 | 52% |
@@ -47,7 +47,7 @@ The first open items of every area, in the order of the parity list. Items that 
 
 - Approval step before publication
 - Retention period for the trash
-- Recent changes on the dashboard
+- Navigation menus managed as content
 
 ### Access and administration
 

@@ -109,7 +109,7 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Open a draft in the consumer site from the editor (ADR 0058)
 - [x] Compare revisions
 - [x] Show where a record or file is used
-- [ ] Recent changes on the dashboard
+- [x] Recent changes on the dashboard
 - [ ] Navigation menus managed as content
 
 ## 6. Access and administration

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The dashboard lists the latest changes. Records gain the time and author of their last save; SQLite databases gain
+  two columns at start, and records not saved since are not listed.
+
 ## v0.44.0
 
 - A record's history says who saved each version. SQLite databases gain a column at start; older versions show no
