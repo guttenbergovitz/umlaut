@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.47.0
 
 - A `video` field type holds one YouTube or Vimeo video, on its own or inside groups and page sections.
 
