@@ -51,6 +51,8 @@ const (
 	Image FieldType = "image"
 	// File holds the ID of any record in the built-in media library (ADR 0053).
 	File FieldType = "file"
+	// Table holds one table, as a rich text document with a single table node (ADR 0031).
+	Table FieldType = "table"
 )
 
 // IsMediaRef reports whether the field references records in the built-in media library.
@@ -106,6 +108,13 @@ type Field struct {
 	Placement string `yaml:"placement"`
 	// Tab names the editor tab a top-level field sits on; it changes only the panel (ADR 0061).
 	Tab string `yaml:"tab"`
+	// The options of a table field: what its cells hold (text, link), where its header cells are
+	// (none, row, column, both), its size limits and whether it has a caption.
+	Cells      []string `yaml:"cells"`
+	Header     string   `yaml:"header"`
+	MaxRows    int      `yaml:"max_rows"`
+	MaxColumns int      `yaml:"max_columns"`
+	Caption    bool     `yaml:"caption"`
 }
 
 // DisplayLabel returns the field's configured label, or fallback when none is set.
@@ -335,6 +344,8 @@ func checkField(model *Model, cname string, c Collection, fname string, f Field)
 		return fmt.Errorf("collection %s field %s: multiple applies only to select, relation, image or file", cname, fname)
 	case f.To != "" && f.Type != Relation:
 		return fmt.Errorf("collection %s field %s: to applies only to relation", cname, fname)
+	case f.Type != Table && f.hasTableOptions():
+		return fmt.Errorf("collection %s field %s: cells, header, max_rows, max_columns and caption apply only to a table", cname, fname)
 	case f.MaxLength < 0:
 		return fmt.Errorf("collection %s field %s: max_length must not be negative", cname, fname)
 	}
@@ -347,6 +358,8 @@ func checkFieldType(model *Model, cname string, c Collection, fname string, f Fi
 	switch f.Type {
 	case Text, Textarea, Number, Integer, Email, URL, Boolean, Date, Datetime, RichText, Image, File:
 		return nil
+	case Table:
+		return checkTableOptions(cname, fname, f)
 	case Blocks:
 		return checkBlocks(model, cname, fname, f)
 	case Group:
@@ -558,6 +571,8 @@ func checkValue(f Field, v any) string {
 		if f.MaxLength > 0 && len(s) > f.MaxLength {
 			return fmt.Sprintf("is longer than %d characters", f.MaxLength)
 		}
+	case Table:
+		return checkTable(f, v)
 	case RichText:
 		if err := richtext.Validate(v); err != nil {
 			return err.Error()
@@ -723,7 +738,7 @@ func checkEntryFields(model *Model, cname, fname string, fields map[string]Field
 			if len(sf.Options) == 0 {
 				return fmt.Errorf("collection %s field %s.%s: select needs options", cname, fname, sname)
 			}
-		case Relation, Image, File:
+		case Relation, Image, File, Table:
 			// References follow the rules of a top-level field (ADR 0060).
 			if err := checkField(model, cname, Collection{}, fname+"."+sname, sf); err != nil {
 				return err

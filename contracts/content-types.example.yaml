@@ -66,6 +66,14 @@ collections:
                 type: relation
                 to: authors
                 multiple: true
+      # One table. cells: text, link. header: none, row, column or both.
+      prices:
+        type: table
+        cells: [text, link]
+        header: row
+        max_rows: 50
+        max_columns: 6
+        caption: true
       # A group without repeatable is one object. tab groups fields in the panel (ADR 0061).
       teaser:
         type: group
