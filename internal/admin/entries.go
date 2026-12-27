@@ -125,7 +125,14 @@ func entriesData(f schema.Field, entries []entry) any {
 		if len(entries) == 0 {
 			return nil
 		}
-		return build(entries[0])
+		// A group nobody filled in is not stored (ADR 0061).
+		m := build(entries[0])
+		for _, v := range m {
+			if v != false {
+				return m
+			}
+		}
+		return nil
 	}
 	list := make([]any, 0, len(entries))
 	for _, e := range entries {

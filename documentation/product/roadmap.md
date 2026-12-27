@@ -17,10 +17,8 @@ Delivered: real names and written order inside sections, pictures, files and cho
 adding, folding, duplicating and ordering sections, ordered lists of records, and errors at the field. A
 walk-through as an editor account built and published such a page.
 
-Left in epic `umlaut-4hp`, now:
-
-1. `umlaut-4hp.5`: single groups, tabs and sections. Needs an accepted ADR and a contract change.
-2. `umlaut-4hp.7`: `hidden: true` on fields inside sections.
+The rest of epic `umlaut-4hp` followed: hidden fields inside sections, and single groups with editor tabs
+(ADR 0061). Named and collapsible sections wait until a model needs them.
 
 ## Stage 2: editorial process
 

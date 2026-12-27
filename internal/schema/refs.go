@@ -14,6 +14,8 @@ type Ref struct {
 	Field string
 	Entry int
 	Sub   string
+	// Single marks a place inside a group that holds one object, which messages do not number.
+	Single bool
 	// Def is the reference field. For images in rich text it is an image field and Rich is set.
 	Def  Field
 	Rich bool
@@ -24,6 +26,9 @@ type Ref struct {
 func (r Ref) Where() string {
 	if r.Entry == 0 {
 		return ""
+	}
+	if r.Single {
+		return "field " + r.Sub + " "
 	}
 	return fmt.Sprintf("item %d field %s ", r.Entry, r.Sub)
 }
@@ -63,7 +68,7 @@ func (c Collection) Refs(data map[string]any) []Ref {
 				holder = f.Blocks[kind]
 			}
 			for _, sub := range holder.FieldNames() {
-				add(holder.Fields[sub], m[sub], Ref{Field: name, Entry: i + 1, Sub: sub})
+				add(holder.Fields[sub], m[sub], Ref{Field: name, Entry: i + 1, Sub: sub, Single: f.Type == Group && !f.Repeatable})
 			}
 		}
 	}

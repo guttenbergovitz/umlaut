@@ -104,6 +104,8 @@ type Field struct {
 	Localized bool `yaml:"localized"`
 	// Placement "sidebar" shows the field beside the record form instead of in it.
 	Placement string `yaml:"placement"`
+	// Tab names the editor tab a top-level field sits on; it changes only the panel (ADR 0061).
+	Tab string `yaml:"tab"`
 }
 
 // DisplayLabel returns the field's configured label, or fallback when none is set.
@@ -315,6 +317,9 @@ func checkField(model *Model, cname string, c Collection, fname string, f Field)
 	if err := checkFieldType(model, cname, c, fname, f); err != nil {
 		return err
 	}
+	if f.Tab != "" && f.Placement == "sidebar" {
+		return fmt.Errorf("collection %s field %s: a sidebar field has no tab", cname, fname)
+	}
 	switch {
 	case f.Filter != nil && f.Type != Relation:
 		return fmt.Errorf("collection %s field %s: filter applies only to relation", cname, fname)
@@ -336,7 +341,7 @@ func checkField(model *Model, cname string, c Collection, fname string, f Field)
 	return nil
 }
 
-// checkFieldType checks what each field type needs: repeatable blocks and groups with fields,
+// checkFieldType checks what each field type needs: groups and repeatable blocks with fields,
 // select options, a slug's source, a relation's target.
 func checkFieldType(model *Model, cname string, c Collection, fname string, f Field) error {
 	switch f.Type {
@@ -345,9 +350,6 @@ func checkFieldType(model *Model, cname string, c Collection, fname string, f Fi
 	case Blocks:
 		return checkBlocks(model, cname, fname, f)
 	case Group:
-		if !f.Repeatable {
-			return fmt.Errorf("collection %s field %s: group must be repeatable", cname, fname)
-		}
 		if len(f.Fields) == 0 {
 			return fmt.Errorf("collection %s field %s: group needs fields", cname, fname)
 		}
@@ -423,6 +425,16 @@ func (c Collection) Validate(record map[string]any) []FieldError {
 		// A section reports every failing field of every item, so each can be shown in place.
 		if items, ok := v.([]any); ok && (f.Type == Group || f.Type == Blocks) && f.Repeatable && (f.MaxItems == 0 || len(items) <= f.MaxItems) {
 			errs = append(errs, itemErrors(name, f, items)...)
+			continue
+		}
+		if _, one := v.(map[string]any); one && f.Type == Group && !f.Repeatable {
+			for _, p := range entryProblems(f, v) {
+				fe := FieldError{Field: name, Message: p.msg}
+				if p.sub != "" {
+					fe.Entry, fe.Sub = 1, p.sub
+				}
+				errs = append(errs, fe)
+			}
 			continue
 		}
 		if msg := checkValue(f, v); msg != "" {
@@ -702,6 +714,9 @@ func checkEntryFields(model *Model, cname, fname string, fields map[string]Field
 		return fmt.Errorf("collection %s field %s: type is a reserved key", cname, fname)
 	}
 	for sname, sf := range fields {
+		if sf.Tab != "" {
+			return fmt.Errorf("collection %s field %s.%s: only a top-level field has a tab", cname, fname, sname)
+		}
 		switch sf.Type {
 		case Text, Textarea, RichText, Number, Integer, Email, URL, Boolean, Date, Datetime:
 		case Select:

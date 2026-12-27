@@ -31,7 +31,7 @@ have been delivered since this table was written; beads and [parity.md](parity.m
 | See where a record or file is used | only a refused delete names the first user | 2 |
 | Recent changes on the dashboard | none | 2 |
 | Integer, e-mail, URL and multiple-select fields | none | 2 |
-| Field placement: sidebar, sections | one column | 2 |
+| Field placement: sidebar, sections | sidebar and tabs; no named sections | 2 |
 | Approval before publication | none | 3 |
 | Scheduled publication and expiry | none | 3 |
 | Navigation menus | none | 3 |
