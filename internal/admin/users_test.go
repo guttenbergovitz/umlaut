@@ -193,3 +193,14 @@ func TestUsers_CreateWithoutCSRFIsForbidden(t *testing.T) {
 		t.Fatalf("create without csrf = %d, want 403", got.Code)
 	}
 }
+
+// Without the built-in roles in the list, a fresh install cannot create an editor in the panel.
+func TestUsers_OffersTheBuiltInRoles(t *testing.T) {
+	e := newEnv(t)
+	body := e.do(t, "GET", "/admin/users", nil, signIn(t, e, "root")).Body.String()
+	for _, want := range []string{`<option value="admin"`, `<option value="editor"`, `<option value="viewer"`, `<option value="admin" selected`, `<option value="editor" selected`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+}

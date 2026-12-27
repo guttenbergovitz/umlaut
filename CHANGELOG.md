@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed:** the Users page offered no built-in roles, so an administrator, editor or viewer could not be
+  chosen there. A new account is now preselected as editor.
+
 ## v0.34.0
 
 - A refused field inside a section shows its message there, the section opens and names the number of errors,
