@@ -4,11 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"net/http"
 	"net/url"
 	"reflect"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -26,16 +24,19 @@ type structuredView struct {
 	CanAdd     bool
 	MaxItems   int
 	ReadOnly   bool
-	Blocks     []string
+	Blocks     []blockChoice
 	Entries    []entryView
 	Errors     []string
 }
+
+// blockChoice is one block type an entry may take.
+type blockChoice struct{ Name, Caption string }
 
 // entryView is one entry on the form. Its sub-fields are named <field>.<index>.<sub>.
 type entryView struct {
 	Index  int
 	Type   string
-	Blocks []string
+	Blocks []blockChoice
 	First  bool
 	Last   bool
 	// Prefix names the entry's inputs: <field>.<index>. The operation values post to the operation route.
@@ -86,14 +87,20 @@ func (v *editorView) setStructured(coll schema.Collection, rules map[string]iden
 			errs[fe.Field] = append(errs[fe.Field], fe.Message)
 		}
 	}
-	for _, name := range slices.Sorted(maps.Keys(structuredNames(coll, rules))) {
+	structured := structuredNames(coll, rules)
+	for _, name := range coll.FieldNames() {
+		if _, ok := structured[name]; !ok {
+			continue
+		}
 		f := coll.Fields[name]
 		sv := structuredView{
-			Name: name, Caption: name, Kind: f.Type, Repeatable: f.Repeatable, MaxItems: f.MaxItems,
+			Name: name, Caption: f.DisplayLabel(name), Kind: f.Type, Repeatable: f.Repeatable, MaxItems: f.MaxItems,
 			ReadOnly: rules[name] == identity.FieldReadOnly, Errors: errs[name],
 		}
 		if f.Type == schema.Blocks {
-			sv.Blocks = blockNames(f)
+			for _, b := range f.BlockNames() {
+				sv.Blocks = append(sv.Blocks, blockChoice{Name: b, Caption: f.Blocks[b].DisplayLabel(b)})
+			}
 		}
 		list := entries[name]
 		sv.CanAdd = f.Repeatable && !sv.ReadOnly && (f.MaxItems == 0 || len(list) < f.MaxItems)
@@ -110,11 +117,16 @@ func (v *editorView) setStructured(coll schema.Collection, rules map[string]iden
 				Remove: "remove:" + name + ":" + idx,
 				Retype: "retype:" + name + ":" + idx,
 			}
-			for _, sub := range slices.Sorted(maps.Keys(subFields(f, e.Type))) {
-				sf := subFields(f, e.Type)[sub]
+			holder := f
+			if f.Type == schema.Blocks {
+				holder = f.Blocks[e.Type]
+			}
+			for _, sub := range holder.FieldNames() {
+				sf := holder.Fields[sub]
 				ev.Fields = append(ev.Fields, editorField{
 					Name:      name + "." + strconv.Itoa(i) + "." + sub,
-					Caption:   sub,
+					Caption:   sf.DisplayLabel(sub),
+					Help:      sf.Help,
 					Kind:      sf.Type,
 					InputType: inputType(sf.Type),
 					Value:     e.Values[sub],

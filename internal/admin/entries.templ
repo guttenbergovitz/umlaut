@@ -21,7 +21,7 @@ templ structuredInput(s structuredView, opPath string) {
 					<label class="field-label" for={ e.Prefix + ".type" }>Block</label>
 					<select class="ui-select" id={ e.Prefix + ".type" } name={ e.Prefix + ".type" } disabled?={ s.ReadOnly }>
 						for _, b := range e.Blocks {
-							<option value={ b } selected?={ b == e.Type }>{ b }</option>
+							<option value={ b.Name } selected?={ b.Name == e.Type }>{ b.Caption }</option>
 						}
 					</select>
 					if !s.ReadOnly {
@@ -30,6 +30,9 @@ templ structuredInput(s structuredView, opPath string) {
 				}
 				for _, f := range e.Fields {
 					@editorInput(f)
+					if f.Help != "" {
+						<p class="field-help">{ f.Help }</p>
+					}
 				}
 				if s.Repeatable && !s.ReadOnly {
 					if !e.First {

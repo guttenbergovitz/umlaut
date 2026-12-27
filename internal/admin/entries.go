@@ -41,11 +41,6 @@ func subFields(f schema.Field, typ string) map[string]schema.Field {
 	return f.Fields
 }
 
-// blockNames lists the block types of a blocks field, in order.
-func blockNames(f schema.Field) []string {
-	return slices.Sorted(maps.Keys(f.Blocks))
-}
-
 // structuredNames returns the group and blocks fields the viewer may edit.
 func structuredNames(coll schema.Collection, rules map[string]identity.FieldRule) map[string]schema.Field {
 	out := map[string]schema.Field{}
@@ -177,7 +172,7 @@ func applyOperation(f schema.Field, entries []entry, kind string, idx int) ([]en
 		}
 		e := entry{Values: map[string]string{}}
 		if f.Type == schema.Blocks && len(f.Blocks) > 0 {
-			e.Type = blockNames(f)[0]
+			e.Type = f.BlockNames()[0]
 		}
 		return append(entries, e), nil
 	case "remove":
