@@ -76,7 +76,7 @@ task demo:up      # panel on http://localhost:8088/admin/ (demo / demo-password-
 task demo:prune   # remove it all
 ```
 
-It runs on LocalStack and is for trying out only.
+It runs on LocalStack with its own content model and a few sample records (`docker/demo/`), and is for trying out only.
 
 ## Not yet built
 

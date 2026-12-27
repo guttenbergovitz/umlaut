@@ -41,6 +41,10 @@ task demo:prune    # also remove the volumes, network and built image
 task local:prune   # the demo and the development LocalStack, data included (asks first)
 ```
 
+The demo has its own content model, `docker/demo/content-types.yaml`, with every field type, translations into Polish and
+page sections. `docker/demo/seed.sh` adds sample records to an empty demo. A contact form is served and its mail is
+caught at `http://localhost:8025`.
+
 | Address | What |
 | --- | --- |
 | http://localhost:8088/admin/ | panel, `demo` / `demo-password-local` |

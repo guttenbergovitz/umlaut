@@ -44,7 +44,8 @@ services:
       - --addr=0.0.0.0:8080
       - --schema=/demo/content-types.yaml
       - --forms=/demo/forms.yaml
-      - --dynamodb-prefix=umlaut_demo
+      # A new prefix starts fresh tables, leaving those of an older demo model alone.
+      - --dynamodb-prefix=umlaut_demo2
       - --dynamodb-ensure-tables
       - --snapshot-s3=umlaut-demo-public
     environment:
@@ -62,5 +63,5 @@ services:
       UMLAUT_PUBLIC_BASE_URL: http://localhost:8088
       UMLAUT_FORMS_ORIGINS: http://localhost:8088
     volumes:
-      - ../contracts/content-types.example.yaml:/demo/content-types.yaml:ro
+      - ./demo/content-types.yaml:/demo/content-types.yaml:ro
       - ../contracts/forms.example.yaml:/demo/forms.yaml:ro
