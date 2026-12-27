@@ -239,7 +239,7 @@ func rawValue(kind schema.FieldType, v any) string {
 				return t.UTC().Format(datetimeLocal)
 			}
 		}
-	case schema.RichText:
+	case schema.RichText, schema.Table:
 		if b, err := json.Marshal(v); err == nil {
 			return string(b)
 		}

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A `table` field type holds one table, with a header placement, size limits, an optional caption and links in
+  cells when the model allows them.
+
 ## v0.39.0
 
 - Records are found by any part of their title in lists, pickers and the command palette. The public API has no

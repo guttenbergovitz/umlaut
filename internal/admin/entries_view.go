@@ -156,6 +156,7 @@ func (v *editorView) setStructured(coll schema.Collection, rules map[string]iden
 					Errors:    placed[name+"."+idx+"."+sub],
 					Help:      sf.Help,
 					Kind:      sf.Type,
+					Table:     sf,
 					InputType: inputType(sf.Type),
 					Value:     e.Values[sub],
 					Checked:   e.Values[sub] == "on",

@@ -22,7 +22,7 @@ import (
 // editorKinds are the scalar field types this editor renders. Relation, group and blocks fields
 // have their own editors and are handled beside these.
 var editorKinds = map[schema.FieldType]bool{
-	schema.Text: true, schema.Textarea: true, schema.RichText: true, schema.Slug: true, schema.Number: true,
+	schema.Text: true, schema.Textarea: true, schema.RichText: true, schema.Table: true, schema.Slug: true, schema.Number: true,
 	schema.Date: true, schema.Datetime: true, schema.Select: true, schema.Boolean: true,
 	schema.Integer: true, schema.Email: true, schema.URL: true,
 }
@@ -48,6 +48,8 @@ type editorField struct {
 	Relation *relationView
 	// Hidden is a sub-field the model keeps off the form: only its value travels, as hidden input.
 	Hidden bool
+	// Table holds the options of a table field.
+	Table schema.Field
 }
 
 // translationLink leads to the translation form of one locale.
@@ -56,6 +58,30 @@ type translationLink struct{ Locale, Href string }
 // chosen says whether an option of a multiple select is ticked.
 func (f editorField) chosen(option string) bool {
 	return slices.Contains(strings.Split(f.Value, "\n"), option)
+}
+
+// toolbar keeps a table field to what its cells may hold; rich text has every button.
+func toolbar(f editorField) []struct{ Action, Label, Title string } {
+	if f.Kind != schema.Table {
+		return richButtons
+	}
+	allowed := []string{"bold", "italic", "table"}
+	if slices.Contains(f.Table.Cells, "link") {
+		allowed = append(allowed, "link")
+	}
+	return slices.DeleteFunc(slices.Clone(richButtons), func(b struct{ Action, Label, Title string }) bool {
+		return !slices.Contains(allowed, b.Action)
+	})
+}
+
+// tableBar drops the header switches for a table field, whose header placement the model fixes.
+func tableBar(f editorField) []struct{ Action, Label string } {
+	if f.Kind != schema.Table {
+		return tableButtons
+	}
+	return slices.DeleteFunc(slices.Clone(tableButtons), func(b struct{ Action, Label string }) bool {
+		return b.Action == "headerRow" || b.Action == "headerColumn"
+	})
 }
 
 // richButtons are the controls of the rich text toolbar; Action is what richtext.js handles.
@@ -476,7 +502,7 @@ func typedValue(kind schema.FieldType, s string) any {
 		if t, err := time.ParseInLocation(datetimeLocal, s, time.UTC); err == nil {
 			return t.Format(time.RFC3339)
 		}
-	case schema.RichText:
+	case schema.RichText, schema.Table:
 		var doc map[string]any
 		if err := json.Unmarshal([]byte(s), &doc); err == nil {
 			return doc
@@ -654,6 +680,7 @@ func newEditorView(coll schema.Collection, rules map[string]identity.FieldRule, 
 			Multiple:  f.Multiple,
 			ReadOnly:  rules[name] == identity.FieldReadOnly,
 			Errors:    byField[name],
+			Table:     f,
 		})
 	}
 	return v
