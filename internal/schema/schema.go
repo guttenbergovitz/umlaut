@@ -160,6 +160,8 @@ type Collection struct {
 	SEO bool `yaml:"seo"`
 	// PreviewURL is where the editor opens a draft in the site (ADR 0058).
 	PreviewURL string `yaml:"preview_url"`
+	// Workflow "approval" lets a draft be published only once someone else approved it (ADR 0067).
+	Workflow string `yaml:"workflow"`
 	// Localisation configures translation mode and fallback rules for this collection (ADR 0033).
 	Localisation LocalisationPolicy `yaml:"localisation"`
 	// AccessPatterns are the reads a list may name (ADR 0052). The implicit pattern "all" always exists.
@@ -297,6 +299,9 @@ func applySEOPreset(cname string, c *Collection) error {
 func checkCollection(model *Model, cname string, c Collection) error {
 	if reservedNames[cname] {
 		return fmt.Errorf("collection %q: the name is reserved for an admin path (ADR 0020)", cname)
+	}
+	if c.Workflow != "" && c.Workflow != "approval" {
+		return fmt.Errorf("collection %q: unknown workflow %q", cname, c.Workflow)
 	}
 	if c.Label != "" {
 		if err := checkLabel(cname, c); err != nil {

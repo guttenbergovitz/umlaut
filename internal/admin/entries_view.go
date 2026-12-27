@@ -316,6 +316,13 @@ func (h *handler) decorate(ctx context.Context, t target, typ, id string, rec co
 		v.DeleteAction, v.DeleteLabel = "/admin/"+typ+"/"+id+"/delete", "Delete"
 	}
 	v.PreviewHref = h.previewHref(t.coll, typ, id, rec)
+	if h.data.NeedsApproval(typ) {
+		canApprove, aerr := h.canAct(ctx, t, rec, identity.ActionApprove)
+		if aerr != nil {
+			return aerr
+		}
+		v.Review = reviewOf(rec, "/admin/"+typ+"/"+id+"/review", canEdit, canApprove)
+	}
 	if canEdit && len(translated(t.coll).Fields) > 0 {
 		for _, locale := range h.data.TranslationLocales(typ) {
 			v.Translations = append(v.Translations, translationLink{locale, "/admin/records/" + id + "/translations/" + locale})

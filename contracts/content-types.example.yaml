@@ -9,6 +9,8 @@ collections:
         required: true
   articles:
     name: Articles
+    # "workflow: approval" on a collection lets a draft be published only once someone else
+    # approved it (ADR 0067).
     # Where the editor opens a draft in the site (ADR 0058).
     preview_url: "https://site.example/preview?token={token}&type={type}&id={id}&locale={locale}"
     fields:

@@ -14,11 +14,14 @@ const (
 	ActionUpdate  Action = "update"
 	ActionDelete  Action = "delete"
 	ActionPublish Action = "publish"
+	// ActionApprove decides about drafts of a type that asks for approval (ADR 0067). Only the
+	// administrator has it unless granted.
+	ActionApprove Action = "approve"
 )
 
 func (a Action) valid() bool {
 	switch a {
-	case ActionCreate, ActionRead, ActionUpdate, ActionDelete, ActionPublish:
+	case ActionCreate, ActionRead, ActionUpdate, ActionDelete, ActionPublish, ActionApprove:
 		return true
 	}
 	return false

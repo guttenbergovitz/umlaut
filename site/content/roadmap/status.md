@@ -12,7 +12,7 @@ weight: 5
 | Rich content | 4 | 11 | 12 | 91% |
 | Localisation | 3 | 7 | 8 | 87% |
 | Media | 2 | 10 | 13 | 76% |
-| Editorial workflow | 2 | 16 | 19 | 84% |
+| Editorial workflow | 2 | 17 | 19 | 89% |
 | Access and administration | 1 | 18 | 22 | 81% |
 | Delivery | 3 | 4 | 11 | 36% |
 | Integrations and operations | 5 | 9 | 17 | 52% |
@@ -44,7 +44,6 @@ The first open items of every area, in the order of the parity list. Items that 
 
 ### Editorial workflow
 
-- Approval step before publication
 - Retention period for the trash
 - Navigation menus managed as content
 

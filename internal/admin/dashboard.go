@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/guttenbergovitz/umlaut/internal/identity"
@@ -21,6 +22,7 @@ type dashRow struct {
 	New       string
 	CanCreate bool
 	Recent    []recentChange
+	Waiting   []recentChange
 }
 
 // recentChange is one lately written record.
@@ -37,6 +39,7 @@ type dashboardView struct {
 	Published int
 	Draft     int
 	Recent    []recentChange
+	Waiting   []recentChange
 }
 
 // dashboard shows the counts of every type the viewer may read. A count uses the viewer's own
@@ -57,6 +60,7 @@ func (h *handler) dashboard(w http.ResponseWriter, r *http.Request) {
 			v.Published += row.Published
 			v.Draft += row.Draft
 			v.Recent = append(v.Recent, row.Recent...)
+			v.Waiting = append(v.Waiting, row.Waiting...)
 		}
 	}
 	slices.SortStableFunc(v.Recent, func(a, b recentChange) int { return b.At.Compare(a.At) })
@@ -88,9 +92,16 @@ func (h *handler) dashRow(ctx context.Context, s session, typ string) (dashRow, 
 			By: rec.UpdatedBy, At: *rec.UpdatedAt,
 		})
 	}
+	var waiting []recentChange
+	for _, rec := range c.Waiting {
+		waiting = append(waiting, recentChange{
+			Type: typ, Title: label(t.coll, rec, t.rules), Href: "/admin/" + typ + "/" + rec.ID,
+			By: strings.Join(rec.Review.RequestedBy, ", "), At: rec.Review.At,
+		})
+	}
 	return dashRow{
-		Recent: recent,
-		Type:   typ, Total: c.Total, Published: c.Published, Draft: c.Draft,
+		Recent: recent, Waiting: waiting,
+		Type: typ, Total: c.Total, Published: c.Published, Draft: c.Draft,
 		List: "/admin/" + typ, New: "/admin/" + typ + "/new", CanCreate: canCreate,
 	}, true, nil
 }

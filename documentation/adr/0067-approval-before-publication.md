@@ -29,7 +29,7 @@ not publish by itself.
 discarding or restoring changes the draft, so the digest no longer matches and the record is a draft again. Saving the
 approved text back makes it match again, which is the same text the reviewer saw.
 
-**Own work.** Neither the user who asked for review nor the one who last saved the draft may approve it. This is
+**Own work.** Neither anyone who asked for review of the draft nor the one who last changed it may approve it. This is
 refused in the service, not only hidden in the panel. It holds for administrators too.
 
 **Rights.** `approve` is granted to the built-in `admin` role; other roles get it per type. Asking needs only

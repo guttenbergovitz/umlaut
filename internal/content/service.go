@@ -310,6 +310,9 @@ func (s *Service) Publish(ctx context.Context, typ, id string) (Record, error) {
 	if err != nil {
 		return Record{}, err
 	}
+	if err = s.approved(rec); err != nil {
+		return Record{}, err
+	}
 	ts := s.now().UTC()
 	if rec.FirstPublishedAt == nil {
 		first := ts
