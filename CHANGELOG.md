@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Rich text holds tables, with header rows and columns and a caption. Merged cells are not offered.
+
 ## v0.36.1
 
 - **Fixed:** saving in the panel silently replaced a change another person had saved after the form was
