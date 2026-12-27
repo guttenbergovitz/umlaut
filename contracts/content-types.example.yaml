@@ -87,9 +87,11 @@ collections:
         max_rows: 50
         max_columns: 6
         caption: true
+      # Neighbouring fields with one section share a box the editor can fold (ADR 0066).
       # One YouTube or Vimeo video (ADR 0065): {provider, id, hash, title, thumbnail}.
       trailer:
         type: video
+        section: Media
       # A group without repeatable is one object. tab groups fields in the panel (ADR 0061).
       teaser:
         type: group

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Neighbouring fields that name the same `section` share a box in the editor that can be folded.
+
 ## v0.47.0
 
 - A `video` field type holds one YouTube or Vimeo video, on its own or inside groups and page sections.
