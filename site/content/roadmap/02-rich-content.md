@@ -1,6 +1,6 @@
 ---
 title: "Rich content"
-description: "5 of 8 done."
+description: "6 of 9 done."
 weight: 20
 stage: "4"
 ---
@@ -16,3 +16,4 @@ stage: "4"
 - [ ] Map embeds inside rich text
 - [ ] Markdown authoring alongside structured rich text
 - [x] Preset for search-engine metadata fields
+- [x] Find records by title in the panel: lists, pickers and the command palette (ADR 0063)

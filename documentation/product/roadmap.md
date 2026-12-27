@@ -25,7 +25,7 @@ Take the items in order.
 | --- | --- | --- |
 | 1 | `umlaut-0va` | a save no longer replaces someone else's work without a word |
 | 2 | `umlaut-qah.1`, then `qah.2`, `qah.3` | tables and embeds (ADR 0031, brought back by ADR 0062) |
-| 3 | `umlaut-qah.11` | finding a record by its title; needs an accepted ADR, as ADR 0052 leaves search out |
+| 3 | `umlaut-qah.11` | finding a record by its title (ADR 0063) |
 | 4 | `umlaut-clm`, `umlaut-tdt.37` | who changed what, and recent changes on the dashboard |
 | 5 | `umlaut-qah.4`, `qah.5`, `qah.6` | default values, number limits, option labels, file rules |
 | 6 | `umlaut-qah.7` to `qah.10` | date rules, read-only fields, named sections, further field types |
