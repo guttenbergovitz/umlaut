@@ -9,6 +9,7 @@ const ALLOWED = {
   orderedList: ['start'],
   image: ['media', 'alt', 'caption'],
   table: ['caption'],
+  embed: ['provider', 'id', 'hash', 'title', 'thumbnail'],
 };
 
 const MAX_HREF_BYTES = 2048;
@@ -57,6 +58,53 @@ const UmlautLink = Link.extend({
     return { href: { default: null } };
   },
 });
+
+// A video by provider and ID (ADR 0031). The editor shows a card, never the provider's player.
+const UmlautEmbed = TiptapNode.create({
+  name: 'embed',
+  group: 'block',
+  atom: true,
+  draggable: true,
+  addAttributes() {
+    const from = (name) => ({ default: '', parseHTML: (el) => el.getAttribute(`data-${name}`) ?? '' });
+    return {
+      provider: { default: '', parseHTML: (el) => el.getAttribute('data-embed') },
+      id: from('id'),
+      hash: from('hash'),
+      title: from('title'),
+      thumbnail: from('thumbnail'),
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'figure[data-embed]' }];
+  },
+  renderHTML({ node }) {
+    const { provider, id, hash, title, thumbnail } = node.attrs;
+    const data = {
+      class: 'rich-embed', 'data-embed': provider, 'data-id': id,
+      'data-hash': hash, 'data-title': title, 'data-thumbnail': thumbnail,
+    };
+    const name = { youtube: 'YouTube', vimeo: 'Vimeo' }[provider] ?? provider;
+    const caption = ['figcaption', {}, `${title || id} · ${name}`];
+    return thumbnail ? ['figure', data, ['img', { src: thumbnail, alt: '' }], caption] : ['figure', data, caption];
+  },
+});
+
+// Asks for a link and lets the server read it: only it talks to the provider.
+async function insertVideo(editor) {
+  const link = window.prompt('YouTube or Vimeo video link:', '');
+  if (!link) return;
+  let reply = null;
+  let ok = false;
+  try {
+    const response = await fetch(`/admin/video-lookup?url=${encodeURIComponent(link)}`, { headers: { Accept: 'application/json' } });
+    ok = response.ok;
+    reply = await response.json();
+  } catch {}
+  const value = ok ? reply : reply?.value;
+  if (!ok) window.alert(reply?.error ?? 'The video could not be looked up.');
+  if (value) editor.chain().focus().insertContent({ type: 'embed', attrs: value }).run();
+}
 
 // A table may carry a caption; it is edited in the table bar.
 const UmlautTable = Table.extend({
@@ -179,6 +227,7 @@ function mountEditor(host) {
         isAllowedUri: (url) => validHref(url),
       }),
       UmlautImage,
+      UmlautEmbed,
       UmlautTable.configure({ resizable: false }),
       TableRow,
       plainCell(TableCell),
@@ -215,7 +264,7 @@ function mountEditor(host) {
     }
     for (const button of host.querySelectorAll('[data-rt-action]')) {
       const action = button.dataset.rtAction;
-      if (action === 'image' || action === 'table' || action in TABLE_ACTIONS) continue;
+      if (action === 'image' || action === 'video' || action === 'table' || action in TABLE_ACTIONS) continue;
       const active = levels[action] ? editor.isActive('heading', { level: levels[action] }) : editor.isActive(action);
       button.setAttribute('aria-pressed', String(active));
     }
@@ -241,6 +290,7 @@ function mountEditor(host) {
       case 'orderedList': chain.toggleOrderedList().run(); break;
       case 'blockquote': chain.toggleBlockquote().run(); break;
       case 'image': insertImage(editor); break;
+      case 'video': insertVideo(editor); break;
       case 'table':
         // One table at a time: tables do not nest.
         if (!editor.isActive('table')) chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();

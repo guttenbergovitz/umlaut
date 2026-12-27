@@ -134,6 +134,8 @@ func sessionFrom(ctx context.Context) session {
 }
 
 type handler struct {
+	// videos asks video providers about pasted links.
+	videos   *http.Client
 	accounts Accounts
 	data     Content
 	trusted  []netip.Addr
@@ -165,7 +167,7 @@ func WithRateLimits(s identity.RateLimitStore) Option {
 // New returns the admin panel's HTTP handler, mounted under /admin/. trusted lists the proxy
 // addresses whose forwarded client address is believed.
 func New(accounts Accounts, data Content, trusted []netip.Addr, opts ...Option) http.Handler {
-	h := &handler{accounts: accounts, data: data, trusted: trusted, limiter: webauth.NewSignInLimiter()}
+	h := &handler{accounts: accounts, data: data, trusted: trusted, limiter: webauth.NewSignInLimiter(), videos: &http.Client{}}
 	for _, o := range opts {
 		o(h)
 	}
@@ -192,6 +194,7 @@ func New(accounts Accounts, data Content, trusted []netip.Addr, opts ...Option) 
 	mux.HandleFunc("GET /admin/audit", h.requireSession(h.auditPage))
 	mux.HandleFunc("GET /admin/schema", h.requireSession(h.schemaPage))
 	mux.HandleFunc("GET /admin/search", h.requireSession(h.paletteSearch))
+	mux.HandleFunc("GET /admin/video-lookup", h.requireSession(h.videoLookup))
 	mux.HandleFunc("GET /admin/records/{id}/translations/{locale}", h.requireSession(h.byRecordID(h.translationForm)))
 	mux.HandleFunc("POST /admin/records/{id}/translations/{locale}", h.requireSession(h.byRecordID(h.saveTranslation)))
 	mux.HandleFunc("GET /admin/records/{id}/usage", h.requireSession(h.byRecordID(h.usagePage)))
