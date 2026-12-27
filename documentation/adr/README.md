@@ -82,3 +82,4 @@ Routine implementation choices do not need one.
 | 0064 | A record carries its last change time | Accepted |
 | 0065 | A video field | Accepted |
 | 0066 | Named sections in the editor | Accepted |
+| 0067 | Approval before publication | Accepted |
