@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.35.2
 
 - **Fixed:** `hidden: true` on a field inside a group or block now keeps it off the form. Its value is kept
   when the record is saved.
