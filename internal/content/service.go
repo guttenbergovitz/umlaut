@@ -10,6 +10,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
@@ -683,19 +686,32 @@ func (s *Service) withGeneratedSlugs(ctx context.Context, typ, self string, coll
 	return out, nil
 }
 
+// slugLetters are the letters Unicode does not decompose; the panel's script has the same list.
+var slugLetters = map[rune]string{
+	'ß': "ss", 'æ': "ae", 'ø': "o", 'đ': "d", 'ð': "d", 'þ': "th", 'ł': "l", 'œ': "oe", 'ı': "i",
+}
+
 // slugify turns text into a slug: ASCII letters and digits, lowercase, single hyphens
-// between runs, no leading or trailing hyphen. Other characters, including accented
-// letters, separate words.
+// between runs, no leading or trailing hyphen. Accented letters keep their plain form, so
+// "Łódź" gives "lodz"; other characters separate words.
 func slugify(text string) string {
 	var b strings.Builder
 	pending := false
-	for _, r := range strings.ToLower(text) {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+	// Decomposing splits a letter from its accent, which is then dropped.
+	for _, r := range norm.NFKD.String(strings.ToLower(text)) {
+		if unicode.Is(unicode.M, r) {
+			continue
+		}
+		plain, special := slugLetters[r]
+		if !special {
+			plain = string(r)
+		}
+		if special || (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
 			if pending && b.Len() > 0 {
 				b.WriteByte('-')
 			}
 			pending = false
-			b.WriteRune(r)
+			b.WriteString(plain)
 		} else {
 			pending = true
 		}
