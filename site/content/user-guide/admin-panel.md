@@ -49,7 +49,8 @@ site or in a translation — cannot be deleted or moved to the trash.
 **Move to trash** takes a record off the public site and out of lists and pickers. The list's **Trash** page
 restores it as a draft, or removes it for good with **Purge**. A singleton has no trash: **Delete** removes it.
 
-Every save keeps a revision. The record's **Revisions** page lists them with the fields that differ from the current draft, and **Restore** makes an earlier revision the draft again (see [ADR 0011](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0011-revision-history.md)).
+Every save keeps a revision with who made it: the sign-in name, or "API token" for the static token. Versions saved before
+this was recorded show no name. The record's **Revisions** page lists them with the fields that differ from the current draft, and **Restore** makes an earlier revision the draft again (see [ADR 0011](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0011-revision-history.md)).
 
 ## What you see depends on your role
 

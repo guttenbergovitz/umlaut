@@ -12,7 +12,7 @@ weight: 5
 | Rich content | 4 | 10 | 12 | 83% |
 | Localisation | 3 | 7 | 8 | 87% |
 | Media | 2 | 10 | 13 | 76% |
-| Editorial workflow | 2 | 14 | 18 | 77% |
+| Editorial workflow | 2 | 15 | 19 | 78% |
 | Access and administration | 1 | 18 | 22 | 81% |
 | Delivery | 3 | 4 | 11 | 36% |
 | Integrations and operations | 5 | 9 | 17 | 52% |

@@ -94,6 +94,29 @@ func Run(t *testing.T, newRepo func(t *testing.T) content.Repository) {
 		}
 	})
 
+	t.Run("Revisions_NameWhoWrote", func(t *testing.T) {
+		repo := newRepo(t)
+		rec, err := repo.Insert(content.WithActor(ctx, "mara"), content.Record{Type: "articles", Data: map[string]any{"title": "a"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec.Data = map[string]any{"title": "b"}
+		if err = repo.Update(content.WithActor(ctx, "rita"), rec); err != nil {
+			t.Fatal(err)
+		}
+		rec.Data = map[string]any{"title": "c"}
+		if err = repo.Update(ctx, rec); err != nil {
+			t.Fatal(err)
+		}
+		revs, err := repo.Revisions(ctx, "articles", rec.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(revs) != 3 || revs[0].Author != "mara" || revs[1].Author != "rita" || revs[2].Author != "" {
+			t.Errorf("authors are wrong: %+v", revs)
+		}
+	})
+
 	t.Run("Revisions_EveryPublishIsAPublication", func(t *testing.T) {
 		repo := newRepo(t)
 		rec, err := repo.Insert(ctx, content.Record{Type: "articles", Data: map[string]any{"title": "Draft"}})

@@ -114,6 +114,12 @@ func (h *handler) resolve(r *http.Request) (caller, bool) {
 	return caller{}, false
 }
 
+// nameActor records the caller on the request, so that history can say who wrote. Every write route
+// asks for its scope before it writes, which is why this is the one place.
+func nameActor(r *http.Request, name string) {
+	*r = *r.WithContext(content.WithActor(r.Context(), name))
+}
+
 // callerScope reports what the caller may do with an action on a type. An anonymous
 // caller gets scope none. It writes 401 for a bad credential and 500 when permissions
 // cannot be read. The static admin token has every right and no owner.
@@ -124,11 +130,13 @@ func (h *handler) callerScope(w http.ResponseWriter, r *http.Request, typ string
 		return c, identity.ScopeNone, false
 	}
 	if c.static {
+		nameActor(r, "API token")
 		return c, identity.ScopeAll, true
 	}
 	if !c.authenticated {
 		return c, identity.ScopeNone, true
 	}
+	nameActor(r, c.user.Login)
 	scope, err := h.ids.Scope(r.Context(), c.user, typ, act)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not check permissions")

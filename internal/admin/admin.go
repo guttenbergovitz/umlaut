@@ -260,6 +260,7 @@ func (h *handler) requireSession(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		ctx := context.WithValue(r.Context(), sessionKey{}, session{user: u, token: c.Value, csrf: csrf})
+		ctx = content.WithActor(ctx, u.Login)
 		next(w, r.WithContext(ctx))
 	}
 }

@@ -119,7 +119,7 @@ func Open(path string) (*Store, error) {
 		}
 	}
 	// ADR 0056. No backfill: nothing wrote translations before these columns existed.
-	for _, table := range []string{"records.live_translations", "revisions.translations"} {
+	for _, table := range []string{"records.live_translations", "revisions.translations", "revisions.author"} {
 		if err := addTextColumn(context.Background(), db, table); err != nil {
 			_ = db.Close()
 			return nil, err
@@ -460,7 +460,7 @@ func (s *Store) Revisions(ctx context.Context, typ, id string) ([]content.Revisi
 		return nil, fmt.Errorf("check record: %w", err)
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT seq, published, publication, data, created_at, translations FROM revisions WHERE type = ? AND id = ? ORDER BY seq`, typ, id)
+		`SELECT seq, published, publication, data, created_at, translations, author FROM revisions WHERE type = ? AND id = ? ORDER BY seq`, typ, id)
 	if err != nil {
 		return nil, fmt.Errorf("list revisions: %w", err)
 	}
@@ -470,8 +470,8 @@ func (s *Store) Revisions(ctx context.Context, typ, id string) ([]content.Revisi
 		var rv content.Revision
 		var published, publication int
 		var data, created string
-		var tr sql.NullString
-		if err := rows.Scan(&rv.Seq, &published, &publication, &data, &created, &tr); err != nil {
+		var tr, author sql.NullString
+		if err := rows.Scan(&rv.Seq, &published, &publication, &data, &created, &tr, &author); err != nil {
 			return nil, fmt.Errorf("scan revision: %w", err)
 		}
 		var m map[string]any
@@ -488,6 +488,7 @@ func (s *Store) Revisions(ctx context.Context, typ, id string) ([]content.Revisi
 			return nil, fmt.Errorf("parse revision time: %w", err)
 		}
 		rv.Published, rv.Publication, rv.Data, rv.CreatedAt = published != 0, publication != 0, m, at
+		rv.Author = author.String
 		out = append(out, rv)
 	}
 	if err := rows.Err(); err != nil {
@@ -499,8 +500,8 @@ func (s *Store) Revisions(ctx context.Context, typ, id string) ([]content.Revisi
 // appendRevision writes one revision and then applies the retention bound (ADR 0011).
 func appendRevision(ctx context.Context, tx *sql.Tx, typ, id string, seq int, published, publication bool, data string, translations sql.NullString) error {
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO revisions (type, id, seq, published, publication, data, created_at, translations) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		typ, id, seq, boolToInt(published), boolToInt(publication), data, time.Now().UTC().Format(time.RFC3339Nano), translations); err != nil {
+		`INSERT INTO revisions (type, id, seq, published, publication, data, created_at, translations, author) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		typ, id, seq, boolToInt(published), boolToInt(publication), data, time.Now().UTC().Format(time.RFC3339Nano), translations, content.Actor(ctx)); err != nil {
 		return fmt.Errorf("insert revision: %w", err)
 	}
 	return pruneRevisions(ctx, tx, typ, id)
