@@ -43,7 +43,7 @@ const response = await fetch("https://cms.example.org/api/v1/forms/contact/submi
 
 ## Where submissions go
 
-They are kept in the SQLite database, apart from content, and removed after `retention_days` when the next
+They are kept in the SQLite database, or in the identity table on DynamoDB, apart from content, and removed after `retention_days` when the next
 one arrives or the inbox is opened. Without `--db` they last until the process ends.
 
 The panel lists each form under **Forms**: open a submission, mark it read, delete it, or **Export CSV**.
