@@ -433,6 +433,8 @@ func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 	v := newEditorView(t.coll, t.rules, heading, path, s.csrf, raw, nil)
 	v.setStructured(t.coll, t.rules, entries, nil, opPath)
 	v.openEntry(at, atIdx)
+	// What an operation shows is not stored yet.
+	v.Unsaved = true
 	rels, err := h.formRelations(ctx, s, t, &v, r.PostForm, posted, storedData, relErr)
 	if err != nil {
 		h.fail(w, r, typ, err)

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed:** on a published record, adding, removing, moving or duplicating a section left Save disabled, so
+  the change was lost on leaving. The same happened after a refused save.
+
 ## v0.34.0
 
 - A refused field inside a section shows its message there, the section opens and names the number of errors,

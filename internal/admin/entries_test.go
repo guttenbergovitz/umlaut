@@ -213,3 +213,32 @@ func TestEntries_OperationsNeedCSRF(t *testing.T) {
 		t.Fatalf("edit op without csrf = %d, want 403", got.Code)
 	}
 }
+
+// The publish script enables Save only for a changed form. A form shown again after a section
+// operation or a refused save differs from what is stored, and has to say so (data-editor-invalid).
+func TestEntries_UnsavedFormSaysSo(t *testing.T) {
+	e := newEntriesEnv(t)
+	ctx := context.Background()
+	rec, _ := e.svc.Create(ctx, "articles", map[string]any{"title": "T", "links": []any{map[string]any{"label": "A"}, map[string]any{"label": "B"}}})
+	if _, err := e.svc.Publish(ctx, "articles", rec.ID); err != nil {
+		t.Fatal(err)
+	}
+	cookie := signIn(t, e, "root")
+	page := e.do(t, "GET", "/admin/articles/"+rec.ID, nil, cookie).Body.String()
+	if strings.Contains(page, "data-editor-invalid") {
+		t.Error("the stored record is shown as unsaved")
+	}
+	form := url.Values{"csrf_token": {csrfFrom(t, page)}, "title": {"T"},
+		"links.0.__present": {"1"}, "links.0.label": {"A"}, "links.1.__present": {"1"}, "links.1.label": {"B"}, "links.2.__present": {"1"}}
+	moved := url.Values{"op": {"down:links:0"}}
+	for k, v := range form {
+		moved[k] = v
+	}
+	if got := e.do(t, "POST", "/admin/articles/"+rec.ID+"/edit", moved, cookie).Body.String(); !strings.Contains(got, "data-editor-invalid") {
+		t.Error("after moving a section the form looks saved")
+	}
+	// Three links are more than max_items allows.
+	if got := e.do(t, "POST", "/admin/articles/"+rec.ID, form, cookie); got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), "data-editor-invalid") {
+		t.Errorf("refused save = %d; the form must look unsaved", got.Code)
+	}
+}
