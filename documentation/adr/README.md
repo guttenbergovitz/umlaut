@@ -80,3 +80,4 @@ Routine implementation choices do not need one.
 | 0062 | Tables and embeds are back in scope | Accepted |
 | 0063 | Finding records by title in the panel | Accepted |
 | 0064 | A record carries its last change time | Accepted |
+| 0065 | A video field | Accepted |

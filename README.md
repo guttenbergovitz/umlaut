@@ -66,7 +66,7 @@ read -s NEW_PASSWORD && printf '%s\n' "$NEW_PASSWORD" | bin/umlaut admin reset-p
 
 umlaut is pre-1.0. The API and the content model may still change. The current stage and the progress of
 each area are in the [roadmap](https://guttenbergovitz.github.io/umlaut/roadmap/). At this point 103 of 139
-features in the parity list are done (`site/data/progress.yaml`). The latest tagged release is v0.46.0; see
+features in the parity list are done (`site/data/progress.yaml`). The latest tagged release is v0.47.0; see
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Try it in containers

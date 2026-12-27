@@ -28,6 +28,7 @@ collections:
       summary: {type: textarea, max_length: 400, localized: true, label: Summary}
       body: {type: richtext, localized: true, label: Text}
       cover: {type: image, label: Cover, accept: [jpg, png, webp]}
+      trailer: {type: video, label: Film, help: A YouTube or Vimeo link}
       downloads: {type: file, label: Downloads, multiple: true, max_items: 3, accept: [pdf]}
       author: {type: relation, to: authors, label: Author, placement: sidebar}
       categories: {type: relation, to: categories, multiple: true, label: Categories, placement: sidebar}

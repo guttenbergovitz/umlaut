@@ -1,9 +1,10 @@
 package admin
 
 import (
-	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"net/http"
 	"strings"
+
+	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
 
 // typeRoutes serves the pages of content types. They are matched by hand, not as ServeMux

@@ -87,6 +87,9 @@ collections:
         max_rows: 50
         max_columns: 6
         caption: true
+      # One YouTube or Vimeo video (ADR 0065): {provider, id, hash, title, thumbnail}.
+      trailer:
+        type: video
       # A group without repeatable is one object. tab groups fields in the panel (ADR 0061).
       teaser:
         type: group

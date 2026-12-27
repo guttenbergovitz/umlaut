@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.47.0
+
+- A `video` field type holds one YouTube or Vimeo video, on its own or inside groups and page sections.
+
 ## v0.46.0
 
 - Rich text takes a Google Maps or OpenStreetMap address as a map, next to YouTube and Vimeo videos. The link is

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guttenbergovitz/umlaut/internal/embed"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
@@ -228,6 +229,12 @@ func rawValue(kind schema.FieldType, v any) string {
 	case schema.Boolean:
 		if b, _ := v.(bool); b {
 			return "on"
+		}
+	case schema.Video:
+		if value, ok := v.(map[string]any); ok {
+			if video, err := embed.FromValue(value); err == nil {
+				return video.URL()
+			}
 		}
 	case schema.Number, schema.Integer:
 		if n, ok := v.(float64); ok {
