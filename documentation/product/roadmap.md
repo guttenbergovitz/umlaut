@@ -5,11 +5,8 @@ order and the reason. The public progress pages are generated from [parity.md](p
 
 ## Goal
 
-A marketing administrator or editor does their daily work without a developer: builds a landing page,
-changes it, gets it checked and publishes it.
-
-Since v0.35.0 (2026-12-27) an editor can build a landing page: sections with pictures, ordered lists of chosen
-records and quotes, added, folded, moved and published from the panel.
+A marketing administrator or editor does their daily work without a developer. The measure: an editor finds
+content, changes it without risk to anyone's work, and publishes it together with others.
 
 ## Stage 1: page building (done in v0.35.0)
 
@@ -20,18 +17,33 @@ walk-through as an editor account built and published such a page.
 The rest of epic `umlaut-4hp` followed: hidden fields inside sections, and single groups with editor tabs
 (ADR 0061). Named and collapsible sections wait until a model needs them.
 
-## Stage 2: editorial process
+## Stage 2: editor experience (now, epic `umlaut-qah`)
 
-Starts when epic `umlaut-4hp` is closed; beads blocks its tasks until then.
+Take the items in order.
+
+| # | Task | What it gives the editor |
+| --- | --- | --- |
+| 1 | `umlaut-0va` | a save no longer replaces someone else's work without a word |
+| 2 | `umlaut-qah.1`, then `qah.2`, `qah.3` | tables and embeds (ADR 0031, brought back by ADR 0062) |
+| 3 | `umlaut-qah.11` | finding a record by its title; needs an accepted ADR, as ADR 0052 leaves search out |
+| 4 | `umlaut-clm`, `umlaut-tdt.37` | who changed what, and recent changes on the dashboard |
+| 5 | `umlaut-qah.4`, `qah.5`, `qah.6` | default values, number limits, option labels, file rules |
+| 6 | `umlaut-qah.7` to `qah.10` | date rules, read-only fields, named sections, further field types |
+
+The field and option gaps come from a comparison of the two content models on 2026-12-27. The reference is read
+only; its schema shows what it declares, not how well its panel handles it.
+
+## Stage 3: editorial process
+
+After items 1 to 4 of stage 2.
 
 1. Approval before publication (`umlaut-tdt.19`).
 2. Scheduled publication (`umlaut-tdt.18`), after approval.
 3. Navigation menus (`umlaut-1ro.11`).
-4. Recent changes on the dashboard (`umlaut-tdt.37`).
 
 Approval and scheduling need their own ADR (ADR 0053).
 
-## Stage 3: AWS
+## Stage 4: AWS
 
 Deploy the written templates to a real account and measure (`umlaut-a6m`, `umlaut-34n`). It needs the
 owner's account, and nothing that costs money is started without asking. `task demo:up` covers trying the
@@ -40,7 +52,7 @@ product locally in the meantime.
 ## Not scheduled
 
 Webhooks (`umlaut-8xo.4`) wait for a concrete receiver. The AI assistant and the MCP server are not planned
-yet. Search and free sorting of lists stay out (ADR 0052).
+yet. Free sorting and filtering of lists stay out (ADR 0052).
 
 ## How to work on an item
 
