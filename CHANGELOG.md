@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.30.0
 
 - Umlaut has its own signet in the panel, the favicon, the documentation site and the README, in the
   colours of each theme.
