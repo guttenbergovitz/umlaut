@@ -33,6 +33,10 @@ end, you search it by name, and **Up**, **Down** and **Remove** order the list. 
 A long form may be split into tabs. A tab says how many errors it holds, or that something required on it is
 empty.
 
+**Table** in the text toolbar inserts a table. With the cursor in it, a second bar adds and removes rows and
+columns, turns header rows and columns on and off, and holds the caption. **Tab** moves to the next cell. In
+pasted tables, headings and lists inside cells become plain paragraphs and merged cells are split.
+
 Fields a record cannot be saved without are marked **(required)**. When a save is refused, the list at the top
 links to each field, and its section is open with the message at the field.
 
