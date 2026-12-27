@@ -11,6 +11,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 
+	"github.com/guttenbergovitz/umlaut/internal/forms"
+	formscontract "github.com/guttenbergovitz/umlaut/internal/forms/contracttest"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 	"github.com/guttenbergovitz/umlaut/internal/identity/contracttest"
 )
@@ -41,6 +43,13 @@ func TestDynamoIdentityContract(t *testing.T) {
 		t.Cleanup(func() { _ = repo.DeleteIdentityTable(context.Background()) })
 		return repo
 	}
+	formscontract.Run(t, func(t *testing.T) forms.Store {
+		store, ok := newRepo(t).(*IdentityStore)
+		if !ok {
+			t.Fatal("not the DynamoDB store")
+		}
+		return store.Forms()
+	})
 	contracttest.Run(t, newRepo)
 	contracttest.RunRoles(t, newRepo)
 	contracttest.RunFields(t, newRepo)
