@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.45.1
 
 - The Lambda template passes on the mail, preview, forms and token settings, and the build can pack the forms and
   image preset files. The form submission limit is shared between instances.
