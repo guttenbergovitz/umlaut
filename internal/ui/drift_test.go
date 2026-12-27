@@ -11,7 +11,7 @@ import (
 
 // vendoredAssets are the admin files copied from the reference checkout by task ui:assets. The
 // licences and fonts are copied as they are; the others have the product name replaced.
-var vendoredAssets = []string{"admin.css", "components.css", "admin.js", "components.js", "favicon.svg", "LUCIDE-LICENSE.txt",
+var vendoredAssets = []string{"admin.css", "components.css", "admin.js", "components.js", "LUCIDE-LICENSE.txt",
 	"fonts/DM-Mono-OFL.txt", "fonts/DM-Sans-OFL.txt", "fonts/DM-Serif-Text-OFL.txt",
 	"fonts/dm-mono-latin-ext.woff2", "fonts/dm-mono-latin.woff2", "fonts/dm-sans-latin-ext.woff2",
 	"fonts/dm-sans-latin.woff2", "fonts/dm-serif-text-latin-ext.woff2", "fonts/dm-serif-text-latin.woff2"}
