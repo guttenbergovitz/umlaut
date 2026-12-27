@@ -137,7 +137,7 @@ func (h *handler) relationViews(ctx context.Context, s session, coll schema.Coll
 // picker builds one reference field of a form: the field named name, shown under its label or
 // caption, with sel chosen.
 func (h *handler) picker(ctx context.Context, s session, name, caption string, f schema.Field, readOnly bool, sel []string, search string) (relationView, error) {
-	rv := relationView{Name: name, Caption: f.DisplayLabel(caption), Multiple: f.Multiple, ReadOnly: readOnly, Search: search, Target: f.To}
+	rv := relationView{Name: name, Caption: required(f.DisplayLabel(caption), f), Multiple: f.Multiple, ReadOnly: readOnly, Search: search, Target: f.To}
 	if f.Type == schema.Image {
 		rv.Target += ":image"
 	}
@@ -225,6 +225,7 @@ func (h *handler) sectionPickers(ctx context.Context, s session, v *editorView, 
 					return err
 				}
 				rv.CanCreate = false
+				rv.Errors = f.Errors
 				f.Relation = &rv
 			}
 		}
@@ -267,7 +268,7 @@ func (h *handler) chooseRelations(ctx context.Context, s session, coll schema.Co
 				_, err = h.recordOf(ctx, tgt, id)
 			}
 			if errors.Is(err, errNotAllowed) || errors.Is(err, errUnknownType) || errors.Is(err, errNoRecord) {
-				problems = append(problems, schema.FieldError{Field: ref.Field, Message: ref.Where() + "must name an existing " + to + " record"})
+				problems = append(problems, schema.FieldError{Field: ref.Field, Message: ref.Where() + "must name an existing " + to + " record", Entry: ref.Entry, Sub: ref.Sub})
 				break
 			}
 			if err != nil {

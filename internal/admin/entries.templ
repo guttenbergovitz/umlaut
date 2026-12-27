@@ -9,7 +9,7 @@ import (
 // The entry buttons post the whole form to the operation route with op set, so the entries are
 // kept while they change, without any script.
 templ structuredInput(s structuredView, opPath string) {
-	<fieldset class="structured" data-field={ s.Name }>
+	<fieldset class="structured" data-field={ s.Name } id={ "field-" + s.Name } tabindex="-1">
 		<legend>{ s.Caption }</legend>
 		if len(s.Errors) > 0 {
 			@ui.ValidationAlert(s.Errors)
@@ -23,7 +23,13 @@ templ structuredInput(s structuredView, opPath string) {
 						<input type="hidden" name={ e.Prefix + ".type" } value={ e.Type }/>
 					}
 					for _, f := range e.Fields {
-						<div class="editor-field">
+						<div
+							class="editor-field"
+							if f.Relation == nil {
+								id={ "field-" + f.Name }
+								tabindex="-1"
+							}
+						>
 							if f.Relation != nil {
 								@relationInput(*f.Relation, opPath)
 							} else {

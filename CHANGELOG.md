@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A refused field inside a section shows its message there, the section opens and names the number of errors,
+  and the list at the top links to each field. Required fields are marked. A section now reports every failing
+  field, not only the first.
+
 ## v0.33.0
 
 - Page sections are added by type in one step, fold to a line naming them and can be duplicated. The type

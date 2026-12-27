@@ -6,7 +6,7 @@ import "github.com/guttenbergovitz/umlaut/internal/ui"
 // stored choices always marked selected. A read-only relation lists its choices as text. The search
 // button filters the picker without saving.
 templ relationInput(r relationView, opPath string) {
-	<fieldset class="relation" data-field={ r.Name }>
+	<fieldset class="relation" data-field={ r.Name } id={ "field-" + r.Name } tabindex="-1">
 		<legend>{ r.Caption }</legend>
 		if len(r.Errors) > 0 {
 			@ui.ValidationAlert(r.Errors)

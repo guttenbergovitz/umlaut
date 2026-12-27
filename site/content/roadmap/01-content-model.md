@@ -1,6 +1,6 @@
 ---
 title: "Content model"
-description: "23 of 30 done."
+description: "24 of 30 done."
 weight: 10
 stage: "1"
 ---
@@ -28,7 +28,7 @@ stage: "1"
 - [x] Labels and written field order inside blocks and groups
 - [x] Images, files and relations inside blocks and groups
 - [x] Block editing: add by type, collapse, duplicate and reorder
-- [ ] Validation errors and required marks at the field
+- [x] Validation errors and required marks at the field
 - [ ] Single groups, tabs and sections
 - [x] Integer, e-mail, URL and multiple-select fields
 - [x] Slug generation from a source field (ASCII words; suffix -2, -3 on collision; explicit slugs kept)

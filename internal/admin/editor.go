@@ -567,6 +567,15 @@ func (v editorView) formID(name string) string {
 	return name
 }
 
+// required marks the caption of a field a record cannot be saved without. A box is never required:
+// unticked is a value.
+func required(caption string, f schema.Field) string {
+	if f.Required && f.Type != schema.Boolean && !strings.HasSuffix(caption, " (required)") {
+		return caption + " (required)"
+	}
+	return caption
+}
+
 // newEditorView builds the form. raw holds the text to show per field; errs carries a validation
 // error, whose messages go on their fields or, when a field is unknown, above the form.
 func newEditorView(coll schema.Collection, rules map[string]identity.FieldRule, heading, path, csrf string, raw map[string]string, verr *content.ValidationError) editorView {
@@ -590,7 +599,7 @@ func newEditorView(coll schema.Collection, rules map[string]identity.FieldRule, 
 		}
 		v.Fields = append(v.Fields, editorField{
 			Name:      name,
-			Caption:   f.DisplayLabel(name),
+			Caption:   required(f.DisplayLabel(name), f),
 			Kind:      f.Type,
 			InputType: inputType(f.Type),
 			Value:     raw[name],

@@ -78,9 +78,7 @@ templ editorFields(v editorView) {
 	if v.Notice != "" {
 		@ui.Alert(ui.AlertProps{Message: v.Notice})
 	}
-	if len(v.Problems) > 0 {
-		@ui.ValidationAlert(v.Problems)
-	}
+	@errorSummary(v.Problems, v.errorLinks())
 	if v.Media != nil {
 		@mediaPreview(*v.Media)
 	}
@@ -105,11 +103,31 @@ templ editorFields(v editorView) {
 	}
 }
 
+// errorSummary says at the top what was refused, and links each field's message to the field.
+templ errorSummary(problems []string, links []errorLink) {
+	if len(problems)+len(links) > 0 {
+		<div class="alert" role="alert">
+			@ui.Icon("alert")
+			<div>
+				<h2>Please correct these errors</h2>
+				<ul>
+					for _, p := range problems {
+						<li>{ p }</li>
+					}
+					for _, l := range links {
+						<li><a href={ templ.SafeURL(l.Href) }>{ l.Text }</a></li>
+					}
+				</ul>
+			</div>
+		</div>
+	}
+}
+
 // namedField renders whichever kind of input the field of that name has.
 templ namedField(v editorView, name string) {
 	for _, f := range v.Fields {
 		if f.Name == name {
-			<div class="editor-field">
+			<div class="editor-field" id={ "field-" + f.Name } tabindex="-1">
 				@editorInput(f)
 				if f.Help != "" {
 					<p class="field-help">{ f.Help }</p>
