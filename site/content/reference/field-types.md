@@ -36,6 +36,13 @@ read-only. A record is searched by name there; **New** and
 Without `repeatable` a group holds one object. The panel does not store one that is left empty, and its
 required fields apply only when it is filled in.
 
+## Rich text
+
+A document of paragraphs, headings (levels 2 to 4), lists, quotes, links, images from the media library and
+tables. A table has 1 to 100 rows of 1 to 20 cells, all rows equally wide, with an optional caption. Cells
+hold paragraphs; they are not merged, and a table cannot hold another table. The API returns the document as
+JSON, so a site that shows it handles the `table`, `tableRow`, `tableHeader` and `tableCell` nodes.
+
 ## Layout in the panel
 
 `label` and `help` caption a field, and `hidden: true` keeps it off the form. On a top-level field

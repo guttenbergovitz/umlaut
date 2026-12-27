@@ -70,6 +70,18 @@ var richButtons = []struct{ Action, Label, Title string }{
 	{"blockquote", "Quote", "Quote"},
 	{"link", "Link", "Link"},
 	{"image", "Image", "Image"},
+	{"table", "Table", "Table"},
+}
+
+// tableButtons act on the table the cursor is in; the editor shows them only there.
+var tableButtons = []struct{ Action, Label string }{
+	{"rowAdd", "Add row"},
+	{"columnAdd", "Add column"},
+	{"rowDelete", "Delete row"},
+	{"columnDelete", "Delete column"},
+	{"headerRow", "Header row"},
+	{"headerColumn", "Header column"},
+	{"tableDelete", "Delete table"},
 }
 
 // editorView is the record form.
