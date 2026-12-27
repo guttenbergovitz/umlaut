@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="documentation/brand/umlaut-mark-dark.svg">
+    <img src="documentation/brand/umlaut-mark-light.svg" alt="" width="96" height="96">
+  </picture>
+</p>
+
 # umlaut
 
 A headless content management system written in Go. It has a content model in YAML,
@@ -59,7 +66,7 @@ read -s NEW_PASSWORD && printf '%s\n' "$NEW_PASSWORD" | bin/umlaut admin reset-p
 
 umlaut is pre-1.0. The API and the content model may still change. The current stage and the progress of
 each area are in the [roadmap](https://guttenbergovitz.github.io/umlaut/roadmap/). At this point 63 of 112
-features in the parity list are done (`site/data/progress.yaml`). The latest tagged release is v0.29.0; see
+features in the parity list are done (`site/data/progress.yaml`). The latest tagged release is v0.30.0; see
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Not yet built

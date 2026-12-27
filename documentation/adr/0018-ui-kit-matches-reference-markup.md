@@ -46,3 +46,8 @@ system.
 - An automated drift test between the copies and the reference. It needs the reference path at
   test time and is tracked as a follow-up.
 - Side-by-side visual comparison in both themes.
+
+## Amendment (2026-12-27): own mark
+
+The brand mark and the favicon are umlaut's own, drawn from `documentation/brand/umlaut-signet.svg`. They
+are no longer copied from the reference. Everything else in this decision stands.

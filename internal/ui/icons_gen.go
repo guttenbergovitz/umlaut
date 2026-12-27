@@ -1,4 +1,4 @@
-// Code generated from the reference design system (ui.rs icon set and brand mark). DO NOT EDIT.
+// Code generated from the reference design system (ui.rs icon set). DO NOT EDIT.
 
 package ui
 
@@ -32,6 +32,3 @@ var iconPaths = map[string]struct{ class, paths string }{
 	"trash":         {"icon", `<path d='M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5'/>`},
 	"user":          {"icon", `<path d='M20 21a8 8 0 0 0-16 0'/><circle cx='12' cy='8' r='4'/>`},
 }
-
-// brandMark is the reference wordmark monogram.
-const brandMark = `<svg viewBox='0 0 128 128' fill='currentColor' aria-hidden='true'><path fill-rule='evenodd' d='M19 18Q29 31 49 31H85C99 31 106 48 106 64C106 93 88 111 64 111C27 111 11 69 36 48C22 46 25 35 19 18ZM60 47H53C43 47 36 55 36 65C36 81 49 93 66 93C83 93 93 82 93 67C93 55 85 47 73 47V69L66.5 62.5 60 69Z'/></svg>`

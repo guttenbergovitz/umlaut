@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.30.0
+
+- Umlaut has its own signet in the panel, the favicon, the documentation site and the README, in the
+  colours of each theme.
+
 ## v0.29.0
 
 - Password reset by e-mail (ADR 0048). Set `UMLAUT_SMTP_URL`, `UMLAUT_SMTP_FROM` and
