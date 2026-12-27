@@ -19,7 +19,8 @@ templ usersControls(v usersView) {
 		<label class="field-label" for="new-role">Role</label>
 		<select class="ui-select" id="new-role" name="role">
 			for _, role := range v.Roles {
-				<option value={ role.Slug }>{ role.Name }</option>
+				// Not the first one: an untouched list must not make an administrator.
+				<option value={ role.Slug } selected?={ role.Slug == "editor" }>{ role.Name }</option>
 			}
 		</select>
 		@ui.Button(ui.ButtonProps{Label: "Create user", Variant: ui.ButtonPrimary, Symbol: "plus", Submit: true})
