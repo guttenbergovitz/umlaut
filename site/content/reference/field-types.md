@@ -13,15 +13,20 @@ These are the types the schema accepts today. The full description of each optio
 | `textarea` | several lines of text | `required`, `max_length`, `repeatable`, `max_items` |
 | `number` | a number | `required`, `repeatable`, `max_items` |
 | `boolean` | true or false | `required` |
-| `select` | one of a fixed list | `options`, `repeatable`, `max_items` |
+| `integer` | a whole number | `required`, `repeatable`, `max_items` |
+| `email` | one e-mail address | `required`, `repeatable`, `max_items` |
+| `url` | an absolute http or https address | `required`, `repeatable`, `max_items` |
+| `select` | one of a fixed list, or several with `multiple` | `options`, `multiple`, `repeatable`, `max_items` |
 | `date` | a calendar date | `required`, `repeatable`, `max_items` |
 | `datetime` | a date and time, RFC 3339 in UTC | `required`, `repeatable`, `max_items` |
 | `slug` | a URL name, unique among the records of its type | `required`, `max_length`, `from` (the text field it is generated from) |
 | `relation` | a record of another type | `to`, `multiple`, `filter` |
+| `richtext` | formatted text as a validated document | `required` |
+| `image` | an image from the media library | `required`, `multiple` |
+| `file` | any file from the media library | `required`, `multiple` |
 | `group` | a fixed set of fields kept together | `fields` |
 | `blocks` | an ordered list of typed entries | `blocks` (each with its own `fields`), `max_items` |
 
-Planned types not yet built: `richtext`, `image`, and `file` (see the [roadmap](../../roadmap/)).
 Under [ADR 0053](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0053-scope-trim-and-no-embedded-bbolt-cache.md),
 niche types such as `table`, `video`, and geocoded `location` are out of scope unless a concrete need
 justifies a separate ADR.

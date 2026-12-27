@@ -12,6 +12,12 @@ weight: 10
 | `--addr` | set in the command | address to listen on, e.g. `127.0.0.1:3000` |
 | `--db` | none | SQLite file; without it records are in memory |
 | `--accept-schema-change` | off | start even when the model has breaking changes |
+| `--forms` | `UMLAUT_FORMS_PATH` | forms definition file; without it there are no forms |
+| `--snapshot-dir` | none | write the public copy to this folder |
+| `--snapshot-s3` | none | write the public copy to this S3 bucket; not with `--snapshot-dir` |
+| `--dynamodb-prefix` | none | keep records in DynamoDB tables with this prefix; not with `--db` |
+| `--dynamodb-ensure-tables` | off | create missing DynamoDB tables on start |
+| `--skip-startup-sync` | off | do not rewrite the public copy and slug claims on start |
 
 ## Environment variables
 
@@ -24,6 +30,14 @@ weight: 10
 | `UMLAUT_TOTP_KEY` | base64 key, 32 bytes once decoded, that seals second-factor secrets; without it a second factor cannot be set up |
 | `UMLAUT_PREVIEW_SECRET` | key, at least 32 bytes, that signs draft preview tokens; without it previews are off and the admin shows no preview link |
 | `UMLAUT_PREVIEW_URL` | address drafts open at, for types without `preview_url`; needs the preview secret |
+| `UMLAUT_FORMS_PATH` | forms definition file, as `--forms` |
+| `UMLAUT_FORMS_ORIGINS` | sites whose pages may post submissions, comma-separated |
+| `UMLAUT_SMTP_URL` | mail server, `smtp://user:password@host:587` or `smtps://`; needed for form notifications and password reset |
+| `UMLAUT_SMTP_FROM` | sender address of that mail |
+| `UMLAUT_PUBLIC_BASE_URL` | the panel's https address; with a mail server, turns on password reset |
+| `UMLAUT_MEDIA_S3_BUCKET` | keep uploaded originals in this S3 bucket instead of a folder |
+| `UMLAUT_MEDIA_S3_PREFIX` | key prefix inside that bucket |
+| `AWS_*` | read by the AWS SDK; `AWS_ENDPOINT_URL_DYNAMODB` and `AWS_ENDPOINT_URL_S3` point at LocalStack |
 | `UMLAUT_CATALOGUE` | `1` serves the component catalogue at `/dev/catalogue`, with `?theme=royal\|dark\|light`; off by default |
 | `UMLAUT_MEDIA_PATH` | folder for originals and derivative cache; default `media` |
 | `UMLAUT_MEDIA_MAX_BYTES` | upload limit in bytes; default 20 MiB |
@@ -40,6 +54,10 @@ Passwords and tokens belong in the environment or a secret store, not in the com
 ## `umlaut admin reset-password`
 
 Reads the new password from standard input. See [accounts and roles](../../user-guide/accounts/).
+
+## `umlaut admin set-email`
+
+Sets an account's address: `umlaut admin set-email --db <file> --login <login> --email <address>`.
 
 ## `umlaut --version`
 

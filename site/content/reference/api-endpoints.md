@@ -27,6 +27,15 @@ contract is in [`contracts/openapi.yaml`](https://github.com/guttenbergovitz/uml
 | `GET` | `/{type}/{id}/revisions` | list revisions |
 | `POST` | `/{type}/{id}/revisions/{seq}/restore` | restore a revision as the draft |
 
+## Forms
+
+Served when umlaut starts with `--forms`. No sign-in (see [forms](../../developer-guide/forms/)).
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/forms/{key}` | the form's fields, to render it from |
+| `POST` | `/forms/{key}/submissions` | send a submission |
+
 ## Sessions and tokens
 
 | Method | Path | Purpose |

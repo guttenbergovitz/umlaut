@@ -147,13 +147,16 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [ ] Backup and restore
 - [ ] Single executable; standalone default deployment; container image
 - [ ] Configuration through environment variables, with safe defaults
-- [ ] Outbound e-mail
+- [x] Outbound e-mail
 - [ ] Measured performance targets
 - [x] Health endpoint
 - [x] Documentation site with decision records
 
 - [x] Second factor (TOTP) for administrators: enrol, verify, recovery codes
 - [x] Sign-in through an external OpenID Connect provider, mapped to local roles
+
+- [x] Public forms declared in a file, validated, with an inbox, CSV export and e-mail notification (ADR 0059)
+- [ ] Webhook on a form submission
 
 ## 9. Quality
 
@@ -169,7 +172,6 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 These items are intentionally kept out of the active checklist until a concrete requirement
 triggers their own ADR:
 
-- Forms and public submissions (SMTP/SES notifications): run as a separate micro-Lambda + API Gateway rather than inside the static public plane or editor plane.
 - Webhooks on content events: publish to EventBridge/SQS rather than running a SQL outbox worker loop.
 - Scheduled publication and expiry / scheduled revisions: drive via EventBridge Scheduler rather than a background loop in the editor process.
 - MCP server and AI assistant draft actions: revisit after rich text, the snapshot contract, and the AWS runtime stabilise.

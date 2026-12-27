@@ -4,6 +4,9 @@ description: "Run umlaut with the example content model, sign in and publish a r
 weight: 20
 ---
 
+To click through everything without setting anything up, with Docker: `task demo:up` (see
+[testing](../../developer/testing/)).
+
 This starts a server with the example model in `contracts/content-types.example.yaml`, an administrator account and an API token for writes.
 
 ```sh
@@ -22,8 +25,9 @@ curl -X POST localhost:3000/api/v1/articles \
   -H "Authorization: Bearer $UMLAUT_ADMIN_TOKEN" -H 'Content-Type: application/json' \
   -d '{"title":"Hello"}'
 
-curl -X POST localhost:3000/api/v1/articles/00000001/publish -H "Authorization: Bearer $UMLAUT_ADMIN_TOKEN"
-curl localhost:3000/api/v1/articles/00000001
+ID=...   # the "id" the create request answered with
+curl -X POST localhost:3000/api/v1/articles/$ID/publish -H "Authorization: Bearer $UMLAUT_ADMIN_TOKEN"
+curl localhost:3000/api/v1/articles/$ID
 ```
 
 Without `--db`, records live in memory and are lost when the process stops. Without `UMLAUT_ADMIN_TOKEN`, REST writes are disabled. The admin panel does not use the token.
