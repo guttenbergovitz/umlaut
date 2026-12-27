@@ -28,3 +28,6 @@
 .docs-prose a.button-secondary:hover {
   color: var(--text-strong);
 }
+
+/* The signet on the front page, larger than in the top bar. */
+.brand-mark:has(+ h1) { width: 88px; height: 88px; margin-bottom: 1rem; }

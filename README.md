@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="documentation/brand/umlaut-mark-dark.svg">
+    <img src="documentation/brand/umlaut-mark-light.svg" alt="" width="96" height="96">
+  </picture>
+</p>
+
 # umlaut
 
 A headless content management system written in Go. It has a content model in YAML,
