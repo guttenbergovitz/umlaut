@@ -146,7 +146,13 @@ templ SelectField(p SelectFieldProps) {
 templ selectOptions(p SelectFieldProps) {
 	<option value="" selected?={ p.Value == "" }></option>
 	for _, o := range p.Options {
-		<option value={ o } selected?={ p.Value == o }>{ o }</option>
+		<option value={ o } selected?={ p.Value == o }>
+			if p.Label != nil {
+				{ p.Label(o) }
+			} else {
+				{ o }
+			}
+		</option>
 	}
 }
 

@@ -77,7 +77,7 @@ type Field struct {
 	Required  bool      `yaml:"required"`
 	MaxLength int       `yaml:"max_length"`
 	// Options lists the values a select field accepts. Only select uses it.
-	Options []string `yaml:"options"`
+	Options Choices `yaml:"options"`
 	// To names the collection a relation points at. Only relation uses it.
 	To string `yaml:"to"`
 	// Multiple lets a relation hold a list of distinct record IDs instead of one.
@@ -343,8 +343,8 @@ func checkField(model *Model, cname string, c Collection, fname string, f Field)
 		return fmt.Errorf("collection %s field %s: placement can only be sidebar", cname, fname)
 	case f.MaxItems < 0:
 		return fmt.Errorf("collection %s field %s: max_items cannot be negative", cname, fname)
-	case f.MaxItems > 0 && !f.Repeatable:
-		return fmt.Errorf("collection %s field %s: max_items applies only to repeatable fields", cname, fname)
+	case f.MaxItems > 0 && !f.Repeatable && (f.Type != Select || !f.Multiple):
+		return fmt.Errorf("collection %s field %s: max_items applies only to repeatable fields and multiple selects", cname, fname)
 	case f.Repeatable && (f.Type == Relation || f.Type == Slug || f.IsMediaRef()):
 		return fmt.Errorf("collection %s field %s: %s cannot be repeatable; use multiple for references", cname, fname, f.Type)
 	case f.Multiple && f.Type != Relation && !f.IsMediaRef() && f.Type != Select:
@@ -375,10 +375,7 @@ func checkFieldType(model *Model, cname string, c Collection, fname string, f Fi
 		}
 		return checkEntryFields(model, cname, fname, f.Fields)
 	case Select:
-		if len(f.Options) == 0 {
-			return fmt.Errorf("collection %s field %s: select needs options", cname, fname)
-		}
-		return nil
+		return checkSelect(cname, fname, f)
 	case Slug:
 		if f.From == "" {
 			return nil
@@ -400,6 +397,21 @@ func checkFieldType(model *Model, cname string, c Collection, fname string, f Fi
 	default:
 		return fmt.Errorf("collection %s field %s: unknown type %q", cname, fname, f.Type)
 	}
+}
+
+// checkSelect checks that a select has options and names each once.
+func checkSelect(cname, fname string, f Field) error {
+	if len(f.Options) == 0 {
+		return fmt.Errorf("collection %s field %s: select needs options", cname, fname)
+	}
+	seen := map[string]bool{}
+	for _, o := range f.Options {
+		if seen[o.Value] {
+			return fmt.Errorf("collection %s field %s: option %q is listed twice", cname, fname, o.Value)
+		}
+		seen[o.Value] = true
+	}
+	return nil
 }
 
 // checkBlocks checks a blocks field: repeatable, with at least one block, each block with fields.
@@ -556,10 +568,8 @@ func checkValue(f Field, v any) string {
 		if !ok {
 			return "expected a string"
 		}
-		for _, o := range f.Options {
-			if s == o {
-				return ""
-			}
+		if f.Options.Has(s) {
+			return ""
 		}
 		return "is not one of the options"
 	case Date:
@@ -602,13 +612,16 @@ func checkChoices(f Field, v any) string {
 	if !ok {
 		return "expected a list of options"
 	}
+	if f.MaxItems > 0 && len(items) > f.MaxItems {
+		return fmt.Sprintf("too many options chosen (at most %d)", f.MaxItems)
+	}
 	if f.Required && len(items) == 0 {
 		return "is required"
 	}
 	seen := map[string]bool{}
 	for _, item := range items {
 		s, ok := item.(string)
-		if !ok || !slices.Contains(f.Options, s) {
+		if !ok || !f.Options.Has(s) {
 			return "is not one of the options"
 		}
 		if seen[s] {
@@ -768,7 +781,7 @@ func checkEntryFields(model *Model, cname, fname string, fields map[string]Field
 			return fmt.Errorf("collection %s field %s.%s: %s is not allowed inside a group", cname, fname, sname, sf.Type)
 		}
 		reference := sf.Type == Relation || sf.IsMediaRef()
-		if sf.Repeatable || sf.MaxItems != 0 || sf.From != "" || !reference && (sf.Multiple || sf.To != "" || sf.Filter != nil) {
+		if sf.Repeatable || sf.MaxItems != 0 && (sf.Type != Select || !sf.Multiple) || sf.From != "" || !reference && (sf.Multiple || sf.To != "" || sf.Filter != nil) {
 			return fmt.Errorf("collection %s field %s.%s: list and reference options are not allowed inside a group", cname, fname, sname)
 		}
 	}
@@ -853,7 +866,7 @@ func checkRelationFilter(cname, fname, to string, target Collection, filter map[
 				return bad
 			}
 		case Select:
-			if s, ok := want.(string); !ok || !slices.Contains(tf.Options, s) {
+			if s, ok := want.(string); !ok || !tf.Options.Has(s) {
 				return fmt.Errorf("collection %s field %s: filter %q must be one of the options of %s", cname, fname, name, to)
 			}
 		case Number, Integer:
