@@ -57,6 +57,7 @@ tasks:
     cmds:
       - VERSION={{.VERSION}} docker compose -f docker/demo.yml up -d --build --wait
       - curl -sf --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:8088/healthz
+      - sh docker/demo/seed.sh
       - 'echo "panel http://localhost:8088/admin/ (demo / demo-password-local), mail http://localhost:8025"'
 
   demo:down:
