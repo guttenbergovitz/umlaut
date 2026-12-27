@@ -29,6 +29,32 @@ Parameters:
     NoEcho: true
     Default: ""
     Description: At least 32 bytes; empty leaves previews off.
+  PublicBaseUrl:
+    Type: String
+    Default: ""
+    Description: The panel's https address, for password reset links. The function URL is known after the first deploy.
+  SmtpUrl:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Mail server, smtp(s)://user:password@host:port; empty sends no mail.
+  SmtpFrom:
+    Type: String
+    Default: ""
+    Description: Sender address of the mail.
+  PreviewUrl:
+    Type: String
+    Default: ""
+    Description: Site address that drafts open at; needs PreviewSecret.
+  FormsOrigins:
+    Type: String
+    Default: ""
+    Description: Comma-separated sites whose pages may post to the forms.
+  AdminToken:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Static API token for scripts, at least 32 characters; empty disables it.
   AdapterLayerVersion:
     Type: Number
     Default: 30
@@ -135,6 +161,12 @@ Resources:
           UMLAUT_ADMIN_PASSWORD: !Ref AdminPassword
           UMLAUT_TOTP_KEY: !Ref TotpKey
           UMLAUT_PREVIEW_SECRET: !Ref PreviewSecret
+          UMLAUT_PREVIEW_URL: !Ref PreviewUrl
+          UMLAUT_PUBLIC_BASE_URL: !Ref PublicBaseUrl
+          UMLAUT_SMTP_URL: !Ref SmtpUrl
+          UMLAUT_SMTP_FROM: !Ref SmtpFrom
+          UMLAUT_FORMS_ORIGINS: !Ref FormsOrigins
+          UMLAUT_ADMIN_TOKEN: !Ref AdminToken
 
   Url:
     Type: AWS::Lambda::Url
