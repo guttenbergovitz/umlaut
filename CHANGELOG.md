@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.46.0
 
 - Rich text takes a Google Maps or OpenStreetMap address as a map, next to YouTube and Vimeo videos. The link is
   only read; no map provider is asked.
