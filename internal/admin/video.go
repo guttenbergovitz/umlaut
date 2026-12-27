@@ -33,7 +33,7 @@ func (h *handler) videoLookup(w http.ResponseWriter, r *http.Request) {
 	}
 	v, ok := embed.Parse(r.URL.Query().Get("url"))
 	if !ok {
-		reply(http.StatusUnprocessableEntity, map[string]string{"error": "Paste a YouTube or Vimeo video link."})
+		reply(http.StatusUnprocessableEntity, map[string]string{"error": "Paste a YouTube or Vimeo video link, or a Google Maps or OpenStreetMap address. Short map links do not work."})
 		return
 	}
 	value := videoValue{Provider: v.Provider, ID: v.ID, Hash: v.Hash}
