@@ -400,6 +400,10 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// Defaults follow the permission check: they are the model's values, not the caller's.
+	if coll, typeErr := h.svc.Type(r.PathValue("type")); typeErr == nil && data != nil {
+		coll.ApplyDefaults(data)
+	}
 	rec, err := h.svc.CreateOwned(r.Context(), r.PathValue("type"), data, owner)
 	if err != nil {
 		writeServiceError(w, err)

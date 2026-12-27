@@ -501,6 +501,8 @@ func (h *handler) createRelated(ctx context.Context, s session, form url.Values,
 		}
 	}
 	data, _ := formValues(sub, tgt.coll, tgt.rules)
+	// The inline form offers a few fields only; the others take their defaults.
+	tgt.coll.ApplyDefaults(data)
 	created, err := h.data.CreateOwned(ctx, rel.To, data, s.user.ID)
 	var verr *content.ValidationError
 	if errors.As(err, &verr) {

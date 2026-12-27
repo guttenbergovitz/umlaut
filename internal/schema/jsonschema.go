@@ -59,6 +59,15 @@ func fieldSchema(f Field) map[string]any {
 		return item
 	}
 	item := scalarSchema(f)
+	if f.Min != nil {
+		item["minimum"] = *f.Min
+	}
+	if f.Max != nil {
+		item["maximum"] = *f.Max
+	}
+	if f.Default != nil {
+		item["default"] = jsonValue(f.Default)
+	}
 	if f.Repeatable {
 		return listSchema(item, f.MaxItems, false)
 	}

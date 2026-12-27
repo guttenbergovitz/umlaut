@@ -5,6 +5,7 @@
   "data": {
     "title": "Hello",
     "rating": 4.5,
+    "stars": 3,
     "featured": true
   }
 }
