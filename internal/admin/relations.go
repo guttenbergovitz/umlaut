@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"net/url"
 	"slices"
+	"strings"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
@@ -125,80 +125,111 @@ func (h *handler) relationViews(ctx context.Context, s session, coll schema.Coll
 		if !ok {
 			continue
 		}
-		sel := selected[name]
-		rv := relationView{Name: name, Caption: f.DisplayLabel(name), Multiple: f.Multiple, ReadOnly: rules[name] == identity.FieldReadOnly, Search: search[name], Target: f.To}
-		if f.Type == schema.Image {
-			rv.Target += ":image"
-		}
-		if f.Filter != nil {
-			if b, err := json.Marshal(f.Filter); err == nil {
-				rv.FilterJSON = string(b)
-			}
-		}
-		if !rv.ReadOnly {
-			tgt, err := h.loadTarget(ctx, s, f.To, identity.ActionRead)
-			switch {
-			case errors.Is(err, errNotAllowed) || errors.Is(err, errUnknownType):
-				// The viewer cannot choose from this type, so the stored choices stay as they are.
-				rv.ReadOnly = true
-			case err != nil:
-				return nil, err
-			default:
-				var opts []content.Option
-				opts, err = h.data.Options(ctx, f.To, content.OptionQuery{
-					Pattern: schema.ImplicitPattern,
-					ID:      rv.Search,
-					OwnedBy: ownedBy(tgt),
-					Filter:  f.Filter,
-					Hidden:  hiddenFields(tgt.rules),
-				})
-				if err != nil {
-					return nil, fmt.Errorf("options of %s: %w", f.To, err)
-				}
-				matched := map[string]bool{}
-				for _, o := range opts {
-					matched[o.ID] = true
-					rv.Picks = append(rv.Picks, pick{ID: o.ID, Label: o.Label, Selected: slices.Contains(sel, o.ID)})
-				}
-				var missing []string
-				for _, id := range sel {
-					if !matched[id] {
-						missing = append(missing, id)
-					}
-				}
-				if len(missing) > 0 {
-					var labels map[string]string
-					labels, err = h.labelsOf(ctx, s, f.To, missing)
-					if err != nil {
-						return nil, err
-					}
-					var kept []pick
-					for _, id := range missing {
-						kept = append(kept, pick{ID: id, Label: labels[id], Selected: true})
-					}
-					rv.Picks = append(kept, rv.Picks...)
-				}
-				rv.CanCreate, rv.NewFields, err = h.newRelatedFields(ctx, s, name, f.To)
-				if err != nil {
-					return nil, err
-				}
-				if len(opts) == content.MaxOptions {
-					rv.Note = fmt.Sprintf("Showing the first %d matches. Search to narrow them.", content.MaxOptions)
-				}
-			}
-		}
-		if rv.ReadOnly {
-			labels, err := h.labelsOf(ctx, s, f.To, sel)
-			if err != nil {
-				return nil, err
-			}
-			for _, id := range sel {
-				rv.Picks = append(rv.Picks, pick{ID: id, Label: labels[id], Selected: true})
-			}
+		rv, err := h.picker(ctx, s, name, name, f, rules[name] == identity.FieldReadOnly, selected[name], search[name])
+		if err != nil {
+			return nil, err
 		}
 		out = append(out, rv)
 	}
 	return out, nil
+}
+
+// picker builds one reference field of a form: the field named name, shown under its label or
+// caption, with sel chosen.
+func (h *handler) picker(ctx context.Context, s session, name, caption string, f schema.Field, readOnly bool, sel []string, search string) (relationView, error) {
+	rv := relationView{Name: name, Caption: f.DisplayLabel(caption), Multiple: f.Multiple, ReadOnly: readOnly, Search: search, Target: f.To}
+	if f.Type == schema.Image {
+		rv.Target += ":image"
+	}
+	if f.Filter != nil {
+		if b, err := json.Marshal(f.Filter); err == nil {
+			rv.FilterJSON = string(b)
+		}
+	}
+	if !rv.ReadOnly {
+		tgt, err := h.loadTarget(ctx, s, f.To, identity.ActionRead)
+		switch {
+		case errors.Is(err, errNotAllowed) || errors.Is(err, errUnknownType):
+			// The viewer cannot choose from this type, so the stored choices stay as they are.
+			rv.ReadOnly = true
+		case err != nil:
+			return rv, err
+		default:
+			var opts []content.Option
+			opts, err = h.data.Options(ctx, f.To, content.OptionQuery{
+				Pattern: schema.ImplicitPattern,
+				ID:      rv.Search,
+				OwnedBy: ownedBy(tgt),
+				Filter:  f.Filter,
+				Hidden:  hiddenFields(tgt.rules),
+			})
+			if err != nil {
+				return rv, fmt.Errorf("options of %s: %w", f.To, err)
+			}
+			matched := map[string]bool{}
+			for _, o := range opts {
+				matched[o.ID] = true
+				rv.Picks = append(rv.Picks, pick{ID: o.ID, Label: o.Label, Selected: slices.Contains(sel, o.ID)})
+			}
+			var missing []string
+			for _, id := range sel {
+				if id != "" && !matched[id] {
+					missing = append(missing, id)
+				}
+			}
+			if len(missing) > 0 {
+				var labels map[string]string
+				labels, err = h.labelsOf(ctx, s, f.To, missing)
+				if err != nil {
+					return rv, err
+				}
+				var kept []pick
+				for _, id := range missing {
+					kept = append(kept, pick{ID: id, Label: labels[id], Selected: true})
+				}
+				rv.Picks = append(kept, rv.Picks...)
+			}
+			rv.CanCreate, rv.NewFields, err = h.newRelatedFields(ctx, s, name, f.To)
+			if err != nil {
+				return rv, err
+			}
+			if len(opts) == content.MaxOptions {
+				rv.Note = fmt.Sprintf("Showing the first %d matches. Search to narrow them.", content.MaxOptions)
+			}
+		}
+	}
+	if rv.ReadOnly {
+		labels, err := h.labelsOf(ctx, s, f.To, slices.DeleteFunc(slices.Clone(sel), func(id string) bool { return id == "" }))
+		if err != nil {
+			return rv, err
+		}
+		for _, id := range slices.DeleteFunc(slices.Clone(sel), func(id string) bool { return id == "" }) {
+			rv.Picks = append(rv.Picks, pick{ID: id, Label: labels[id], Selected: true})
+		}
+	}
+	return rv, nil
+}
+
+// sectionPickers gives every reference sub-field of the groups and blocks on the form its picker.
+// ponytail: a record cannot be created from inside a section; choose an existing one.
+func (h *handler) sectionPickers(ctx context.Context, s session, v *editorView, form url.Values) error {
+	for _, sv := range v.Structured {
+		for _, e := range sv.Entries {
+			for i := range e.Fields {
+				f := &e.Fields[i]
+				if f.Ref == nil {
+					continue
+				}
+				rv, err := h.picker(ctx, s, f.Name, f.Caption, *f.Ref, f.ReadOnly, strings.Split(f.Value, "\n"), form.Get(f.Name+"_search"))
+				if err != nil {
+					return err
+				}
+				rv.CanCreate = false
+				f.Relation = &rv
+			}
+		}
+	}
+	return nil
 }
 
 // ownedBy is the owner a picker of this target keeps to, under own scope. Empty means no limit.
@@ -209,34 +240,37 @@ func ownedBy(t target) string {
 	return ""
 }
 
-// chooseRelations refuses a relation choice the viewer may not make. A choice already stored is
-// kept as it is. A new one must be a record the viewer may read, or the save is refused with the
-// same message the service gives for a missing target, so a hidden record does not show as existing.
+// chooseRelations refuses a reference choice the viewer may not make, in a field or in a section. A
+// choice already stored in the field is kept as it is. A new one must be a record the viewer may
+// read, or the save is refused with the same message the service gives for a missing target, so a
+// hidden record does not show as existing.
 func (h *handler) chooseRelations(ctx context.Context, s session, coll schema.Collection, rules map[string]identity.FieldRule, posted, stored map[string]any) ([]schema.FieldError, error) {
+	had := map[[3]string]bool{}
+	for _, ref := range coll.Refs(stored) {
+		for _, id := range ref.IDs {
+			had[[3]string{ref.Field, ref.Def.Target(), id}] = true
+		}
+	}
 	var problems []schema.FieldError
-	fields := relationFields(coll, rules)
-	for _, name := range slices.Sorted(maps.Keys(fields)) {
-		f := fields[name]
-		if rules[name] == identity.FieldReadOnly {
+	for _, ref := range coll.Refs(posted) {
+		rule := rules[ref.Field]
+		if ref.Rich || rule == identity.FieldReadOnly || rule == identity.FieldHidden {
 			continue
 		}
-		have := selectedIDs(stored[name])
-		for _, id := range selectedIDs(posted[name]) {
-			if slices.Contains(have, id) {
+		to := ref.Def.Target()
+		for _, id := range ref.IDs {
+			if had[[3]string{ref.Field, to, id}] {
 				continue
 			}
-			tgt, err := h.loadTarget(ctx, s, f.To, identity.ActionRead)
-			if errors.Is(err, errNotAllowed) || errors.Is(err, errUnknownType) {
-				problems = append(problems, schema.FieldError{Field: name, Message: "must name an existing " + f.To + " record"})
+			tgt, err := h.loadTarget(ctx, s, to, identity.ActionRead)
+			if err == nil {
+				_, err = h.recordOf(ctx, tgt, id)
+			}
+			if errors.Is(err, errNotAllowed) || errors.Is(err, errUnknownType) || errors.Is(err, errNoRecord) {
+				problems = append(problems, schema.FieldError{Field: ref.Field, Message: ref.Where() + "must name an existing " + to + " record"})
 				break
 			}
 			if err != nil {
-				return nil, err
-			}
-			if _, err := h.recordOf(ctx, tgt, id); errors.Is(err, errNoRecord) {
-				problems = append(problems, schema.FieldError{Field: name, Message: "must name an existing " + f.To + " record"})
-				break
-			} else if err != nil {
 				return nil, err
 			}
 		}
@@ -274,10 +308,13 @@ func distinctIDs(vals []string) []any {
 
 // formRelations builds the relation fields of a form from what it posted and what is stored, and
 // attaches the save errors that name them.
-func (h *handler) formRelations(ctx context.Context, s session, t target, form url.Values, posted, stored map[string]any, verr *content.ValidationError) ([]relationView, error) {
+func (h *handler) formRelations(ctx context.Context, s session, t target, v *editorView, form url.Values, posted, stored map[string]any, verr *content.ValidationError) ([]relationView, error) {
 	search := map[string]string{}
 	for name := range relationFields(t.coll, t.rules) {
 		search[name] = form.Get(name + "_search")
+	}
+	if err := h.sectionPickers(ctx, s, v, form); err != nil {
+		return nil, err
 	}
 	rels, err := h.relationViews(ctx, s, t.coll, t.rules, relationSelection(t.coll, t.rules, posted, stored), search)
 	if err != nil {

@@ -339,7 +339,7 @@ func checkFieldType(model *Model, cname string, c Collection, fname string, f Fi
 	case Text, Textarea, Number, Integer, Email, URL, Boolean, Date, Datetime, RichText, Image, File:
 		return nil
 	case Blocks:
-		return checkBlocks(cname, fname, f)
+		return checkBlocks(model, cname, fname, f)
 	case Group:
 		if !f.Repeatable {
 			return fmt.Errorf("collection %s field %s: group must be repeatable", cname, fname)
@@ -347,7 +347,7 @@ func checkFieldType(model *Model, cname string, c Collection, fname string, f Fi
 		if len(f.Fields) == 0 {
 			return fmt.Errorf("collection %s field %s: group needs fields", cname, fname)
 		}
-		return checkEntryFields(cname, fname, f.Fields)
+		return checkEntryFields(model, cname, fname, f.Fields)
 	case Select:
 		if len(f.Options) == 0 {
 			return fmt.Errorf("collection %s field %s: select needs options", cname, fname)
@@ -377,7 +377,7 @@ func checkFieldType(model *Model, cname string, c Collection, fname string, f Fi
 }
 
 // checkBlocks checks a blocks field: repeatable, with at least one block, each block with fields.
-func checkBlocks(cname, fname string, f Field) error {
+func checkBlocks(model *Model, cname, fname string, f Field) error {
 	if !f.Repeatable {
 		return fmt.Errorf("collection %s field %s: blocks must be repeatable", cname, fname)
 	}
@@ -389,7 +389,7 @@ func checkBlocks(cname, fname string, f Field) error {
 		if len(b.Fields) == 0 {
 			return fmt.Errorf("collection %s field %s: block %s needs fields", cname, fname, bname)
 		}
-		if err := checkEntryFields(cname, fname+"."+bname, b.Fields); err != nil {
+		if err := checkEntryFields(model, cname, fname+"."+bname, b.Fields); err != nil {
 			return err
 		}
 	}
@@ -665,7 +665,7 @@ func checkEntry(f Field, v any) string {
 
 // checkEntryFields checks the fields declared under a group or a block: one level, scalar
 // types only, no lists or references. The key "type" is reserved for the block choice.
-func checkEntryFields(cname, fname string, fields map[string]Field) error {
+func checkEntryFields(model *Model, cname, fname string, fields map[string]Field) error {
 	if _, ok := fields["type"]; ok {
 		return fmt.Errorf("collection %s field %s: type is a reserved key", cname, fname)
 	}
@@ -676,10 +676,16 @@ func checkEntryFields(cname, fname string, fields map[string]Field) error {
 			if len(sf.Options) == 0 {
 				return fmt.Errorf("collection %s field %s.%s: select needs options", cname, fname, sname)
 			}
+		case Relation, Image, File:
+			// References follow the rules of a top-level field (ADR 0060).
+			if err := checkField(model, cname, Collection{}, fname+"."+sname, sf); err != nil {
+				return err
+			}
 		default:
 			return fmt.Errorf("collection %s field %s.%s: %s is not allowed inside a group", cname, fname, sname, sf.Type)
 		}
-		if sf.Repeatable || sf.Multiple || sf.MaxItems != 0 || sf.From != "" || sf.To != "" {
+		reference := sf.Type == Relation || sf.IsMediaRef()
+		if sf.Repeatable || sf.MaxItems != 0 || sf.From != "" || !reference && (sf.Multiple || sf.To != "" || sf.Filter != nil) {
 			return fmt.Errorf("collection %s field %s.%s: list and reference options are not allowed inside a group", cname, fname, sname)
 		}
 	}

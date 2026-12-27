@@ -29,7 +29,11 @@ templ structuredInput(s structuredView, opPath string) {
 					}
 				}
 				for _, f := range e.Fields {
-					@editorInput(f)
+					if f.Relation != nil {
+						@relationInput(*f.Relation, opPath)
+					} else {
+						@editorInput(f)
+					}
 					if f.Help != "" {
 						<p class="field-help">{ f.Help }</p>
 					}

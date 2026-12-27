@@ -48,6 +48,15 @@ type entryView struct {
 	Fields []editorField
 }
 
+// reference is the definition of a sub-field that names records, or nil for any other.
+func reference(f schema.Field) *schema.Field {
+	if f.Type != schema.Relation && !f.IsMediaRef() {
+		return nil
+	}
+	f.To = f.Target()
+	return &f
+}
+
 // storedEntries reads the entries of every group and blocks field of a record that the viewer may
 // see, so the form can show them.
 func storedEntries(coll schema.Collection, rules map[string]identity.FieldRule, data map[string]any) map[string][]entry {
@@ -133,6 +142,7 @@ func (v *editorView) setStructured(coll schema.Collection, rules map[string]iden
 					Checked:   e.Values[sub] == "on",
 					Options:   sf.Options,
 					ReadOnly:  sv.ReadOnly,
+					Ref:       reference(sf),
 				})
 			}
 			sv.Entries = append(sv.Entries, ev)
@@ -248,7 +258,8 @@ func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 	var relErr *content.ValidationError
 	switch kind {
 	case "search":
-		if _, ok := relationFields(t.coll, t.rules)[field]; !ok {
+		// A picker inside a section is named <field>.<index>.<sub>; searching only shows the form again.
+		if _, ok := relationFields(t.coll, t.rules)[field]; !ok && !strings.Contains(field, ".") {
 			h.fail(w, r, typ, errMalformed)
 			return
 		}
@@ -292,7 +303,7 @@ func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 	}
 	v := newEditorView(t.coll, t.rules, heading, path, s.csrf, raw, nil)
 	v.setStructured(t.coll, t.rules, entries, nil, opPath)
-	rels, err := h.formRelations(ctx, s, t, r.PostForm, posted, storedData, relErr)
+	rels, err := h.formRelations(ctx, s, t, &v, r.PostForm, posted, storedData, relErr)
 	if err != nil {
 		h.fail(w, r, typ, err)
 		return

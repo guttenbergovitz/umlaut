@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Groups and blocks may hold `image`, `file` and `relation` fields (ADR 0060). They are checked, counted as
+  uses and protected from deletion like top-level references, and the panel offers pickers for them.
+- **Stricter:** an image in rich text must now name an existing image in the media library, and restoring a
+  revision is refused when it names a record that no longer exists.
+
 ## v0.31.1
 
 - Inside blocks and groups the panel shows labels and help, in the order the model writes them; blocks,

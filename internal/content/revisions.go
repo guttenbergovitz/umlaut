@@ -27,6 +27,18 @@ func (s *Service) Restore(ctx context.Context, typ, id string, seq int) (Record,
 	}
 	for _, rv := range revs {
 		if rv.Seq == seq {
+			// What the old revision names may be gone by now.
+			coll, err := s.collection(typ)
+			if err != nil {
+				return Record{}, err
+			}
+			broken, err := s.refProblems(ctx, coll, rv.Data)
+			if err != nil {
+				return Record{}, err
+			}
+			if len(broken) > 0 {
+				return Record{}, &ValidationError{Errors: broken}
+			}
 			return s.setData(ctx, typ, id, rv)
 		}
 	}
