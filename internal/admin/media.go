@@ -27,6 +27,8 @@ type Media interface {
 	ServeAdmin(w http.ResponseWriter, r *http.Request, id, file string)
 	// ThumbnailPath is where the lists show a record's thumbnail, or empty for a file that is not an image.
 	ThumbnailPath(ctx context.Context, id string) (string, error)
+	// ThumbnailFor is the same path for a file whose type is already known.
+	ThumbnailFor(id, mime string) string
 }
 
 // Option configures the panel.

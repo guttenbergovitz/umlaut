@@ -19,6 +19,10 @@ templ recordsBody(v recordsView) {
 		</div>
 	</div>
 	<section class="ui-box record-list">
+		<div class="title-search" data-title-search={ v.Path + "/titles" }>
+			<input type="search" class="ui-input" placeholder="Search by title" aria-label="Search by title" autocomplete="off"/>
+			<ul class="title-results" aria-live="polite" hidden></ul>
+		</div>
 		if len(v.Patterns) > 1 {
 			<form method="get" action={ v.Path } class="ui-filter-bar">
 				<select class="ui-select ui-filter-bar__select" name="pattern" aria-label="View">

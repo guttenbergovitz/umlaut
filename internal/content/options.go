@@ -16,7 +16,13 @@ const MaxOptions = 50
 type Option struct {
 	ID    string
 	Label string
+	// Published and Mime let a media picker mark drafts and keep to pictures without another read.
+	Published bool
+	Mime      string
 }
+
+// TitleLimit is the most records the panel's title search reads of one type (ADR 0063).
+const TitleLimit = 5000
 
 // OptionQuery selects the choices of a picker. The choices come from an access pattern, as a list's do
 // (ADR 0052), so a picker never reads the whole type.
@@ -36,6 +42,8 @@ type OptionQuery struct {
 	// Hidden names fields the viewer may not see. They are removed before the label is built, so a
 	// hidden value cannot leak through a label.
 	Hidden []string
+	// Limit caps the choices; 0 means MaxOptions. Only the panel's title search asks for more.
+	Limit int
 }
 
 // Options returns up to MaxOptions choices of a collection, in the order of the pattern. Labels use
@@ -51,11 +59,15 @@ func (s *Service) Options(ctx context.Context, typ string, q OptionQuery) ([]Opt
 	if err != nil {
 		return nil, err
 	}
+	limit := q.Limit
+	if limit == 0 {
+		limit = MaxOptions
+	}
 	var matched []Record
 	if pr, ok := s.repo.(PatternRepository); ok {
 		if equal, ok := merged(plan.filter, q.Filter); ok {
 			m := plan.match(q.PublicOnly)
-			m.Equal, m.ID, m.Limit = equal, q.ID, MaxOptions
+			m.Equal, m.ID, m.Limit = equal, q.ID, limit
 			m.After = nil
 			var rows []Record
 			rows, err = pr.ListMatching(ctx, typ, m)
@@ -88,8 +100,8 @@ func (s *Service) Options(ctx context.Context, typ string, q OptionQuery) ([]Opt
 		matched = append(matched, rec)
 	}
 	sort.SliceStable(matched, func(i, j int) bool { return plan.less(matched[i], matched[j]) })
-	if len(matched) > MaxOptions {
-		matched = matched[:MaxOptions]
+	if len(matched) > limit {
+		matched = matched[:limit]
 	}
 	return s.options(ctx, typ, coll, matched, q), nil
 }
@@ -119,7 +131,8 @@ func labelled(coll schema.Collection, recs []Record, hiddenFields []string) []Op
 				visible.Data[k] = v
 			}
 		}
-		out = append(out, Option{ID: rec.ID, Label: RecordLabel(coll, visible)})
+		mime, _ := rec.Data["mime"].(string)
+		out = append(out, Option{ID: rec.ID, Label: RecordLabel(coll, visible), Published: rec.Published, Mime: mime})
 	}
 	return out
 }

@@ -255,13 +255,18 @@ func (s *Service) ThumbnailPath(ctx context.Context, id string) (string, error) 
 		return "", err
 	}
 	mime, _ := rec.Data["mime"].(string)
+	return s.ThumbnailFor(id, mime), nil
+}
+
+// ThumbnailFor is ThumbnailPath for a caller that already knows the file's type.
+func (s *Service) ThumbnailFor(id, mime string) string {
 	if !strings.HasPrefix(mime, "image/") {
-		return "", nil
+		return ""
 	}
 	if mime != "image/svg+xml" && s.deriver != nil && s.deriver.HasPreset("thumb") {
-		return "/admin/media/" + id + "/thumb.webp", nil
+		return "/admin/media/" + id + "/thumb.webp"
 	}
-	return "/admin/media/" + id + "/original", nil
+	return "/admin/media/" + id + "/original"
 }
 
 // serveFile serves an original or a derivative of the record id, as the access allows.
