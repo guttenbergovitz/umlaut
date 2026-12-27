@@ -22,6 +22,9 @@ templ revisionsBody(v revisionsView) {
 					<strong>#{ strconv.Itoa(row.Seq) }</strong>
 					<span>{ row.Status }</span>
 					<span class="record-date">{ row.When }</span>
+					if row.Author != "" {
+						<span class="revision__author">by { row.Author }</span>
+					}
 					if v.CanRestore && len(row.Changes) > 0 {
 						<form method="post" action={ templ.SafeURL(v.RestoreAction) } class="restore-form">
 							<input type="hidden" name="csrf_token" value={ v.CSRF }/>

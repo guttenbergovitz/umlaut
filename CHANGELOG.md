@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.44.0
+
+- A record's history says who saved each version. SQLite databases gain a column at start; older versions show no
+  name.
+
 ## v0.43.0
 
 - `image` and `file` fields take `accept`, a list of formats, and `max_items` when they are `multiple`.

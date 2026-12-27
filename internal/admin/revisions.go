@@ -26,6 +26,7 @@ type revisionsView struct {
 // revisionRow is one saved version.
 type revisionRow struct {
 	Seq    int
+	Author string
 	When   string
 	Status string
 	Title  string
@@ -70,6 +71,7 @@ func (h *handler) revisionsPage(w http.ResponseWriter, r *http.Request) {
 		rv := revs[i]
 		v.Rows = append(v.Rows, revisionRow{
 			Seq:     rv.Seq,
+			Author:  rv.Author,
 			When:    rv.CreatedAt.UTC().Format("2006-01-02 15:04 UTC"),
 			Status:  revisionStatus(rv),
 			Title:   label(t.coll, content.Record{Data: rv.Data}, t.rules),

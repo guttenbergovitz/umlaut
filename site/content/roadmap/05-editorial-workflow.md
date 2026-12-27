@@ -1,6 +1,6 @@
 ---
 title: "Editorial workflow"
-description: "14 of 18 done."
+description: "15 of 19 done."
 weight: 50
 stage: "2"
 ---
@@ -11,6 +11,7 @@ stage: "2"
 - [x] Draft and published states; publish and unpublish
 - [x] Changes made after publication stay as draft until published
 - [x] Revision history on every write
+- [x] History names who saved each version
 - [x] Restore an earlier revision (recorded as a new revision)
 - [x] Discard changes made after the last publication
 - [x] First and last publication times on each record, as RFC 3339 timestamps

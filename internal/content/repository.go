@@ -48,6 +48,8 @@ type Revision struct {
 	// Translations are the draft translations at the time of the write (ADR 0056).
 	Translations map[string]map[string]any
 	CreatedAt    time.Time
+	// Author is who wrote this version; empty for writes made before it was recorded.
+	Author string
 }
 
 // Record is one stored item of a collection.
