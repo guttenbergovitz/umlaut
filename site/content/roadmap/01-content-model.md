@@ -1,6 +1,6 @@
 ---
 title: "Content model"
-description: "22 of 30 done."
+description: "23 of 30 done."
 weight: 10
 stage: "1"
 ---
@@ -27,7 +27,7 @@ stage: "1"
 - [ ] Field placement and derived defaults
 - [x] Labels and written field order inside blocks and groups
 - [x] Images, files and relations inside blocks and groups
-- [ ] Block editing: add by type, collapse, duplicate and reorder
+- [x] Block editing: add by type, collapse, duplicate and reorder
 - [ ] Validation errors and required marks at the field
 - [ ] Single groups, tabs and sections
 - [x] Integer, e-mail, URL and multiple-select fields
