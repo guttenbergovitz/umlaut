@@ -27,6 +27,9 @@ A page built from sections shows one line per section, with its type and first w
 **Add …** puts a new section of that type at the end. **Up**, **Down**, **Duplicate** and **Remove** act on the
 open section. None of this is stored until you save.
 
+A list of chosen records, such as the articles of a section, has one row for each: **Add** puts a row at the
+end, you search it by name, and **Up**, **Down** and **Remove** order the list. The page shows them in that order.
+
 Fields a record cannot be saved without are marked **(required)**. When a save is refused, the list at the top
 links to each field, and its section is open with the message at the field.
 

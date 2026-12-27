@@ -30,7 +30,8 @@ These are the types the schema accepts today. The full description of each optio
 A group or block holds the plain types, `select`, and since ADR 0060 also `image`, `file` and `relation` (with
 `to`, `filter` and `multiple`). It cannot hold another group or blocks, or a `slug`. A record used inside a
 section cannot be deleted. A role that may not read one of the referenced types sees the whole section
-read-only. A record is chosen there, not created.
+read-only. A record is searched by name there; **New** and
+**Edit** beside it open the record in a side panel.
 
 Under [ADR 0053](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0053-scope-trim-and-no-embedded-bbolt-cache.md),
 niche types such as `table`, `video`, and geocoded `location` are out of scope unless a concrete need

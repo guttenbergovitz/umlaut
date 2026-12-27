@@ -326,8 +326,7 @@ func (h *handler) decorate(ctx context.Context, t target, typ, id string, rec co
 }
 
 // editorOperation applies one operation to the form and shows the form again, unsaved. Entry
-// operations add, remove, move or retype an entry of a group or blocks field. The search operation
-// filters a relation's picker by the text typed for it. A saved record and a new one both use it.
+// operations add, copy, remove or move an entry of a group or blocks field. A saved record and a new one both use it.
 // A refused operation keeps the form as posted and says why.
 func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -364,23 +363,10 @@ func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 	posted, raw := formValues(r.PostForm, t.coll, t.rules)
 	entries := formEntries(r.PostForm, t.coll, t.rules, rec)
 	var refusal string
-	// The section to show open afterwards; a search inside one keeps it open.
+	// The section to show open afterwards.
 	at, atIdx := "", -1
 	var relErr *content.ValidationError
 	switch kind {
-	case "search":
-		// A picker inside a section is named <field>.<index>.<sub>; searching only shows the form again.
-		outer, rest, inside := strings.Cut(field, ".")
-		if _, ok := relationFields(t.coll, t.rules)[field]; !ok && !inside {
-			h.fail(w, r, typ, errMalformed)
-			return
-		}
-		if inside {
-			index, _, _ := strings.Cut(rest, ".")
-			if n, convErr := strconv.Atoi(index); convErr == nil {
-				at, atIdx = outer, n
-			}
-		}
 	case "create":
 		rel, ok := relationFields(t.coll, t.rules)[field]
 		if !ok {
@@ -435,7 +421,7 @@ func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 	v.openEntry(at, atIdx)
 	// What an operation shows is not stored yet.
 	v.Unsaved = true
-	rels, err := h.formRelations(ctx, s, t, &v, r.PostForm, posted, storedData, relErr)
+	rels, err := h.formRelations(ctx, s, t, &v, posted, storedData, relErr)
 	if err != nil {
 		h.fail(w, r, typ, err)
 		return
