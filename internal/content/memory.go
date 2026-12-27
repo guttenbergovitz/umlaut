@@ -3,6 +3,7 @@ package content
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -258,6 +259,11 @@ func cloneRecord(rec Record) Record {
 	rec.LastPublishedAt = cloneTimePtr(rec.LastPublishedAt)
 	rec.DeletedAt = cloneTimePtr(rec.DeletedAt)
 	rec.UpdatedAt = cloneTimePtr(rec.UpdatedAt)
+	if rec.Review != nil {
+		review := *rec.Review
+		review.RequestedBy = slices.Clone(review.RequestedBy)
+		rec.Review = &review
+	}
 	rec.Translations = cloneTranslations(rec.Translations)
 	rec.LiveTranslations = cloneTranslations(rec.LiveTranslations)
 	return rec

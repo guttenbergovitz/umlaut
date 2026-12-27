@@ -92,6 +92,8 @@ func (h *handler) bulkOne(ctx context.Context, t target, name, id, success strin
 		return fmt.Sprintf("Referenced by %s %s in %s", blocked.Type, blocked.ID, blocked.Field)
 	case errors.Is(err, content.ErrNotFound):
 		return "Not found"
+	case errors.Is(err, content.ErrNotApproved):
+		return "Not approved"
 	default:
 		slog.ErrorContext(ctx, "bulk action failed", "action", name, "type", t.typ, "id", id, "err", err)
 		return "Failed"

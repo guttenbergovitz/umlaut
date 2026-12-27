@@ -150,6 +150,8 @@ type editorView struct {
 	CanPublish    bool
 	PublishAction string
 	PublishLabel  string
+	// Review is set for a type that asks for approval.
+	Review        *reviewView
 	CanDiscard    bool
 	DiscardAction string
 	CanDelete     bool
@@ -338,9 +340,7 @@ func (h *handler) recordForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v.Relations = rels
-	if r.URL.Query().Get("held") == "media" {
-		v.Notice = "Saved, not published: this record uses files that are not published yet. Publish again to choose."
-	}
+	v.Notice = heldNotices[r.URL.Query().Get("held")]
 	v.Revision = h.draftRevision(r.Context(), typ, id)
 	if err := h.decorate(r.Context(), t, typ, id, rec, &v); err != nil {
 		h.fail(w, r, typ, err)
@@ -669,6 +669,10 @@ func (v editorView) publishState() string {
 // publishButton labels the card's main action, or is empty when there is nothing to publish. A
 // published record offers it too: the script shows it once a field changes.
 func (v editorView) publishButton() string {
+	// With approval, only the approved draft can be published, as saved.
+	if v.Review != nil && (v.Review.State != content.ReviewApproved || v.Published && v.Republish == "") {
+		return ""
+	}
 	switch {
 	case v.Republish != "", v.CanPublish && v.Published && v.Saveable && !v.Drawer:
 		return "Publish changes"

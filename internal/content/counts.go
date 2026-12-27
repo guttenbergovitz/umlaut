@@ -16,6 +16,8 @@ type Counts struct {
 	// Recent are the latest changed of the counted records, newest first, at most recentLimit
 	// (ADR 0064). Counting reads them anyway.
 	Recent []Record
+	// Waiting are the counted records whose draft waits for a review (ADR 0067).
+	Waiting []Record
 }
 
 const recentLimit = 10
@@ -43,6 +45,9 @@ func (s *Service) Count(ctx context.Context, typ string, publicOnly bool, ownedB
 		c.Total++
 		if rec.UpdatedAt != nil {
 			c.Recent = append(c.Recent, rec)
+		}
+		if rec.ReviewState() == ReviewRequested && s.NeedsApproval(typ) {
+			c.Waiting = append(c.Waiting, rec)
 		}
 		if rec.Published {
 			c.Published++

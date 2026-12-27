@@ -73,6 +73,8 @@ type Record struct {
 	// sets them on Insert and Update; a record not written since they were added has neither.
 	UpdatedAt *time.Time
 	UpdatedBy string
+	// Review is the last request or decision about approving the record (ADR 0067).
+	Review *Review
 	// Translations stores per-locale overlay maps (fields mode) or full editions (document mode)
 	// keyed by locale code (ADR 0032, ADR 0033).
 	Translations map[string]map[string]any

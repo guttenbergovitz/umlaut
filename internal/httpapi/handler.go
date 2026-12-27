@@ -681,6 +681,8 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, content.ErrRevisionMismatch):
 		writeError(w, http.StatusPreconditionFailed, "the record changed since the revision in If-Match")
+	case errors.Is(err, content.ErrNotApproved):
+		writeError(w, http.StatusConflict, content.ErrNotApproved.Error())
 	case errors.Is(err, content.ErrSingletonExists):
 		writeError(w, http.StatusConflict, content.ErrSingletonExists.Error())
 	case errors.Is(err, content.ErrNoPublishedRevision):

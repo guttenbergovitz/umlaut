@@ -106,6 +106,10 @@ type Content interface {
 	CreateOwned(ctx context.Context, typ string, data map[string]any, owner string) (content.Record, error)
 	Update(ctx context.Context, typ, id string, data map[string]any) (content.Record, error)
 	Publish(ctx context.Context, typ, id string) (content.Record, error)
+	NeedsApproval(typ string) bool
+	Publishable(ctx context.Context, typ, id string) error
+	RequestReview(ctx context.Context, typ, id string) (content.Record, error)
+	Decide(ctx context.Context, typ, id string, approve bool, note string) (content.Record, error)
 	Unpublish(ctx context.Context, typ, id string) (content.Record, error)
 	Delete(ctx context.Context, typ, id string) error
 	Discard(ctx context.Context, typ, id string) (content.Record, error)

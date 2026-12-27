@@ -42,6 +42,20 @@ needs to reach the provider for those, and without it the video is added by its 
 OpenStreetMap address from the browser's address bar goes in as a map card. Short share links such as
 `maps.app.goo.gl` are refused.
 
+## Approval before publishing
+
+A content type with `workflow: approval` in the model is published only once someone else has approved it.
+
+1. Write and **Save**, then **Ask for review**.
+2. A reviewer finds it under **Waiting for review** on the dashboard, reads it, and chooses **Approve**, or writes a
+   reason and chooses **Reject**.
+3. Someone with the publish right chooses **Publish**.
+
+An approval covers the saved text it was given for. Any change makes the record a draft again. You cannot approve your
+own change or your own request, so a project needs at least two accounts. Administrators may approve; other roles
+need the `approve` right for the type, set under Roles. No e-mail is sent. The API refuses to publish an unapproved
+draft of such a type.
+
 A **video** field takes a YouTube or Vimeo link. After saving it shows the video's address in the provider's
 usual form.
 

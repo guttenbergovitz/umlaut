@@ -13,7 +13,7 @@ import (
 
 // roleActions are the actions a grant covers, in the order the matrix shows them.
 var roleActions = []identity.Action{
-	identity.ActionCreate, identity.ActionRead, identity.ActionUpdate, identity.ActionDelete, identity.ActionPublish,
+	identity.ActionCreate, identity.ActionRead, identity.ActionUpdate, identity.ActionDelete, identity.ActionPublish, identity.ActionApprove,
 }
 
 // rolesView is the roles page: the roles, the create form, and the content types to edit grants for.

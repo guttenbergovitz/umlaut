@@ -5,6 +5,7 @@ package contracttest
 import (
 	"context"
 	"errors"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -111,6 +112,27 @@ func Run(t *testing.T, newRepo func(t *testing.T) content.Repository) {
 		list, err := repo.List(ctx, "articles")
 		if err != nil || len(list) != 1 || list[0].UpdatedBy != "rita" || list[0].UpdatedAt == nil || list[0].UpdatedAt.Before(*first.UpdatedAt) {
 			t.Errorf("after update: %+v %v", list, err)
+		}
+	})
+
+	t.Run("Record_CarriesItsReview", func(t *testing.T) {
+		repo := newRepo(t)
+		review := &content.Review{State: content.ReviewRejected, Digest: "d", RequestedBy: []string{"mara"}, DecidedBy: "rita", Note: "why", At: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)}
+		rec, err := repo.Insert(ctx, content.Record{Type: "articles", Data: map[string]any{"title": "a"}, Review: review})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := repo.Get(ctx, "articles", rec.ID)
+		if err != nil || !reflect.DeepEqual(got.Review, review) {
+			t.Fatalf("after insert: %+v %v", got.Review, err)
+		}
+		got.Review = nil
+		if err = repo.Update(ctx, got); err != nil {
+			t.Fatal(err)
+		}
+		list, err := repo.List(ctx, "articles")
+		if err != nil || len(list) != 1 || list[0].Review != nil {
+			t.Errorf("after clearing: %+v %v", list, err)
 		}
 	})
 
