@@ -53,9 +53,9 @@ type entryView struct {
 	Fields []editorField
 }
 
-// reference is the definition of a sub-field that names records, or nil for any other.
+// reference is the definition of a shown sub-field that names records, or nil for any other.
 func reference(f schema.Field) *schema.Field {
-	if f.Type != schema.Relation && !f.IsMediaRef() {
+	if f.Hidden || f.Type != schema.Relation && !f.IsMediaRef() {
 		return nil
 	}
 	f.To = f.Target()
@@ -101,7 +101,7 @@ func (v *editorView) setStructured(coll schema.Collection, rules map[string]iden
 		for _, fe := range verr.Errors {
 			n := fe.Entry - 1
 			if n >= 0 && n < len(entries[fe.Field]) {
-				if _, shown := subFields(coll.Fields[fe.Field], entries[fe.Field][n].Type)[fe.Sub]; shown {
+				if sf, known := subFields(coll.Fields[fe.Field], entries[fe.Field][n].Type)[fe.Sub]; known && !sf.Hidden {
 					at := fe.Field + "." + strconv.Itoa(n) + "." + fe.Sub
 					placed[at] = append(placed[at], strings.TrimPrefix(fe.Message, fmt.Sprintf("item %d field %s ", fe.Entry, fe.Sub)))
 					continue
@@ -160,8 +160,10 @@ func (v *editorView) setStructured(coll schema.Collection, rules map[string]iden
 					Value:     e.Values[sub],
 					Checked:   e.Values[sub] == "on",
 					Options:   sf.Options,
+					Multiple:  sf.Multiple,
 					ReadOnly:  sv.ReadOnly,
 					Ref:       reference(sf),
+					Hidden:    sf.Hidden,
 				})
 			}
 			ev.Title = entryTitle(f, e, i)
@@ -234,6 +236,9 @@ func entryTitle(f schema.Field, e entry, i int) string {
 	}
 	title := strconv.Itoa(i+1) + ". " + kind
 	for _, sub := range holder.FieldNames() {
+		if holder.Fields[sub].Hidden {
+			continue
+		}
 		switch holder.Fields[sub].Type {
 		case schema.Text, schema.Textarea, schema.Select, schema.Email, schema.URL:
 		default:
