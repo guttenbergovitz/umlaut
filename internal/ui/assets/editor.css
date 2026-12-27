@@ -100,3 +100,9 @@
   .entry-body { padding-inline: 8px; }
   .entry-body fieldset, .entry-body .collection-item { padding-inline: 8px; }
 }
+
+/* Editor tabs (ADR 0061). The panel keeps the hidden attribute in charge of which one shows. */
+.editor-tabs, .editor-tab-panel:not([hidden]) { display: flex; flex-direction: column; gap: var(--space-medium); min-width: 0; }
+.editor-tabs > [role=tablist][hidden] { display: none; }
+.editor-tabs > [role=tablist] button { color: inherit; background: none; border: 0; border-bottom: 2px solid transparent; padding: var(--space-small); cursor: pointer; }
+.editor-tabs > [role=tablist] button[aria-selected='true'] { border-bottom-color: var(--accent-action); }

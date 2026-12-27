@@ -17,49 +17,30 @@ templ structuredInput(s structuredView, opPath string) {
 			@ui.ValidationAlert(s.Errors)
 		}
 		for _, e := range s.Entries {
-			<details class="entry" open?={ e.Open }>
-				<summary autofocus?={ e.Focus }>{ e.Title }</summary>
+			if !s.Repeatable {
 				<div class="entry-body">
-					<input type="hidden" name={ e.Prefix + ".__present" } value="1"/>
-					if s.Kind == schema.Blocks {
-						<input type="hidden" name={ e.Prefix + ".type" } value={ e.Type }/>
-					}
-					for _, f := range e.Fields {
-						if f.Hidden {
-							@hiddenValue(f)
-						} else {
-							<div
-								class="editor-field"
-								if f.Relation == nil {
-									id={ "field-" + f.Name }
-									tabindex="-1"
+					@entryFields(s, e, opPath)
+				</div>
+			} else {
+				<details class="entry" open?={ e.Open }>
+					<summary autofocus?={ e.Focus }>{ e.Title }</summary>
+					<div class="entry-body">
+						@entryFields(s, e, opPath)
+						if s.Repeatable && !s.ReadOnly {
+							<div class="entry-actions">
+								if !e.First {
+									@ui.ActionButton(ui.ActionButtonProps{Label: "Up", Variant: ui.ButtonSecondary, Name: "op", Value: e.Up, FormAction: opPath})
 								}
-							>
-								if f.Relation != nil {
-									@relationInput(*f.Relation, opPath)
-								} else {
-									@editorInput(f)
+								if !e.Last {
+									@ui.ActionButton(ui.ActionButtonProps{Label: "Down", Variant: ui.ButtonSecondary, Name: "op", Value: e.Down, FormAction: opPath})
 								}
-								if f.Help != "" {
-									<p class="field-help">{ f.Help }</p>
-								}
+								@ui.ActionButton(ui.ActionButtonProps{Label: "Duplicate", Variant: ui.ButtonSecondary, Name: "op", Value: e.Copy, FormAction: opPath, Disabled: !s.CanAdd})
+								@ui.ActionButton(ui.ActionButtonProps{Label: "Remove", Variant: ui.ButtonDanger, Name: "op", Value: e.Remove, FormAction: opPath})
 							</div>
 						}
-					}
-					if s.Repeatable && !s.ReadOnly {
-						<div class="entry-actions">
-							if !e.First {
-								@ui.ActionButton(ui.ActionButtonProps{Label: "Up", Variant: ui.ButtonSecondary, Name: "op", Value: e.Up, FormAction: opPath})
-							}
-							if !e.Last {
-								@ui.ActionButton(ui.ActionButtonProps{Label: "Down", Variant: ui.ButtonSecondary, Name: "op", Value: e.Down, FormAction: opPath})
-							}
-							@ui.ActionButton(ui.ActionButtonProps{Label: "Duplicate", Variant: ui.ButtonSecondary, Name: "op", Value: e.Copy, FormAction: opPath, Disabled: !s.CanAdd})
-							@ui.ActionButton(ui.ActionButtonProps{Label: "Remove", Variant: ui.ButtonDanger, Name: "op", Value: e.Remove, FormAction: opPath})
-						</div>
-					}
-				</div>
-			</details>
+					</div>
+				</details>
+			}
 		}
 		if s.Repeatable && !s.ReadOnly {
 			<div class="entry-actions">
@@ -73,6 +54,36 @@ templ structuredInput(s structuredView, opPath string) {
 			</div>
 		}
 	</fieldset>
+}
+
+// entryFields are the inputs of one entry of a group or blocks field.
+templ entryFields(s structuredView, e entryView, opPath string) {
+	<input type="hidden" name={ e.Prefix + ".__present" } value="1"/>
+	if s.Kind == schema.Blocks {
+		<input type="hidden" name={ e.Prefix + ".type" } value={ e.Type }/>
+	}
+	for _, f := range e.Fields {
+		if f.Hidden {
+			@hiddenValue(f)
+		} else {
+			<div
+				class="editor-field"
+				if f.Relation == nil {
+					id={ "field-" + f.Name }
+					tabindex="-1"
+				}
+			>
+				if f.Relation != nil {
+					@relationInput(*f.Relation, opPath)
+				} else {
+					@editorInput(f)
+				}
+				if f.Help != "" {
+					<p class="field-help">{ f.Help }</p>
+				}
+			</div>
+		}
+	}
 }
 
 // hiddenValue carries a hidden sub-field through the form, so a save does not drop it. A list of

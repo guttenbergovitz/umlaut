@@ -103,7 +103,7 @@ func (v *editorView) setStructured(coll schema.Collection, rules map[string]iden
 			if n >= 0 && n < len(entries[fe.Field]) {
 				if sf, known := subFields(coll.Fields[fe.Field], entries[fe.Field][n].Type)[fe.Sub]; known && !sf.Hidden {
 					at := fe.Field + "." + strconv.Itoa(n) + "." + fe.Sub
-					placed[at] = append(placed[at], strings.TrimPrefix(fe.Message, fmt.Sprintf("item %d field %s ", fe.Entry, fe.Sub)))
+					placed[at] = append(placed[at], strings.TrimPrefix(strings.TrimPrefix(fe.Message, fmt.Sprintf("item %d ", fe.Entry)), "field "+fe.Sub+" "))
 					continue
 				}
 			}
@@ -166,13 +166,18 @@ func (v *editorView) setStructured(coll schema.Collection, rules map[string]iden
 					Hidden:    sf.Hidden,
 				})
 			}
-			ev.Title = entryTitle(f, e, i)
+			// A group that holds one object is not a numbered section.
+			if f.Repeatable {
+				ev.Title = entryTitle(f, e, i)
+			}
 			wrong := 0
 			for _, field := range ev.Fields {
 				wrong += len(field.Errors)
 			}
 			if wrong > 0 {
-				ev.Title += fmt.Sprintf(" (%d %s)", wrong, plural(wrong, "error", "errors"))
+				if f.Repeatable {
+					ev.Title += fmt.Sprintf(" (%d %s)", wrong, plural(wrong, "error", "errors"))
+				}
 				ev.Open, ev.Focus, focused = true, !focused, true
 			}
 			sv.Entries = append(sv.Entries, ev)
@@ -211,8 +216,12 @@ func (v editorView) errorLinks() []errorLink {
 			for _, e := range sv.Entries {
 				section, _, _ := strings.Cut(e.Title, ":")
 				section, _, _ = strings.Cut(section, " (")
+				where := sv.Caption + ", "
+				if section != "" {
+					where += section + ", "
+				}
 				for _, f := range e.Fields {
-					add(f.Name, sv.Caption+", "+section+", "+f.Caption, f.Errors)
+					add(f.Name, where+f.Caption, f.Errors)
 				}
 			}
 		}
@@ -424,6 +433,8 @@ func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 	v := newEditorView(t.coll, t.rules, heading, path, s.csrf, raw, nil)
 	v.setStructured(t.coll, t.rules, entries, nil, opPath)
 	v.openEntry(at, atIdx)
+	// The tab worked on stays in front.
+	v.ActiveField = field
 	// What an operation shows is not stored yet.
 	v.Unsaved = true
 	rels, err := h.formRelations(ctx, s, t, &v, posted, storedData, relErr)
