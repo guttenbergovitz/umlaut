@@ -1,0 +1,91 @@
+# The content model of the local demo (task demo:up): every field type and page building block, so
+# that the whole editor can be tried. The model the tests load is contracts/content-types.example.yaml.
+locales:
+  default: en
+  supported: [en, pl]
+collections:
+  categories:
+    taxonomy: true
+    hierarchical: true
+    label: name
+    fields:
+      name: {type: text, required: true, label: Name}
+      parent: {type: relation, to: categories, label: Parent}
+  authors:
+    label: name
+    fields:
+      name: {type: text, required: true, label: Name}
+      email: {type: email, label: E-mail}
+      site: {type: url, label: Website}
+      portrait: {type: image, label: Portrait}
+  articles:
+    label: title
+    seo: true
+    localisation: {mode: fields}
+    fields:
+      title: {type: text, required: true, max_length: 160, localized: true, label: Title}
+      url_name: {type: slug, from: title, max_length: 80, label: Address, placement: sidebar}
+      summary: {type: textarea, max_length: 400, localized: true, label: Summary}
+      body: {type: richtext, localized: true, label: Text}
+      cover: {type: image, label: Cover, accept: [jpg, png, webp]}
+      downloads: {type: file, label: Downloads, multiple: true, max_items: 3, accept: [pdf]}
+      author: {type: relation, to: authors, label: Author, placement: sidebar}
+      categories: {type: relation, to: categories, multiple: true, label: Categories, placement: sidebar}
+      publish_on: {type: date, label: Planned date, placement: sidebar}
+      channels:
+        type: select
+        label: Channels
+        placement: sidebar
+        multiple: true
+        max_items: 2
+        options:
+          - {value: web, label: Website}
+          - {value: newsletter, label: Newsletter}
+          - {value: social, label: Social media}
+      reading_minutes: {type: integer, label: Reading time (minutes), min: 1, max: 60, default: 3, placement: sidebar}
+      featured: {type: boolean, label: Show on the front page, placement: sidebar}
+      prices:
+        type: table
+        label: Price list
+        tab: Details
+        cells: [text, link]
+        header: row
+        max_rows: 20
+        max_columns: 4
+        caption: true
+  pages:
+    label: title
+    seo: true
+    fields:
+      title: {type: text, required: true, label: Title}
+      url_name: {type: slug, from: title, label: Address}
+      sections:
+        type: blocks
+        repeatable: true
+        label: Sections
+        blocks:
+          hero:
+            label: Hero
+            fields:
+              heading: {type: text, required: true, label: Heading}
+              picture: {type: image, label: Picture}
+          prose:
+            label: Text
+            fields:
+              body: {type: richtext, label: Text}
+          featured:
+            label: Featured articles
+            fields:
+              heading: {type: text, label: Heading}
+              articles: {type: relation, to: articles, multiple: true, label: Articles}
+      teaser:
+        type: group
+        label: Teaser
+        tab: Teaser
+        fields:
+          heading: {type: text, label: Heading}
+          picture: {type: image, label: Picture}
+  settings:
+    singleton: true
+    fields:
+      title: {type: text, required: true, label: Site name}
