@@ -1,6 +1,7 @@
 package content
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -10,7 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/guttenbergovitz/umlaut/internal/richtext"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
 
@@ -356,39 +356,47 @@ func (s *Service) validate(ctx context.Context, typ, self string, coll schema.Co
 			}
 		}
 	}
-	for name, f := range coll.Fields {
-		if f.Type != schema.Relation && !f.IsMediaRef() {
-			continue
-		}
-		to := f.Target()
-		for _, id := range relationIDs(data[name]) {
-			target, err := s.active(ctx, to, id)
-			if errors.Is(err, ErrNotFound) {
-				problems = append(problems, schema.FieldError{Field: name, Message: "must name an existing " + to + " record"})
-				break
-			}
-			if err != nil {
-				return err
-			}
-			if f.Type == schema.Image {
-				mime, _ := target.Data["mime"].(string)
-				if !strings.HasPrefix(mime, "image/") {
-					problems = append(problems, schema.FieldError{Field: name, Message: "must name an image media record"})
-					break
-				}
-			}
-			// A filtered relation accepts only records that meet its filter (ADR 0024).
-			if f.Type == schema.Relation && !schema.MatchesFilter(target.Data, f.Filter) {
-				problems = append(problems, schema.FieldError{Field: name, Message: "must name a " + to + " record that matches the filter"})
-				break
-			}
-		}
+	broken, err := s.refProblems(ctx, coll, data)
+	if err != nil {
+		return err
 	}
+	problems = append(problems, broken...)
 	if len(problems) > 0 {
 		slices.SortFunc(problems, func(a, b schema.FieldError) int { return strings.Compare(a.Field, b.Field) })
 		return &ValidationError{Errors: problems}
 	}
 	return nil
+}
+
+// refProblems checks every reference in data: it names a record that exists and is not in the
+// trash, an image where an image is shown, and one that meets the filter (ADR 0060).
+func (s *Service) refProblems(ctx context.Context, coll schema.Collection, data map[string]any) ([]schema.FieldError, error) {
+	var problems []schema.FieldError
+	for _, ref := range coll.Refs(data) {
+		to := ref.Def.Target()
+		for _, id := range ref.IDs {
+			target, err := s.active(ctx, to, id)
+			if err != nil && !errors.Is(err, ErrNotFound) {
+				return nil, err
+			}
+			var message string
+			mime, _ := target.Data["mime"].(string)
+			switch {
+			case err != nil:
+				message = "must name an existing " + to + " record"
+			case ref.Def.Type == schema.Image && !strings.HasPrefix(mime, "image/"):
+				message = "must name an image media record"
+			// A filtered relation accepts only records that meet its filter (ADR 0024).
+			case ref.Def.Type == schema.Relation && !schema.MatchesFilter(target.Data, ref.Def.Filter):
+				message = "must name a " + to + " record that matches the filter"
+			default:
+				continue
+			}
+			problems = append(problems, schema.FieldError{Field: ref.Field, Message: ref.Where() + message})
+			break
+		}
+	}
+	return problems, nil
 }
 
 // Delete removes a record unless another record names it through a relation. A record that
@@ -517,33 +525,31 @@ func (s *Service) Usage(ctx context.Context, typ, id string) ([]Reference, error
 	var out []Reference
 	for _, cname := range slices.Sorted(maps.Keys(s.model.Collections)) {
 		coll := s.model.Collections[cname]
-		var recs []Record
-		for _, fname := range slices.Sorted(maps.Keys(coll.Fields)) {
-			f := coll.Fields[fname]
-			isRel := (f.Type == schema.Relation || f.IsMediaRef()) && f.Target() == typ
-			isMediaScan := typ == schema.MediaType && (f.Type == schema.RichText || f.Type == schema.Group || f.Type == schema.Blocks)
-			if !isRel && !isMediaScan {
+		if !coll.CanRefer(typ) {
+			continue
+		}
+		recs, err := s.repo.List(ctx, cname)
+		if err != nil {
+			return nil, err
+		}
+		for _, rec := range recs {
+			if cname == typ && rec.ID == id {
 				continue
 			}
-			if recs == nil {
-				var err error
-				if recs, err = s.repo.List(ctx, cname); err != nil {
-					return nil, err
-				}
-			}
-			for _, rec := range recs {
-				if cname == typ && rec.ID == id {
-					continue
-				}
-				for _, data := range versions(rec) {
-					if (isRel && refersTo(data[fname], id)) || (isMediaScan && slices.Contains(fieldMediaIDs(f, data[fname]), id)) {
-						out = append(out, Reference{Type: cname, ID: rec.ID, Field: fname})
-						break
+			used := map[string]bool{}
+			for _, data := range versions(rec) {
+				for _, ref := range coll.Refs(data) {
+					if ref.Def.Target() == typ && slices.Contains(ref.IDs, id) && !used[ref.Field] {
+						used[ref.Field] = true
+						out = append(out, Reference{Type: cname, ID: rec.ID, Field: ref.Field})
 					}
 				}
 			}
 		}
 	}
+	slices.SortFunc(out, func(a, b Reference) int {
+		return cmp.Or(strings.Compare(a.Type, b.Type), strings.Compare(a.Field, b.Field), strings.Compare(a.ID, b.ID))
+	})
 	return out, nil
 }
 
@@ -564,79 +570,6 @@ func (s *Service) checkDeleteBlockers(ctx context.Context, typ, id string) error
 		return err
 	}
 	return &ReferencedError{Type: refs[0].Type, ID: refs[0].ID, Field: refs[0].Field}
-}
-
-// fieldMediaIDs collects media record IDs referenced by richtext fields, including those nested
-// inside group and blocks entries.
-func fieldMediaIDs(f schema.Field, v any) []string {
-	switch f.Type {
-	case schema.RichText:
-		return richtext.MediaIDs(v)
-	case schema.Group:
-		return entryMediaIDs(f.Fields, v)
-	case schema.Blocks:
-		items, _ := v.([]any)
-		var out []string
-		for _, item := range items {
-			m, ok := item.(map[string]any)
-			if !ok {
-				continue
-			}
-			bt, _ := m["type"].(string)
-			b, ok := f.Blocks[bt]
-			if !ok {
-				continue
-			}
-			for name, sf := range b.Fields {
-				if sf.Type == schema.RichText {
-					out = append(out, richtext.MediaIDs(m[name])...)
-				}
-			}
-		}
-		return out
-	}
-	return nil
-}
-
-func entryMediaIDs(fields map[string]schema.Field, v any) []string {
-	items, _ := v.([]any)
-	var out []string
-	for _, item := range items {
-		m, ok := item.(map[string]any)
-		if !ok {
-			continue
-		}
-		for name, sf := range fields {
-			if sf.Type == schema.RichText {
-				out = append(out, richtext.MediaIDs(m[name])...)
-			}
-		}
-	}
-	return out
-}
-
-// relationIDs returns the IDs a relation value names, for a single reference or a list.
-func relationIDs(v any) []string {
-	switch x := v.(type) {
-	case string:
-		return []string{x}
-	case []string:
-		return x
-	case []any:
-		out := make([]string, 0, len(x))
-		for _, e := range x {
-			if s, ok := e.(string); ok {
-				out = append(out, s)
-			}
-		}
-		return out
-	}
-	return nil
-}
-
-// refersTo reports whether a relation value names the record ID.
-func refersTo(v any, id string) bool {
-	return slices.Contains(relationIDs(v), id)
 }
 
 // checkParentChain refuses a parent that would make the term its own ancestor. The walk

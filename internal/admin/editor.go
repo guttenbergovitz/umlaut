@@ -43,6 +43,9 @@ type editorField struct {
 	Multiple  bool
 	ReadOnly  bool
 	Errors    []string
+	// Ref is set for a sub-field that names records; Relation is its picker.
+	Ref      *schema.Field
+	Relation *relationView
 }
 
 // translationLink leads to the translation form of one locale.
@@ -155,7 +158,7 @@ func (h *handler) newRecordForm(w http.ResponseWriter, r *http.Request) {
 	}
 	v := newEditorView(t.coll, t.rules, "New "+typ, "/admin/"+typ+"/new", s.csrf, raw, verr)
 	v.setStructured(t.coll, t.rules, entries, verr, "/admin/"+typ+"/new/edit")
-	rels, relErr := h.formRelations(r.Context(), s, t, nil, sourceData, nil, verr)
+	rels, relErr := h.formRelations(r.Context(), s, t, &v, nil, sourceData, nil, verr)
 	if relErr != nil {
 		h.fail(w, r, typ, relErr)
 		return
@@ -215,7 +218,7 @@ func (h *handler) saveNew(w http.ResponseWriter, r *http.Request, fragment bool)
 		}
 		v := newEditorView(t.coll, t.rules, "New "+typ, newPath, s.csrf, raw, verr)
 		v.setStructured(t.coll, t.rules, formEntries(r.PostForm, t.coll, t.rules, nil), verr, "/admin/"+typ+"/new/edit")
-		rels, relErr := h.formRelations(r.Context(), s, t, r.PostForm, data, nil, verr)
+		rels, relErr := h.formRelations(r.Context(), s, t, &v, r.PostForm, data, nil, verr)
 		if relErr != nil {
 			h.fail(w, r, typ, relErr)
 			return
@@ -265,7 +268,7 @@ func (h *handler) recordForm(w http.ResponseWriter, r *http.Request) {
 	}
 	v := newEditorView(t.coll, t.rules, label(t.coll, rec, t.rules), "/admin/"+typ+"/"+id, s.csrf, recordValues(t.coll, rec), nil)
 	v.setStructured(t.coll, t.rules, storedEntries(t.coll, t.rules, rec.Data), nil, "/admin/"+typ+"/"+id+"/edit")
-	rels, relErr := h.formRelations(r.Context(), s, t, nil, rec.Data, rec.Data, nil)
+	rels, relErr := h.formRelations(r.Context(), s, t, &v, nil, rec.Data, rec.Data, nil)
 	if relErr != nil {
 		h.fail(w, r, typ, relErr)
 		return
@@ -336,7 +339,7 @@ func (h *handler) saveRecord(w http.ResponseWriter, r *http.Request, typ, id str
 		}
 		v := newEditorView(t.coll, t.rules, label(t.coll, rec, t.rules), formPath, s.csrf, raw, verr)
 		v.setStructured(t.coll, t.rules, formEntries(r.PostForm, t.coll, t.rules, &rec), verr, "/admin/"+typ+"/"+id+"/edit")
-		rels, relErr := h.formRelations(r.Context(), s, t, r.PostForm, submitted, rec.Data, verr)
+		rels, relErr := h.formRelations(r.Context(), s, t, &v, r.PostForm, submitted, rec.Data, verr)
 		if relErr != nil {
 			h.fail(w, r, typ, relErr)
 			return

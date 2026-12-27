@@ -55,7 +55,7 @@ collections:
 	}
 
 	// Media records are made by upload, so put one straight into the store.
-	pic, err := repo.Insert(ctx, content.Record{ID: "pic", Type: "media", Data: map[string]any{"title": "p"}})
+	pic, err := repo.Insert(ctx, content.Record{ID: "pic", Type: "media", Data: map[string]any{"title": "p", "mime": "image/png"}})
 	if err != nil {
 		t.Fatal(err)
 	}

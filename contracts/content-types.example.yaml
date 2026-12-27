@@ -47,6 +47,25 @@ collections:
       url_name:
         type: slug
         max_length: 80
+      # A section may hold pictures, files and chosen records (ADR 0060).
+      sections:
+        type: blocks
+        repeatable: true
+        blocks:
+          hero:
+            label: Hero
+            fields:
+              heading:
+                type: text
+                required: true
+              picture:
+                type: image
+              attachment:
+                type: file
+              people:
+                type: relation
+                to: authors
+                multiple: true
     access_patterns:
       - name: by_status
         equal: [status]

@@ -54,7 +54,7 @@ func TestGroup_LoadRules(t *testing.T) {
 		"group without fields":    "collections:\n  a:\n    fields:\n      g: {type: group, repeatable: true}\n",
 		"group not repeatable":    "collections:\n  a:\n    fields:\n      g: {type: group, fields: {n: {type: text}}}\n",
 		"nested group":            "collections:\n  a:\n    fields:\n      g: {type: group, repeatable: true, fields: {h: {type: group, repeatable: true, fields: {n: {type: text}}}}}\n",
-		"relation inside group":   "collections:\n  a:\n    fields:\n      g: {type: group, repeatable: true, fields: {r: {type: relation, to: a}}}\n",
+		"relation without target": "collections:\n  a:\n    fields:\n      g: {type: group, repeatable: true, fields: {r: {type: relation}}}\n",
 		"slug inside group":       "collections:\n  a:\n    fields:\n      g: {type: group, repeatable: true, fields: {s: {type: slug}}}\n",
 		"repeatable inside group": "collections:\n  a:\n    fields:\n      g: {type: group, repeatable: true, fields: {n: {type: text, repeatable: true}}}\n",
 	}

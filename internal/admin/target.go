@@ -67,21 +67,24 @@ func (h *handler) loadTarget(ctx context.Context, s session, typ string, act ide
 func (h *handler) lockUnreadableRelations(ctx context.Context, s session, coll schema.Collection, rules map[string]identity.FieldRule) (map[string]identity.FieldRule, error) {
 	out, cloned := rules, false
 	for name, f := range coll.Fields {
-		if (f.Type != schema.Relation && !f.IsMediaRef()) || rules[name] == identity.FieldHidden {
+		if rules[name] == identity.FieldHidden {
 			continue
 		}
-		to := f.Target()
-		scope, err := h.accounts.Scope(ctx, s.user, to, identity.ActionRead)
-		if err != nil {
-			return nil, fmt.Errorf("scope of %s: %w", to, err)
+		// A section with one reference the viewer cannot read is read-only as a whole (ADR 0060).
+		for _, to := range f.Targets() {
+			scope, err := h.accounts.Scope(ctx, s.user, to, identity.ActionRead)
+			if err != nil {
+				return nil, fmt.Errorf("scope of %s: %w", to, err)
+			}
+			if scope != identity.ScopeNone {
+				continue
+			}
+			if !cloned {
+				out, cloned = maps.Clone(rules), true
+			}
+			out[name] = identity.FieldReadOnly
+			break
 		}
-		if scope != identity.ScopeNone {
-			continue
-		}
-		if !cloned {
-			out, cloned = maps.Clone(rules), true
-		}
-		out[name] = identity.FieldReadOnly
 	}
 	return out, nil
 }
