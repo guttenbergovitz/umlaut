@@ -14,6 +14,8 @@ import (
 
 // dashRow is one content type on the dashboard, counted the way its list counts for the viewer.
 type dashRow struct {
+	Name      string
+	Singleton bool
 	Type      string
 	Total     int
 	Published int
@@ -88,20 +90,20 @@ func (h *handler) dashRow(ctx context.Context, s session, typ string) (dashRow, 
 	var recent []recentChange
 	for _, rec := range c.Recent {
 		recent = append(recent, recentChange{
-			Type: typ, Title: label(t.coll, rec, t.rules), Href: "/admin/" + typ + "/" + rec.ID,
+			Type: h.typeName(typ), Title: label(t.coll, rec, t.rules), Href: "/admin/" + typ + "/" + rec.ID,
 			By: rec.UpdatedBy, At: *rec.UpdatedAt,
 		})
 	}
 	var waiting []recentChange
 	for _, rec := range c.Waiting {
 		waiting = append(waiting, recentChange{
-			Type: typ, Title: label(t.coll, rec, t.rules), Href: "/admin/" + typ + "/" + rec.ID,
+			Type: h.typeName(typ), Title: label(t.coll, rec, t.rules), Href: "/admin/" + typ + "/" + rec.ID,
 			By: strings.Join(rec.Review.RequestedBy, ", "), At: rec.Review.At,
 		})
 	}
 	return dashRow{
 		Recent: recent, Waiting: waiting,
-		Type: typ, Total: c.Total, Published: c.Published, Draft: c.Draft,
+		Type: typ, Name: h.typeName(typ), Singleton: t.coll.Singleton, Total: c.Total, Published: c.Published, Draft: c.Draft,
 		List: "/admin/" + typ, New: "/admin/" + typ + "/new", CanCreate: canCreate,
 	}, true, nil
 }

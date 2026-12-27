@@ -149,6 +149,8 @@ type Collection struct {
 	Fields map[string]Field `yaml:"fields"`
 	// Order lists the fields as the model file writes them; see FieldNames.
 	Order []string `yaml:"-"`
+	// Source is the collection as the model file writes it; empty for a built-in one.
+	Source string `yaml:"-"`
 	// Taxonomy marks a vocabulary of terms that content refers to (ADR 0015).
 	Taxonomy bool `yaml:"taxonomy"`
 	// Hierarchical taxonomies form trees: each term has at most one parent term, and
@@ -209,11 +211,13 @@ func Load(data []byte) (*Model, error) {
 		return nil, fmt.Errorf("collection %q: the name is reserved for the built-in media type (ADR 0049)", MediaType)
 	}
 	nodes := fieldNodes(data)
+	sources := Definitions(data, "collections")
 	// Names are visited in order so that the same bad model always reports the same first error.
 	for _, cname := range slices.Sorted(maps.Keys(model.Collections)) {
 		c := model.Collections[cname]
 		node := nodes[cname]
 		c.Order = keepOrder(c.Fields, &node)
+		c.Source = sources[cname]
 		model.Collections[cname] = c
 		if c.SEO {
 			if err := applySEOPreset(cname, &c); err != nil {

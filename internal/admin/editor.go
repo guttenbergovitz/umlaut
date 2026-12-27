@@ -218,7 +218,7 @@ func (h *handler) newRecordForm(w http.ResponseWriter, r *http.Request) {
 	} else {
 		raw = defaultValues(t.coll)
 	}
-	v := newEditorView(t.coll, t.rules, "New "+typ, "/admin/"+typ+"/new", s.csrf, raw, verr)
+	v := newEditorView(t.coll, t.rules, "New: "+h.typeName(typ), "/admin/"+typ+"/new", s.csrf, raw, verr)
 	v.setStructured(t.coll, t.rules, entries, verr, "/admin/"+typ+"/new/edit")
 	rels, relErr := h.formRelations(r.Context(), s, t, &v, sourceData, nil, verr)
 	if relErr != nil {
@@ -287,7 +287,7 @@ func (h *handler) saveNew(w http.ResponseWriter, r *http.Request, fragment bool)
 		if fragment {
 			newPath = "/admin/" + typ + "/drawer/new"
 		}
-		v := newEditorView(t.coll, t.rules, "New "+typ, newPath, s.csrf, raw, verr)
+		v := newEditorView(t.coll, t.rules, "New: "+h.typeName(typ), newPath, s.csrf, raw, verr)
 		v.setStructured(t.coll, t.rules, formEntries(r.PostForm, t.coll, t.rules, nil), verr, "/admin/"+typ+"/new/edit")
 		rels, relErr := h.formRelations(r.Context(), s, t, &v, data, nil, verr)
 		if relErr != nil {

@@ -29,59 +29,90 @@ templ usersControls(v usersView) {
 }
 
 templ usersList(v usersView) {
-	@ui.DataTable(ui.TableProps{Class: "ui-table list", Headers: []string{"Login", "Name", "E-mail", "Role", "Status", "Actions"}, Body: userRows(v)})
+	@ui.DataTable(ui.TableProps{Class: "ui-table list", Headers: []string{"Login", "Name", "E-mail", "Role", "Status"}, Body: userRows(v)})
 }
 
+// The list only tells; what can be changed is on the account's own page.
 templ userRows(v usersView) {
 	for _, row := range v.Rows {
 		<tr>
-			<td>{ row.Login }</td>
+			<td><a href={ templ.SafeURL("/admin/users/" + row.ID + "/account") }>{ row.Login }</a></td>
 			<td>{ row.Name }</td>
+			<td>{ row.Email }</td>
+			<td>{ v.roleName(row.Role) }</td>
 			<td>
-				<form method="post" action={ templ.SafeURL("/admin/users/" + row.ID + "/email") } class="inline-form">
-					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
-					<input class="ui-input" type="email" id={ "email-" + row.ID } name="email" aria-label={ "E-mail of " + row.Login } value={ row.Email }/>
-					@ui.Button(ui.ButtonProps{Label: "Save e-mail", Variant: ui.ButtonSecondary, Submit: true})
-				</form>
-			</td>
-			<td>
-				<form method="post" action={ templ.SafeURL("/admin/users/" + row.ID + "/role") } class="inline-form">
-					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
-					<select class="ui-select" name="role" aria-label={ "Role of " + row.Login }>
-						for _, role := range v.Roles {
-							<option value={ role.Slug } selected?={ role.Slug == row.Role }>{ role.Name }</option>
-						}
-					</select>
-					@ui.Button(ui.ButtonProps{Label: "Save role", Variant: ui.ButtonSecondary, Submit: true})
-				</form>
-			</td>
-			<td>
-				if row.Active {
-					@ui.Badge(ui.BadgeProps{Label: "Active", Tone: ui.Success})
-					<form method="post" action={ templ.SafeURL("/admin/users/" + row.ID + "/status") } class="inline-form">
-						<input type="hidden" name="csrf_token" value={ v.CSRF }/>
-						<input type="hidden" name="status" value="disabled"/>
-						@ui.Button(ui.ButtonProps{Label: "Disable", Variant: ui.ButtonSecondary, Submit: true})
-					</form>
-				} else {
-					@ui.Badge(ui.BadgeProps{Label: "Disabled", Tone: ui.Danger})
-					<form method="post" action={ templ.SafeURL("/admin/users/" + row.ID + "/status") } class="inline-form">
-						<input type="hidden" name="csrf_token" value={ v.CSRF }/>
-						<input type="hidden" name="status" value="active"/>
-						@ui.Button(ui.ButtonProps{Label: "Enable", Variant: ui.ButtonSecondary, Submit: true})
-					</form>
-				}
-			</td>
-			<td>
-				<form method="post" action={ templ.SafeURL("/admin/users/" + row.ID + "/password") } class="inline-form">
-					<input type="hidden" name="csrf_token" value={ v.CSRF }/>
-					@ui.TextField(ui.TextFieldProps{ID: "pw-" + row.ID, Caption: "New password", Type: "password"})
-					@ui.Button(ui.ButtonProps{Label: "Set password", Variant: ui.ButtonSecondary, Submit: true})
-				</form>
-				<a href={ templ.SafeURL("/admin/users/" + row.ID + "/tokens") }>Tokens</a>
+				@userStatus(row)
 			</td>
 		</tr>
 	}
+}
+
+templ userStatus(row userRow) {
+	if row.Active {
+		@ui.Badge(ui.BadgeProps{Label: "Active", Tone: ui.Success})
+	} else {
+		@ui.Badge(ui.BadgeProps{Label: "Disabled", Tone: ui.Danger})
+	}
+}
+
+templ userBody(v usersView) {
+	<h1>{ v.Account.Login }</h1>
+	if v.Alert != "" {
+		@ui.Alert(ui.AlertProps{Message: v.Alert})
+	}
+	@ui.Panel(ui.PanelProps{ID: "user-email", Title: "E-mail", Body: userEmailForm(v)})
+	@ui.Panel(ui.PanelProps{ID: "user-role", Title: "Role", Body: userRoleForm(v)})
+	@ui.Panel(ui.PanelProps{ID: "user-password", Title: "Password", Body: userPasswordForm(v)})
+	@ui.Panel(ui.PanelProps{ID: "user-access", Title: "Access", Body: userAccess(v)})
+	@ui.Button(ui.ButtonProps{Label: "Back to users", Variant: ui.ButtonSecondary, Href: "/admin/users"})
+}
+
+templ userEmailForm(v usersView) {
+	<form method="post" action={ templ.SafeURL("/admin/users/" + v.Account.ID + "/email") }>
+		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		@ui.TextField(ui.TextFieldProps{ID: "email", Caption: "E-mail", Type: "email", Value: v.Account.Email, Help: "Used to reset a forgotten password and to match a single sign-on."})
+		@ui.Button(ui.ButtonProps{Label: "Save e-mail", Variant: ui.ButtonSecondary, Submit: true})
+	</form>
+}
+
+templ userRoleForm(v usersView) {
+	<form method="post" action={ templ.SafeURL("/admin/users/" + v.Account.ID + "/role") }>
+		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		<div class="field">
+			<label class="field-label" for="role">Role</label>
+			<select class="ui-select" id="role" name="role">
+				for _, role := range v.Roles {
+					<option value={ role.Slug } selected?={ role.Slug == v.Account.Role }>{ role.Name }</option>
+				}
+			</select>
+		</div>
+		@ui.Button(ui.ButtonProps{Label: "Save role", Variant: ui.ButtonSecondary, Submit: true})
+	</form>
+}
+
+templ userPasswordForm(v usersView) {
+	<form method="post" action={ templ.SafeURL("/admin/users/" + v.Account.ID + "/password") }>
+		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		@ui.TextField(ui.TextFieldProps{ID: "password", Caption: "New password", Type: "password", Required: true, Help: "Setting it signs the account out everywhere and ends its tokens."})
+		@ui.Button(ui.ButtonProps{Label: "Set password", Variant: ui.ButtonSecondary, Submit: true})
+	</form>
+}
+
+templ userAccess(v usersView) {
+	<p>
+		@userStatus(v.Account)
+	</p>
+	<form method="post" action={ templ.SafeURL("/admin/users/" + v.Account.ID + "/status") }>
+		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+		if v.Account.Active {
+			<input type="hidden" name="status" value="disabled"/>
+			@ui.Button(ui.ButtonProps{Label: "Disable account", Variant: ui.ButtonDanger, Submit: true})
+		} else {
+			<input type="hidden" name="status" value="active"/>
+			@ui.Button(ui.ButtonProps{Label: "Enable account", Variant: ui.ButtonSecondary, Submit: true})
+		}
+	</form>
+	@ui.Button(ui.ButtonProps{Label: "API tokens", Variant: ui.ButtonSecondary, Href: "/admin/users/" + v.Account.ID + "/tokens"})
 }
 
 templ tokensBody(v tokensView) {
@@ -90,7 +121,7 @@ templ tokensBody(v tokensView) {
 
 templ tokensTable(v tokensView) {
 	@ui.DataTable(ui.TableProps{Class: "ui-table", Headers: []string{"Token", "Issued", "State", ""}, Body: tokenRows(v)})
-	@ui.Button(ui.ButtonProps{Label: "Back to users", Variant: ui.ButtonSecondary, Href: "/admin/users"})
+	@ui.Button(ui.ButtonProps{Label: "Back to the account", Variant: ui.ButtonSecondary, Href: v.Account})
 }
 
 templ tokenRows(v tokensView) {

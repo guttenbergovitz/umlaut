@@ -156,3 +156,25 @@
   .editor-grid[data-rail-collapsed='true'] .editor-rail-toggle { display: flex; width: max-content; margin-left: auto; }
   .editor-grid[data-rail-collapsed='true'] .editor-rail:has([aria-invalid='true']) { display: flex; }
 }
+
+/* Where else to go from a record: rows of one menu, set off from the buttons that change it. */
+.record-links { display: grid; gap: 2px; border-top: 1px solid var(--border); padding-top: var(--space-small); }
+.record-links__item { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 10px; border-radius: var(--radius-control); font-size: 14px; text-decoration: none; color: var(--text); }
+.record-links__item:hover, .record-links__item:focus-visible { background: var(--surface-muted); color: var(--text-strong); }
+.record-links__item .icon { width: 17px; height: 17px; flex: none; }
+/* A name that opens its own page has to look like it does. */
+.ui-table.list td a { color: var(--text-strong); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.panel + .button { margin-top: var(--space-medium); }
+
+.configured { margin: var(--space-medium); }
+.configured > summary { display: inline-flex; list-style: none; cursor: pointer; }
+.configured > summary::-webkit-details-marker { display: none; }
+.configured > .api-json { margin-top: var(--space-small); max-height: 60vh; }
+/* On a phone the menu reads as a menu, and while it is open it is the screen. */
+@media (max-width: 800px) {
+  .admin-navigation-toggle::after { content: '☰'; margin-left: 10px; }
+  .admin-navigation[open] > .admin-navigation-toggle::after { content: '✕'; }
+  .admin-navigation[open] { max-height: calc(100dvh - 90px); }
+}
+.form-definition > p { margin: var(--space-small) 0; }
+.form-definition > .configured { margin-inline: 0; }

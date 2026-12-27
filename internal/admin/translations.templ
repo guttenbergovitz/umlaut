@@ -3,10 +3,12 @@ package admin
 import "github.com/guttenbergovitz/umlaut/internal/ui"
 
 templ translationBody(v translationView) {
-	<a class="back-link" href={ templ.SafeURL(v.RecordHref) }>Back to the record</a>
 	<div class="page-header">
 		<div class="page-heading">
 			<h1>{ v.Form.Heading }</h1>
+		</div>
+		<div class="page-actions">
+			@ui.Button(ui.ButtonProps{Label: "Back to the record", Variant: ui.ButtonSecondary, Href: v.RecordHref})
 		</div>
 	</div>
 	if v.SiteHref != "" {
