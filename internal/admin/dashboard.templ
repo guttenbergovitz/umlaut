@@ -16,6 +16,7 @@ templ dashboardBody(v dashboardView) {
 	<div class="dashboard-workbench">
 		<div class="dashboard-main ui-stack">
 			@dashboardAttention(v.Rows)
+			@dashboardRecent(v.Recent)
 		</div>
 		<div class="dashboard-aside">
 			@dashboardCollections(v.Rows)
@@ -61,6 +62,32 @@ templ dashboardAttention(rows []dashRow) {
 			</ul>
 		} else {
 			<p class="field-note">All collection entries are published and up to date.</p>
+		}
+	</section>
+}
+
+// dashboardRecent lists the latest changes across the types the viewer reads (ADR 0064).
+templ dashboardRecent(changes []recentChange) {
+	<section class="ui-box dashboard-panel">
+		<div class="dashboard-panel__header"><h2>Recent changes</h2></div>
+		if len(changes) == 0 {
+			<p class="field-note">Nothing has changed yet.</p>
+		} else {
+			<ul class="dashboard-type-list">
+				for _, c := range changes {
+					<li class="dashboard-type-row">
+						<a class="dashboard-type-row__link" href={ templ.SafeURL(c.Href) }>
+							<strong>{ c.Title }</strong>
+							<span class="dashboard-type-row__counts">
+								{ c.Type } · { c.At.UTC().Format("2006-01-02 15:04 UTC") }
+								if c.By != "" {
+									· { c.By }
+								}
+							</span>
+						</a>
+					</li>
+				}
+			</ul>
 		}
 	</section>
 }

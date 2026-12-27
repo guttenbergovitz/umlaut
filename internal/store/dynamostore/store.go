@@ -191,6 +191,12 @@ func (s *Store) item(rec content.Record) (map[string]types.AttributeValue, error
 	if rec.LastPublishedAt != nil {
 		out["last_published_at"] = sval(rec.LastPublishedAt.UTC().Format(time.RFC3339Nano))
 	}
+	if rec.UpdatedAt != nil {
+		out["updated_at"] = sval(rec.UpdatedAt.UTC().Format(time.RFC3339Nano))
+	}
+	if rec.UpdatedBy != "" {
+		out["updated_by"] = sval(rec.UpdatedBy)
+	}
 	if rec.DeletedAt != nil {
 		out["deleted_at"] = sval(rec.DeletedAt.UTC().Format(time.RFC3339Nano))
 	}
@@ -575,6 +581,8 @@ func decode(it map[string]types.AttributeValue, typ string) (content.Record, err
 		FirstPublishedAt: parseAttrTime(it, "first_published_at"),
 		LastPublishedAt:  parseAttrTime(it, "last_published_at"),
 		DeletedAt:        parseAttrTime(it, "deleted_at"),
+		UpdatedAt:        parseAttrTime(it, "updated_at"),
+		UpdatedBy:        attrS(it, "updated_by"),
 	}
 	if b, ok := it["published"].(*types.AttributeValueMemberBOOL); ok {
 		rec.Published = b.Value

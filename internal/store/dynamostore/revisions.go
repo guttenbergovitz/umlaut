@@ -134,6 +134,7 @@ func (s *Store) nextSeq(ctx context.Context, typ, id string) (int, error) {
 // create stores a new record with its first revision, in one transaction. A singleton type also takes its
 // marker, which is what makes a second singleton record impossible.
 func (s *Store) create(ctx context.Context, rec content.Record, singleton bool) (content.Record, error) {
+	content.Stamp(ctx, &rec)
 	if _, ok := s.model.Collections[rec.Type]; !ok {
 		return content.Record{}, content.ErrUnknownType
 	}
@@ -214,6 +215,7 @@ func (s *Store) InsertSingleton(ctx context.Context, rec content.Record) (conten
 // Update replaces a record and appends a revision. The record write is conditional on its published flag as
 // it was read, so a concurrent publish is not lost: the update reads again and retries.
 func (s *Store) Update(ctx context.Context, rec content.Record) error {
+	content.Stamp(ctx, &rec)
 	if _, ok := s.model.Collections[rec.Type]; !ok {
 		return content.ErrUnknownType
 	}
