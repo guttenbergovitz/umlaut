@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.34.1
 
 - **Fixed:** the Users page offered no built-in roles, so an administrator, editor or viewer could not be
   chosen there. A new account is now preselected as editor.
