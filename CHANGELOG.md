@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.31.1
 
 - Inside blocks and groups the panel shows labels and help, in the order the model writes them; blocks,
   image, file and relation fields show their labels too. A new block entry starts as the first block written,
