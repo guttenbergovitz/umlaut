@@ -1,0 +1,14 @@
+.git
+.beads
+.agents
+.claude
+.codex
+.cursor
+bin
+e2e
+site
+documentation
+deploy/dist
+internal/ui/frontend/node_modules
+*.db
+*.db-*
