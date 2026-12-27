@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.35.1
 
 - **Fixed:** on a phone a field that took the focus could end up under the fixed Save bar.
 
