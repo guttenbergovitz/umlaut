@@ -71,6 +71,7 @@ var richButtons = []struct{ Action, Label, Title string }{
 	{"link", "Link", "Link"},
 	{"image", "Image", "Image"},
 	{"table", "Table", "Table"},
+	{"video", "Video", "YouTube or Vimeo video"},
 }
 
 // tableButtons act on the table the cursor is in; the editor shows them only there.

@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.38.0
+
+- Rich text holds YouTube and Vimeo videos. The server asks the provider once for the title and picture;
+  no provider HTML is stored, and no player is loaded in the editor.
+
 ## v0.37.0
 
 - Rich text holds tables, with header rows and columns and a caption. Merged cells are not offered.

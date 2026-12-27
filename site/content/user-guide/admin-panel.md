@@ -37,6 +37,9 @@ empty.
 columns, turns header rows and columns on and off, and holds the caption. **Tab** moves to the next cell. In
 pasted tables, headings and lists inside cells become plain paragraphs and merged cells are split.
 
+**Video** asks for a YouTube or Vimeo link and puts the video in the text with its picture and title. The server
+needs to reach the provider for those; without it the video is added by its link alone.
+
 Fields a record cannot be saved without are marked **(required)**. When a save is refused, the list at the top
 links to each field, and its section is open with the message at the field.
 

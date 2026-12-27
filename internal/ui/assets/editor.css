@@ -106,3 +106,6 @@
 .editor-tabs > [role=tablist][hidden] { display: none; }
 .editor-tabs > [role=tablist] button { color: inherit; background: none; border: 0; border-bottom: 2px solid transparent; padding: var(--space-small); cursor: pointer; }
 .editor-tabs > [role=tablist] button[aria-selected='true'] { border-bottom-color: var(--accent-action); }
+
+/* Pictures in rich text, video cards among them, never widen the editor. */
+.rich-content figure img { display: block; max-width: 100%; height: auto; }

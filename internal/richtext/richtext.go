@@ -197,6 +197,8 @@ func validateBlock(v any, path string) error {
 		return validateImage(node, path)
 	case "table":
 		return validateTable(node, path)
+	case "embed":
+		return validateEmbed(node, path)
 	default:
 		return fmt.Errorf("%s.type: unsupported block %q", path, t)
 	}
@@ -465,6 +467,8 @@ func renderBlocks(b *strings.Builder, nodes []any) {
 			b.WriteString("</blockquote>")
 		case "table":
 			renderTable(b, node)
+		case "embed":
+			renderEmbed(b, node)
 		case "image":
 			attrs, _ := node["attrs"].(map[string]any)
 			mediaID, _ := attrs["media"].(string)

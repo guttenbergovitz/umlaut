@@ -38,10 +38,16 @@ required fields apply only when it is filled in.
 
 ## Rich text
 
-A document of paragraphs, headings (levels 2 to 4), lists, quotes, links, images from the media library and
-tables. A table has 1 to 100 rows of 1 to 20 cells, all rows equally wide, with an optional caption. Cells
-hold paragraphs; they are not merged, and a table cannot hold another table. The API returns the document as
+A document of paragraphs, headings (levels 2 to 4), lists, quotes, links, images from the media library,
+tables and YouTube or Vimeo videos. A table has 1 to 100 rows of 1 to 20 cells, all rows equally wide, with an
+optional caption. Cells hold paragraphs; they are not merged, and a table cannot hold another table. The API returns the document as
 JSON, so a site that shows it handles the `table`, `tableRow`, `tableHeader` and `tableCell` nodes.
+
+A video is an `embed` node with `provider` (`youtube` or `vimeo`), `id`, for unlisted Vimeo videos `hash`, and
+the `title` and `thumbnail` the provider gave. No provider HTML is stored. A site shows the picture as a link and,
+if it wants a player, swaps one in on click: `https://www.youtube-nocookie.com/embed/{id}` or
+`https://player.vimeo.com/video/{id}?h={hash}`. The pictures are served by the provider, so a reader's browser
+contacts it; say so in the site's privacy notice.
 
 ## Layout in the panel
 
@@ -49,6 +55,8 @@ JSON, so a site that shows it handles the `table`, `tableRow`, `tableHeader` and
 `placement: sidebar` puts it beside the form and `tab: Name` puts it on a tab. Fields without a tab are on a
 first tab, "Content". Layout does not change stored data or the API.
 
-Under [ADR 0053](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0053-scope-trim-and-no-embedded-bbolt-cache.md),
-niche types such as `table`, `video`, and geocoded `location` are out of scope unless a concrete need
-justifies a separate ADR.
+There are no `video`, `location` or JSON field types
+([ADR 0053](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0053-scope-trim-and-no-embedded-bbolt-cache.md)).
+A `table` field is planned
+([ADR 0062](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0062-tables-and-embeds-back-in-scope.md));
+tables and videos are available inside rich text.
