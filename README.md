@@ -65,13 +65,23 @@ read -s NEW_PASSWORD && printf '%s\n' "$NEW_PASSWORD" | bin/umlaut admin reset-p
 ## Status
 
 umlaut is pre-1.0. The API and the content model may still change. The current stage and the progress of
-each area are in the [roadmap](https://guttenbergovitz.github.io/umlaut/roadmap/). At this point 63 of 112
+each area are in the [roadmap](https://guttenbergovitz.github.io/umlaut/roadmap/). At this point 88 of 124
 features in the parity list are done (`site/data/progress.yaml`). The latest tagged release is v0.30.0; see
 [CHANGELOG.md](CHANGELOG.md).
 
+## Try it in containers
+
+```sh
+task demo:up      # panel on http://localhost:8088/admin/ (demo / demo-password-local), mail on :8025
+task demo:prune   # remove it all
+```
+
+It runs on LocalStack and is for trying out only.
+
 ## Not yet built
 
-AI assistant, MCP server, forms, localisation, rich text, scheduling and the review workflow.
+AI assistant, MCP server, webhooks, scheduling, the review workflow, navigation menus and a deployment
+that has run on AWS.
 See `documentation/product/parity.md`.
 
 ## Quality gates

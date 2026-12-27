@@ -18,8 +18,8 @@ minutes.
 - You run on AWS (or plan to) and like the idea of one isolated installation per AWS account, paying for
   storage and requests rather than idle servers.
 - You need a reliable editorial baseline: drafts kept separate from live content, revision history, restore,
-  role-based permissions with field rules, media cropping, OpenID Connect SSO, and optional TOTP two-factor
-  sign-in.
+  role-based permissions with field rules, media cropping, OpenID Connect SSO, optional TOTP two-factor
+  sign-in, password reset by e-mail, and public forms with an inbox.
 - For local development or self-hosted installs, you appreciate shipping a single Go binary and backing up a
   single SQLite file.
 
@@ -37,8 +37,8 @@ minutes.
 - You need full-text search across every field, or a GraphQL endpoint, out of the box today.
 - Your OpenID Connect provider cannot supply verified e-mail addresses (umlaut links SSO accounts by verified
   address only, as a deliberate security boundary).
-- You need public forms, outbound webhooks, or scheduled publication immediately — each is marked conditional
-  under [ADR 0053](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0053-scope-trim-and-no-embedded-bbolt-cache.md)
+- You need outbound webhooks or scheduled publication immediately. Each is marked conditional under
+  [ADR 0053](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0053-scope-trim-and-no-embedded-bbolt-cache.md)
   and requires its own ADR before implementation.
 
 If umlaut sounds like the trade-off you want, continue to the [introduction](../introduction/) and then
