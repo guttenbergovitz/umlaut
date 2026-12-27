@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.34.1
+
+- **Fixed:** the Users page offered no built-in roles, so an administrator, editor or viewer could not be
+  chosen there. A new account is now preselected as editor.
+- **Fixed:** on a published record, adding, removing, moving or duplicating a section left Save disabled, so
+  the change was lost on leaving. The same happened after a refused save.
+
 ## v0.34.0
 
 - A refused field inside a section shows its message there, the section opens and names the number of errors,

@@ -233,7 +233,8 @@ func (h *handler) renderUsers(w http.ResponseWriter, r *http.Request, status int
 		h.fail(w, r, "", fmt.Errorf("list roles: %w", err))
 		return
 	}
-	v := usersView{Path: "/admin/users", CSRF: s.csrf, Alert: alert, Login: login, Roles: roles}
+	// The built-in roles are not stored; an account may take one of them or a custom one.
+	v := usersView{Path: "/admin/users", CSRF: s.csrf, Alert: alert, Login: login, Roles: append(identity.BuiltinRoles(), roles...)}
 	for _, u := range users {
 		v.Rows = append(v.Rows, userRow{
 			ID:     u.ID,
