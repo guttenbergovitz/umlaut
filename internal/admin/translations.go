@@ -16,7 +16,7 @@ import (
 // translatableKinds are the field types the translation form edits. Slugs, choices, structured
 // fields and references keep their stored translation untouched.
 var translatableKinds = map[schema.FieldType]bool{
-	schema.Text: true, schema.Textarea: true, schema.RichText: true,
+	schema.Text: true, schema.Textarea: true, schema.RichText: true, schema.Table: true,
 	schema.Number: true, schema.Date: true, schema.Datetime: true,
 	schema.Integer: true, schema.Email: true, schema.URL: true,
 }
@@ -85,7 +85,7 @@ func (h *handler) showTranslation(w http.ResponseWriter, r *http.Request, t targ
 		v.SiteHref = "/admin/records/" + rec.ID + "/site-preview?locale=" + url.QueryEscape(locale)
 	}
 	for name, f := range coll.Fields {
-		if f.Type != schema.RichText || rec.Data[name] == nil {
+		if !f.IsDocument() || rec.Data[name] == nil {
 			continue
 		}
 		delete(v.Originals, name)

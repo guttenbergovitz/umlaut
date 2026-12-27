@@ -1,4 +1,5 @@
-import { Editor, Node as TiptapNode } from '@tiptap/core';
+import { Plugin } from '@tiptap/pm/state';
+import { Editor, Extension, Node as TiptapNode } from '@tiptap/core';
 import Link from '@tiptap/extension-link';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import StarterKit from '@tiptap/starter-kit';
@@ -195,6 +196,29 @@ function insertImage(editor) {
   }));
 }
 
+// A table field is a document that holds one table, or nothing.
+const TableDocument = TiptapNode.create({ name: 'doc', topNode: true, content: 'table?' });
+
+// Its header cells are where the model puts them, whatever rows and columns were added or removed.
+const fixedHeaders = (header) => Extension.create({
+  name: 'fixedHeaders',
+  addProseMirrorPlugins() {
+    return [new Plugin({
+      appendTransaction(transactions, _old, state) {
+        if (!transactions.some((tr) => tr.docChanged)) return null;
+        const tr = state.tr;
+        state.doc.forEach((table, tableAt) => table.forEach((row, rowAt, r) => row.forEach((cell, cellAt, c) => {
+          const heads = (r === 0 && (header === 'row' || header === 'both'))
+            || (c === 0 && (header === 'column' || header === 'both'));
+          const want = heads ? 'tableHeader' : 'tableCell';
+          if (cell.type.name !== want) tr.setNodeMarkup(tableAt + rowAt + cellAt + 2, state.schema.nodes[want], cell.attrs);
+        })));
+        return tr.docChanged ? tr : null;
+      },
+    })];
+  },
+});
+
 function parseDoc(raw) {
   if (!raw || !raw.trim()) return { type: 'doc', content: [{ type: 'paragraph' }] };
   try {
@@ -210,6 +234,11 @@ function mountEditor(host) {
   const surface = host.querySelector('[data-richtext-surface]');
   if (!input || !surface) return null;
 
+  const tableOnly = 'tableOnly' in host.dataset;
+  const links = !tableOnly || host.dataset.tableLinks === 'true';
+  const start = parseDoc(input.value);
+  if (tableOnly && !input.value.trim()) start.content = [];
+
   const editor = new Editor({
     element: surface,
     extensions: [
@@ -221,26 +250,25 @@ function mountEditor(host) {
         strike: false,
         underline: false,
         link: false,
+        ...(tableOnly ? { document: false, trailingNode: false } : {}),
       }),
-      UmlautLink.configure({
-        openOnClick: false,
-        isAllowedUri: (url) => validHref(url),
-      }),
-      UmlautImage,
-      UmlautEmbed,
+      ...(links ? [UmlautLink.configure({ openOnClick: false, isAllowedUri: (url) => validHref(url) })] : []),
+      ...(tableOnly ? [TableDocument, fixedHeaders(host.dataset.tableHeader)] : [UmlautImage, UmlautEmbed]),
       UmlautTable.configure({ resizable: false }),
       TableRow,
       plainCell(TableCell),
       plainCell(TableHeader),
     ],
-    content: parseDoc(input.value),
+    content: start,
     // The classes are those of the vendored stylesheet (ADR 0018).
     editorProps: {
       attributes: { class: 'rich-content', 'aria-label': host.dataset.label ?? 'Rich text' },
       transformPastedHTML: flattenCells,
     },
     onUpdate({ editor: instance }) {
-      input.value = JSON.stringify(clean(instance.getJSON()));
+      const doc = instance.getJSON();
+      // A table field without its table is empty, so that "required" applies.
+      input.value = tableOnly && !doc.content?.length ? '' : JSON.stringify(clean(doc));
       input.dispatchEvent(new Event('input', { bubbles: true }));
     },
   });
@@ -257,10 +285,11 @@ function mountEditor(host) {
     event.preventDefault();
     editor.commands.focus();
   });
-  editor.on('transaction', () => {
+  const refresh = () => {
     if (tableBar) {
-      tableBar.hidden = !editor.isActive('table');
-      if (document.activeElement !== caption) caption.value = editor.getAttributes('table').caption ?? '';
+      // A table field has nothing but its table, so its bar and caption show whenever there is one.
+      tableBar.hidden = tableOnly ? !editor.state.doc.childCount : !editor.isActive('table');
+      if (caption && document.activeElement !== caption) caption.value = editor.getAttributes('table').caption ?? '';
     }
     for (const button of host.querySelectorAll('[data-rt-action]')) {
       const action = button.dataset.rtAction;
@@ -268,7 +297,9 @@ function mountEditor(host) {
       const active = levels[action] ? editor.isActive('heading', { level: levels[action] }) : editor.isActive(action);
       button.setAttribute('aria-pressed', String(active));
     }
-  });
+  };
+  editor.on('transaction', refresh);
+  refresh();
 
   host.addEventListener('click', (event) => {
     const button = event.target.closest('[data-rt-action]');

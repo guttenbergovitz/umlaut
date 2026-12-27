@@ -68,7 +68,7 @@ func (h *handler) shownValue(ctx context.Context, s session, f schema.Field, v a
 	var text string
 	switch {
 	case v == nil:
-	case f.Type == schema.RichText:
+	case f.IsDocument():
 		markup, err := richtext.RenderHTML(v)
 		if err != nil {
 			break
