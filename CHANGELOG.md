@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed:** on a phone a field that took the focus could end up under the fixed Save bar.
+
 ## v0.35.0
 
 - A list of chosen records or pictures is a list of rows that can be searched by name, moved and removed,

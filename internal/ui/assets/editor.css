@@ -44,6 +44,8 @@
   .publish-primary > .button { flex: 1; }
   .publish-primary .publish-media { flex-basis: 100%; }
   body:has(.publish-primary button) .admin-main { padding-bottom: 140px; }
+  /* A field that takes the focus is scrolled clear of the fixed bar, not under it. */
+  html:has(.publish-primary button) { scroll-padding-bottom: 140px; }
 }
 
 /* The record list. */
