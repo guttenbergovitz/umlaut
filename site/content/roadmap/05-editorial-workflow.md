@@ -1,6 +1,6 @@
 ---
 title: "Editorial workflow"
-description: "15 of 19 done."
+description: "16 of 19 done."
 weight: 50
 stage: "2"
 ---
@@ -25,5 +25,5 @@ stage: "2"
 - [x] Open a draft in the consumer site from the editor (ADR 0058)
 - [x] Compare revisions
 - [x] Show where a record or file is used
-- [ ] Recent changes on the dashboard
+- [x] Recent changes on the dashboard
 - [ ] Navigation menus managed as content

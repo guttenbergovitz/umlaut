@@ -59,7 +59,8 @@ The panel shows only the types and records your role allows. A field can be hidd
 ## Other pages
 
 - **Forms**: the inbox of each declared form (see [forms](../../developer-guide/forms/)).
-- **Dashboard**: counts per type, with a list of records that need attention.
+- **Dashboard**: counts per type, a list of types with drafts, and the ten latest changes you may see, with who made them.
+  A record not saved since this was added is not listed, and deleted records are not shown.
 - **Schema**: the content model, read-only.
 - **Command palette**: type to jump to a type or record.
 
