@@ -12,11 +12,12 @@ import (
 
 	"github.com/a-h/templ"
 
+	"strings"
+
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"github.com/guttenbergovitz/umlaut/internal/ui"
-	"strings"
 )
 
 // scalarTypes are the field types a list can sort or filter on. Relations, groups and blocks

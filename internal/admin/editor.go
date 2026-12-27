@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
+	"github.com/guttenbergovitz/umlaut/internal/embed"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"github.com/guttenbergovitz/umlaut/internal/ui"
@@ -24,7 +25,7 @@ import (
 var editorKinds = map[schema.FieldType]bool{
 	schema.Text: true, schema.Textarea: true, schema.RichText: true, schema.Table: true, schema.Slug: true, schema.Number: true,
 	schema.Date: true, schema.Datetime: true, schema.Select: true, schema.Boolean: true,
-	schema.Integer: true, schema.Email: true, schema.URL: true,
+	schema.Integer: true, schema.Email: true, schema.URL: true, schema.Video: true,
 }
 
 // datetimeLocal is the layout of an HTML datetime-local input. Values are taken as UTC.
@@ -251,6 +252,7 @@ func (h *handler) saveNew(w http.ResponseWriter, r *http.Request, fragment bool)
 		return
 	}
 	data, raw := formValues(r.PostForm, t.coll, t.rules)
+	h.describeVideos(r.Context(), t.coll.Fields, data, nil)
 	// A field the form does not offer takes its default; one the editor cleared stays clear.
 	offered, defaults := editableFields(t.coll, t.rules), map[string]any{}
 	t.coll.ApplyDefaults(defaults)
@@ -390,6 +392,7 @@ func (h *handler) saveRecord(w http.ResponseWriter, r *http.Request, typ, id str
 	if len(problems) > 0 {
 		err = &content.ValidationError{Errors: problems}
 	} else {
+		h.describeVideos(r.Context(), t.coll.Fields, merged, rec.Data)
 		saved, err = h.data.Update(expectFormRevision(r.Context(), r.PostForm), typ, id, merged)
 	}
 	var verr *content.ValidationError
@@ -518,6 +521,14 @@ func typedValue(kind schema.FieldType, s string) any {
 	case schema.Datetime:
 		if t, err := time.ParseInLocation(datetimeLocal, s, time.UTC); err == nil {
 			return t.Format(time.RFC3339)
+		}
+	case schema.Video:
+		if v, ok := embed.Parse(s); ok && !v.IsMap() {
+			value := map[string]any{"provider": v.Provider, "id": v.ID}
+			if v.Hash != "" {
+				value["hash"] = v.Hash
+			}
+			return value
 		}
 	case schema.RichText, schema.Table:
 		var doc map[string]any
@@ -709,7 +720,7 @@ func inputType(kind schema.FieldType) string {
 		return "number"
 	case schema.Email:
 		return "email"
-	case schema.URL:
+	case schema.URL, schema.Video:
 		return "url"
 	case schema.Date:
 		return "date"

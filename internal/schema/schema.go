@@ -20,6 +20,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/guttenbergovitz/umlaut/internal/embed"
 	"github.com/guttenbergovitz/umlaut/internal/richtext"
 )
 
@@ -53,6 +54,8 @@ const (
 	File FieldType = "file"
 	// Table holds one table, as a rich text document with a single table node (ADR 0031).
 	Table FieldType = "table"
+	// Video holds one YouTube or Vimeo video, as the embed node in rich text does (ADR 0065).
+	Video FieldType = "video"
 )
 
 // IsMediaRef reports whether the field references records in the built-in media library.
@@ -373,7 +376,7 @@ func checkField(model *Model, cname string, c Collection, fname string, f Field)
 // select options, a slug's source, a relation's target.
 func checkFieldType(model *Model, cname string, c Collection, fname string, f Field) error {
 	switch f.Type {
-	case Text, Textarea, Number, Integer, Email, URL, Boolean, Date, Datetime, RichText, Image, File:
+	case Text, Textarea, Number, Integer, Email, URL, Boolean, Date, Datetime, RichText, Image, File, Video:
 		return nil
 	case Table:
 		return checkTableOptions(cname, fname, f)
@@ -608,6 +611,8 @@ func checkValue(f Field, v any) string {
 		}
 	case Table:
 		return checkTable(f, v)
+	case Video:
+		return checkVideo(v)
 	case RichText:
 		if err := richtext.Validate(v); err != nil {
 			return err.Error()
@@ -780,7 +785,7 @@ func checkEntryFields(model *Model, cname, fname string, fields map[string]Field
 			return fmt.Errorf("collection %s field %s.%s: only a top-level field has a tab", cname, fname, sname)
 		}
 		switch sf.Type {
-		case Text, Textarea, RichText, Number, Integer, Email, URL, Boolean, Date, Datetime:
+		case Text, Textarea, RichText, Number, Integer, Email, URL, Boolean, Date, Datetime, Video:
 		case Select:
 			if len(sf.Options) == 0 {
 				return fmt.Errorf("collection %s field %s.%s: select needs options", cname, fname, sname)
@@ -924,4 +929,17 @@ func MatchesFilter(data, filter map[string]any) bool {
 		}
 	}
 	return true
+}
+
+// checkVideo checks a stored video; maps live in rich text only.
+func checkVideo(v any) string {
+	value, ok := v.(map[string]any)
+	if !ok {
+		return "expected a YouTube or Vimeo video link"
+	}
+	video, err := embed.FromValue(value)
+	if err != nil || video.IsMap() {
+		return "expected a YouTube or Vimeo video"
+	}
+	return ""
 }

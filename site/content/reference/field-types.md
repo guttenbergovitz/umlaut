@@ -56,6 +56,14 @@ provider is asked, and there is no picture. A site that wants a map on the page 
 example `https://www.google.com/maps?q={id}&output=embed` for words, or OpenStreetMap's `export/embed.html`
 for coordinates. The rendered HTML is a link.
 
+## Video
+
+`type: video` holds one YouTube or Vimeo video, on its own or inside a group or a page section. The editor pastes
+a link. The stored value is the same as the `embed` node in rich text has:
+`{"provider": "youtube", "id": "…", "title": "…", "thumbnail": "…"}`, with `hash` for unlisted Vimeo videos. The
+panel asks the provider for the title and picture when the video changes. A write through the API sends the object;
+no title is fetched for it.
+
 ## Table
 
 ```yaml
@@ -124,6 +132,6 @@ already exist are not changed. `min` and `max` bound `number` and `integer`, ins
 `placement: sidebar` puts it beside the form and `tab: Name` puts it on a tab. Fields without a tab are on a
 first tab, "Content". Layout does not change stored data or the API.
 
-There are no `video`, `location` or JSON field types
+There are no `location` or JSON field types
 ([ADR 0053](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0053-scope-trim-and-no-embedded-bbolt-cache.md)).
-Tables are also available inside rich text, and videos only there.
+Tables and videos are also available inside rich text, and maps only there.
