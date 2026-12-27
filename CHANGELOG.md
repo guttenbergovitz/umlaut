@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.42.0
 
 - A `select` option can have a label shown in the panel, and a multiple select a `max_items` limit.
 
