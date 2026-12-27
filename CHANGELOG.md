@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.51.0
 
 - A form's page shows what the form asks for and how it is configured; Schema shows each type as its file writes it.
 - Types and forms without a `name` are shown with a capital letter, everywhere the same; the dashboard no longer
