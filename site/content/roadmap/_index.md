@@ -14,18 +14,17 @@ the code does not exist yet. It is **Open** otherwise.
 
 ## Order of work
 
-The editorial surface comes first, then the AWS wiring
-([ADR 0055](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0055-editorial-surface-before-aws-wiring.md)).
-The comparison with the reference CMS is in the
-[editorial surface](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/product/editorial-surface.md).
+Daily editing is done: images in rich text, upload from the record form, translations, preview in the consumer
+site, revision comparison, where-used, password reset and forms. A local version runs in containers. What
+comes next:
 
-1. **Daily editing.** Done: images in rich text, upload from the record form, translations, preview in the
-   consumer site.
-2. **AWS.** Deploy the written templates and measure. A local version runs on LocalStack (`task demo:up`).
-3. **Faster editing.** Revision comparison, where-used, more field types and field placement are done; recent
-   changes is open.
-4. **Editorial process.** Approval, scheduling and navigation menus are open. Password reset and forms are
-   done.
+1. **Page building.** Pictures and references inside sections, and sections that are easy to add, reorder and
+   fix.
+2. **Editorial process.** Approval, scheduling, navigation menus, recent changes.
+3. **AWS.** Deploy the written templates to a real account and measure.
+
+The details and the working order are in the
+[roadmap for contributors](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/product/roadmap.md).
 
 ## Not in scope
 

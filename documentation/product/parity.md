@@ -2,7 +2,7 @@
 
 Scope: the AWS-first direction (ADR 0051, ADR 0052, ADR 0053), not full parity with the reference CMS. Each line is one feature. `[x]` means it works in umlaut
 today with tests; `[ ]` means it does not exist yet. Phases are in `parity.md` history only;
-the order of work is set when items are turned into issues.
+the order of work is in [roadmap.md](roadmap.md).
 
 The list is built from the decisions and features the reference CMS already has, trimmed to what
 serves landing-page estates, editorial roles, and static output. Each item is refined with its
@@ -33,6 +33,11 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Reference pickers and list labels over an options route (up to 50 matches, by label or ID)
 - [x] Field labels, help text and editor visibility
 - [ ] Field placement and derived defaults
+- [ ] Labels and written field order inside blocks and groups
+- [ ] Images, files and relations inside blocks and groups
+- [ ] Block editing: add by type, collapse, duplicate and reorder
+- [ ] Validation errors and required marks at the field
+- [ ] Single groups, tabs and sections
 - [x] Integer, e-mail, URL and multiple-select fields
 - [x] Slug generation from a source field (ASCII words; suffix -2, -3 on collision; explicit slugs kept)
 - [x] Slug uniqueness, enforced by storage

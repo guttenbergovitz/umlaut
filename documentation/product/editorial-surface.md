@@ -18,6 +18,9 @@ What an editor can do, checked against the code of umlaut and the documents of t
 
 ## Missing
 
+Page building (walk-through of 2026-12-27) comes first now; see [roadmap.md](roadmap.md). Several rows below
+have been delivered since this table was written; beads and [parity.md](parity.md) show the current state.
+
 | Capability | State in umlaut | Wave |
 | --- | --- | --- |
 | Insert an image into rich text | the format and renderer accept images; the toolbar has no control | 1 |
