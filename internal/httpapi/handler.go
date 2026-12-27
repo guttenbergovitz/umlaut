@@ -682,7 +682,7 @@ func writeServiceError(w http.ResponseWriter, err error) {
 func toProblems(errs []schema.FieldError) []fieldProblem {
 	out := make([]fieldProblem, 0, len(errs))
 	for _, fe := range errs {
-		out = append(out, fieldProblem(fe))
+		out = append(out, fieldProblem{Field: fe.Field, Message: fe.Message})
 	}
 	return out
 }

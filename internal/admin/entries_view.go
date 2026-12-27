@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -94,12 +95,23 @@ func formEntries(form url.Values, coll schema.Collection, rules map[string]ident
 // error on one of those fields is shown on it. opPath is where the entry buttons post.
 func (v *editorView) setStructured(coll schema.Collection, rules map[string]identity.FieldRule, entries map[string][]entry, verr *content.ValidationError, opPath string) {
 	v.OpPath = opPath
-	errs := map[string][]string{}
+	// Errors of one field of one entry go to that input; the others to the whole field.
+	errs, placed := map[string][]string{}, map[string][]string{}
 	if verr != nil {
 		for _, fe := range verr.Errors {
+			n := fe.Entry - 1
+			if n >= 0 && n < len(entries[fe.Field]) {
+				if _, shown := subFields(coll.Fields[fe.Field], entries[fe.Field][n].Type)[fe.Sub]; shown {
+					at := fe.Field + "." + strconv.Itoa(n) + "." + fe.Sub
+					placed[at] = append(placed[at], strings.TrimPrefix(fe.Message, fmt.Sprintf("item %d field %s ", fe.Entry, fe.Sub)))
+					continue
+				}
+			}
 			errs[fe.Field] = append(errs[fe.Field], fe.Message)
 		}
 	}
+	// The first refused section takes the keyboard.
+	focused := false
 	structured := structuredNames(coll, rules)
 	for _, name := range coll.FieldNames() {
 		if _, ok := structured[name]; !ok {
@@ -107,7 +119,7 @@ func (v *editorView) setStructured(coll schema.Collection, rules map[string]iden
 		}
 		f := coll.Fields[name]
 		sv := structuredView{
-			Name: name, Caption: f.DisplayLabel(name), Kind: f.Type, Repeatable: f.Repeatable, MaxItems: f.MaxItems,
+			Name: name, Caption: required(f.DisplayLabel(name), f), Kind: f.Type, Repeatable: f.Repeatable, MaxItems: f.MaxItems,
 			ReadOnly: rules[name] == identity.FieldReadOnly, Errors: errs[name],
 		}
 		if f.Type == schema.Blocks {
@@ -140,7 +152,8 @@ func (v *editorView) setStructured(coll schema.Collection, rules map[string]iden
 				sf := holder.Fields[sub]
 				ev.Fields = append(ev.Fields, editorField{
 					Name:      name + "." + strconv.Itoa(i) + "." + sub,
-					Caption:   sf.DisplayLabel(sub),
+					Caption:   required(sf.DisplayLabel(sub), sf),
+					Errors:    placed[name+"."+idx+"."+sub],
 					Help:      sf.Help,
 					Kind:      sf.Type,
 					InputType: inputType(sf.Type),
@@ -152,10 +165,64 @@ func (v *editorView) setStructured(coll schema.Collection, rules map[string]iden
 				})
 			}
 			ev.Title = entryTitle(f, e, i)
+			wrong := 0
+			for _, field := range ev.Fields {
+				wrong += len(field.Errors)
+			}
+			if wrong > 0 {
+				ev.Title += fmt.Sprintf(" (%d %s)", wrong, plural(wrong, "error", "errors"))
+				ev.Open, ev.Focus, focused = true, !focused, true
+			}
 			sv.Entries = append(sv.Entries, ev)
 		}
 		v.Structured = append(v.Structured, sv)
 	}
+}
+
+// errorLink points from the top of the form to a refused field.
+type errorLink struct{ Href, Text string }
+
+// errorLinks lists every error shown on a field, in the order of the form.
+func (v editorView) errorLinks() []errorLink {
+	var out []errorLink
+	add := func(name, caption string, messages []string) {
+		for _, msg := range messages {
+			out = append(out, errorLink{"#field-" + name, caption + ": " + msg})
+		}
+	}
+	for _, name := range slices.Concat(v.Main, v.Side, v.Search) {
+		for _, f := range v.Fields {
+			if f.Name == name {
+				add(name, f.Caption, f.Errors)
+			}
+		}
+		for _, r := range v.Relations {
+			if r.Name == name {
+				add(name, r.Caption, r.Errors)
+			}
+		}
+		for _, sv := range v.Structured {
+			if sv.Name != name {
+				continue
+			}
+			add(name, sv.Caption, sv.Errors)
+			for _, e := range sv.Entries {
+				section, _, _ := strings.Cut(e.Title, ":")
+				section, _, _ = strings.Cut(section, " (")
+				for _, f := range e.Fields {
+					add(f.Name, sv.Caption+", "+section+", "+f.Caption, f.Errors)
+				}
+			}
+		}
+	}
+	return out
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }
 
 // entryTitle names a section by its place, its block type and the first words written in it.

@@ -151,6 +151,10 @@ type Model struct {
 type FieldError struct {
 	Field   string
 	Message string
+	// Entry and Sub say where inside a group or blocks field the problem is: the 1-based item and
+	// the field in it. Both are empty otherwise. Message names them too, for a plain reading.
+	Entry int
+	Sub   string
 }
 
 func (e FieldError) Error() string { return e.Field + ": " + e.Message }
@@ -412,16 +416,45 @@ func (c Collection) Validate(record map[string]any) []FieldError {
 		v, present := record[name]
 		if !present || v == nil || v == "" {
 			if f.Required {
-				errs = append(errs, FieldError{name, "is required"})
+				errs = append(errs, FieldError{Field: name, Message: "is required"})
 			}
 			continue
 		}
+		// A section reports every failing field of every item, so each can be shown in place.
+		if items, ok := v.([]any); ok && (f.Type == Group || f.Type == Blocks) && f.Repeatable && (f.MaxItems == 0 || len(items) <= f.MaxItems) {
+			errs = append(errs, itemErrors(name, f, items)...)
+			continue
+		}
 		if msg := checkValue(f, v); msg != "" {
-			errs = append(errs, FieldError{name, msg})
+			errs = append(errs, FieldError{Field: name, Message: msg})
 		}
 	}
 	return errs
 }
+
+// itemErrors lists the problems of the items of a group or blocks field.
+func itemErrors(name string, f Field, items []any) []FieldError {
+	var errs []FieldError
+	for i, item := range items {
+		var found []entryProblem
+		if f.Type == Blocks {
+			found = blockProblems(f, item)
+		} else {
+			found = entryProblems(f, item)
+		}
+		for _, p := range found {
+			fe := FieldError{Field: name, Message: fmt.Sprintf("item %d %s", i+1, p.msg)}
+			if p.sub != "" {
+				fe.Entry, fe.Sub = i+1, p.sub
+			}
+			errs = append(errs, fe)
+		}
+	}
+	return errs
+}
+
+// entryProblem is one thing wrong with an entry; sub names the field, when it is one the model has.
+type entryProblem struct{ sub, msg string }
 
 func checkValue(f Field, v any) string {
 	if f.Type == Group && !f.Repeatable {
@@ -628,39 +661,38 @@ func checkRelationList(v any) string {
 // checkEntry checks one group entry: an object whose keys are declared fields, with the
 // required ones present and each value of its field's type.
 func checkEntry(f Field, v any) string {
+	if found := entryProblems(f, v); len(found) > 0 {
+		return found[0].msg
+	}
+	return ""
+}
+
+// entryProblems checks one entry: no unknown keys, and every field in the written order.
+func entryProblems(f Field, v any) []entryProblem {
 	m, ok := v.(map[string]any)
 	if !ok {
-		return "expected an entry (an object)"
+		return []entryProblem{{msg: "expected an entry (an object)"}}
 	}
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	for _, k := range keys {
+	var found []entryProblem
+	for _, k := range slices.Sorted(maps.Keys(m)) {
 		if _, ok := f.Fields[k]; !ok {
-			return fmt.Sprintf("has unknown field %s", k)
+			found = append(found, entryProblem{msg: "has unknown field " + k})
 		}
 	}
-	names := make([]string, 0, len(f.Fields))
-	for name := range f.Fields {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
+	for _, name := range f.FieldNames() {
 		sf := f.Fields[name]
 		sv, present := m[name]
 		if !present || sv == nil || sv == "" {
 			if sf.Required {
-				return fmt.Sprintf("field %s is required", name)
+				found = append(found, entryProblem{name, fmt.Sprintf("field %s is required", name)})
 			}
 			continue
 		}
 		if msg := checkValue(sf, sv); msg != "" {
-			return fmt.Sprintf("field %s %s", name, msg)
+			found = append(found, entryProblem{name, fmt.Sprintf("field %s %s", name, msg)})
 		}
 	}
-	return ""
+	return found
 }
 
 // checkEntryFields checks the fields declared under a group or a block: one level, scalar
@@ -695,22 +727,26 @@ func checkEntryFields(model *Model, cname, fname string, fields map[string]Field
 // checkBlock checks one entry of a blocks field: its "type" names a block, and the rest of
 // the entry follows that block's fields.
 func checkBlock(f Field, v any) string {
+	if found := blockProblems(f, v); len(found) > 0 {
+		return found[0].msg
+	}
+	return ""
+}
+
+// blockProblems checks one block entry against the block its type names.
+func blockProblems(f Field, v any) []entryProblem {
 	m, ok := v.(map[string]any)
 	if !ok {
-		return "expected an entry (an object)"
+		return []entryProblem{{msg: "expected an entry (an object)"}}
 	}
 	t, _ := m["type"].(string)
 	b, ok := f.Blocks[t]
 	if !ok {
-		return "has no known block type"
+		return []entryProblem{{msg: "has no known block type"}}
 	}
-	rest := make(map[string]any, len(m))
-	for k, val := range m {
-		if k != "type" {
-			rest[k] = val
-		}
-	}
-	return checkEntry(Field{Fields: b.Fields}, rest)
+	rest := maps.Clone(m)
+	delete(rest, "type")
+	return entryProblems(b, rest)
 }
 
 // checkLabel checks a collection's label: a field name, or a pattern whose {field} placeholders
