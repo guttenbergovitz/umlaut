@@ -25,7 +25,7 @@ type choice struct {
 }
 
 // choices lists the records of a type the viewer may read, labelled with what the viewer may see.
-// kind "image" keeps media to pictures. truncated says that the limit cut the list.
+// kind "image" or "accept:pdf,png" narrows media to those files. truncated says that the limit cut the list.
 func (h *handler) choices(ctx context.Context, s session, typ, kind string, q content.OptionQuery) (out []choice, truncated bool, err error) {
 	t, err := h.loadTarget(ctx, s, typ, identity.ActionRead)
 	if err != nil {
@@ -47,7 +47,7 @@ func (h *handler) choices(ctx context.Context, s session, typ, kind string, q co
 	for _, o := range opts {
 		c := choice{ID: o.ID, Label: o.Label}
 		if typ == schema.MediaType && h.media != nil {
-			if kind == "image" && !strings.HasPrefix(o.Mime, "image/") {
+			if !fits(kind, o.Mime) {
 				continue
 			}
 			if !o.Published {
@@ -58,6 +58,14 @@ func (h *handler) choices(ctx context.Context, s session, typ, kind string, q co
 		out = append(out, c)
 	}
 	return out, truncated, nil
+}
+
+// fits reports whether a media file is one the picker's kind asks for.
+func fits(kind, mime string) bool {
+	if list, ok := strings.CutPrefix(kind, "accept:"); ok {
+		return schema.Field{Accept: strings.Split(list, ",")}.Accepts(mime)
+	}
+	return kind != "image" || strings.HasPrefix(mime, "image/")
 }
 
 func writeTitles(w http.ResponseWriter, items []choice, truncated bool) {

@@ -60,6 +60,11 @@ func (f Field) IsMediaRef() bool {
 	return f.Type == Image || f.Type == File
 }
 
+// takesSeveral reports whether the field chooses several values that max_items can bound.
+func (f Field) takesSeveral() bool {
+	return f.Multiple && (f.Type == Select || f.IsMediaRef())
+}
+
 // Target returns the target collection name for relation, image, and file fields.
 func (f Field) Target() string {
 	if f.IsMediaRef() {
@@ -116,6 +121,8 @@ type Field struct {
 	MaxColumns int      `yaml:"max_columns"`
 	Caption    bool     `yaml:"caption"`
 	// Default fills the field of a new record that does not give it. Min and Max bound a number.
+	// Accept lists the file formats an image or file field takes.
+	Accept  []string `yaml:"accept"`
 	Default any      `yaml:"default"`
 	Min     *float64 `yaml:"min"`
 	Max     *float64 `yaml:"max"`
@@ -330,6 +337,9 @@ func checkField(model *Model, cname string, c Collection, fname string, f Field)
 	if err := checkFieldType(model, cname, c, fname, f); err != nil {
 		return err
 	}
+	if err := checkAccept(cname, fname, f); err != nil {
+		return err
+	}
 	if err := checkDefaults(cname, fname, f); err != nil {
 		return err
 	}
@@ -343,8 +353,8 @@ func checkField(model *Model, cname string, c Collection, fname string, f Field)
 		return fmt.Errorf("collection %s field %s: placement can only be sidebar", cname, fname)
 	case f.MaxItems < 0:
 		return fmt.Errorf("collection %s field %s: max_items cannot be negative", cname, fname)
-	case f.MaxItems > 0 && !f.Repeatable && (f.Type != Select || !f.Multiple):
-		return fmt.Errorf("collection %s field %s: max_items applies only to repeatable fields and multiple selects", cname, fname)
+	case f.MaxItems > 0 && !f.Repeatable && !f.takesSeveral():
+		return fmt.Errorf("collection %s field %s: max_items applies only to repeatable fields and to multiple selects, images and files", cname, fname)
 	case f.Repeatable && (f.Type == Relation || f.Type == Slug || f.IsMediaRef()):
 		return fmt.Errorf("collection %s field %s: %s cannot be repeatable; use multiple for references", cname, fname, f.Type)
 	case f.Multiple && f.Type != Relation && !f.IsMediaRef() && f.Type != Select:
@@ -760,6 +770,9 @@ func checkEntryFields(model *Model, cname, fname string, fields map[string]Field
 		if sf.Default != nil {
 			return fmt.Errorf("collection %s field %s.%s: only a top-level field has a default", cname, fname, sname)
 		}
+		if sf.Accept != nil && !sf.IsMediaRef() {
+			return checkAccept(cname, fname+"."+sname, sf)
+		}
 		if err := checkDefaults(cname, fname+"."+sname, sf); err != nil {
 			return err
 		}
@@ -781,7 +794,7 @@ func checkEntryFields(model *Model, cname, fname string, fields map[string]Field
 			return fmt.Errorf("collection %s field %s.%s: %s is not allowed inside a group", cname, fname, sname, sf.Type)
 		}
 		reference := sf.Type == Relation || sf.IsMediaRef()
-		if sf.Repeatable || sf.MaxItems != 0 && (sf.Type != Select || !sf.Multiple) || sf.From != "" || !reference && (sf.Multiple || sf.To != "" || sf.Filter != nil) {
+		if sf.Repeatable || sf.MaxItems != 0 && !sf.takesSeveral() || sf.From != "" || !reference && (sf.Multiple || sf.To != "" || sf.Filter != nil) {
 			return fmt.Errorf("collection %s field %s.%s: list and reference options are not allowed inside a group", cname, fname, sname)
 		}
 	}
