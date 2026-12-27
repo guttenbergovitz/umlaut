@@ -95,6 +95,7 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Draft and published states; publish and unpublish
 - [x] Changes made after publication stay as draft until published
 - [x] Revision history on every write
+- [x] History names who saved each version
 - [x] Restore an earlier revision (recorded as a new revision)
 - [x] Discard changes made after the last publication
 - [x] First and last publication times on each record, as RFC 3339 timestamps
