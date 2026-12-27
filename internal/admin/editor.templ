@@ -44,6 +44,9 @@ templ editorForm(v editorView) {
 			class="editor-grid"
 		}
 		data-editor-form
+		if v.Unsaved {
+			data-editor-invalid
+		}
 	>
 		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
 		if v.Saveable && v.OpPath != "" {

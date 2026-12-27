@@ -119,6 +119,8 @@ type editorView struct {
 	// Saveable is false when the viewer may read a record but not change it; the fields are then
 	// read-only and the save button is left out.
 	Saveable bool
+	// Unsaved marks a form that differs from the stored record, so Save stays available.
+	Unsaved bool
 }
 
 // newRecordForm shows an empty form for a new record of a type.
@@ -590,7 +592,7 @@ func newEditorView(coll schema.Collection, rules map[string]identity.FieldRule, 
 			}
 		}
 	}
-	v := editorView{Heading: heading, Path: path, CSRF: csrf, Problems: problems, Saveable: true, SEO: buildSEOPreview(coll, raw)}
+	v := editorView{Heading: heading, Path: path, CSRF: csrf, Problems: problems, Saveable: true, Unsaved: verr != nil, SEO: buildSEOPreview(coll, raw)}
 	v.arrange(coll)
 	for _, name := range coll.FieldNames() {
 		f := coll.Fields[name]
