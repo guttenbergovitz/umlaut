@@ -82,6 +82,21 @@ An option is written as its value, or as `value` and `label`. Records store and 
 shows the label. A label can change freely, a value cannot without migrating the records that hold it. `max_items`
 limits how many options a `multiple` select takes. Public forms offer and show values.
 
+## Files and images
+
+```yaml
+attachments:
+  type: file
+  multiple: true
+  max_items: 3
+  accept: [pdf]
+```
+
+`accept` lists formats: `jpg`, `png`, `gif`, `webp`, `avif`, `svg`, `pdf`; an `image` field takes all but `pdf`.
+Without it a field takes any file of its kind. `max_items` limits a `multiple` field. The picker offers only what the
+field accepts, and a save that names anything else is refused. Records saved before a rule was added are checked the
+next time they are saved.
+
 ## Defaults and limits
 
 ```yaml
