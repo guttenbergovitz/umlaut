@@ -32,5 +32,23 @@ task dev:down    # stop it; data is kept in a volume
 Use dummy credentials (`AWS_ACCESS_KEY_ID=test`, `AWS_SECRET_ACCESS_KEY=test`) and point the AWS CLI or SDK
 at `http://localhost:4566`. The development buckets are `umlaut-dev-media` and `umlaut-dev-snapshots`.
 
+## Try it in containers
+
+```bash
+task demo:up       # umlaut, LocalStack (DynamoDB, S3) and a mail catcher
+task demo:down     # stop; the data is lost
+task demo:prune    # also remove the volumes, network and built image
+task local:prune   # the demo and the development LocalStack, data included (asks first)
+```
+
+| Address | What |
+| --- | --- |
+| http://localhost:8088/admin/ | panel, `demo` / `demo-password-local` |
+| http://localhost:8025 | every mail the server sends |
+| http://localhost:4577/umlaut-demo-public | the published copy |
+
+The credentials are public, so the ports listen on this machine only. The stack shows nothing about Lambda or
+CloudFront.
+
 LocalStack is for development and contract tests. It does not show real managed-service behaviour or cost,
 so measure those on a real AWS account.

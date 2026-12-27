@@ -130,6 +130,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		}
 		repo = cStore
 		idRepo = iStore
+		formStore = iStore.Forms()
 		oidcFlowStore = dynamostore.NewFlowStore(iStore)
 		rateLimits = dynamostore.NewRateLimitStore(iStore, webauth.MaxFailures, webauth.FailureWindow, nil)
 		writeLock = dynamostore.NewWriteLock(iStore)
@@ -198,7 +199,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		adminOpts = append(adminOpts, admin.WithPasswordReset(mailer, base))
 	}
 	if *formsPath != "" {
-		set, ferr := loadForms(*formsPath, model, *dynamoPrefix)
+		set, ferr := loadForms(*formsPath, model)
 		if ferr != nil {
 			return app{}, ferr
 		}
@@ -269,10 +270,7 @@ func checkBaseURL(base string) error {
 }
 
 // loadForms reads the forms file. A collection named forms would share the forms' address.
-func loadForms(path string, model *schema.Model, dynamoPrefix string) (*forms.Set, error) {
-	if dynamoPrefix != "" {
-		return nil, errors.New("serve: forms need --db for now; DynamoDB cannot keep submissions yet")
-	}
+func loadForms(path string, model *schema.Model) (*forms.Set, error) {
 	if _, taken := model.Collections["forms"]; taken {
 		return nil, errors.New("serve: a collection named forms cannot be served together with --forms")
 	}

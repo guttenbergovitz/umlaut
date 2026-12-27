@@ -19,12 +19,13 @@ The editorial surface comes first, then the AWS wiring
 The comparison with the reference CMS is in the
 [editorial surface](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/product/editorial-surface.md).
 
-1. **Daily editing.** Images in rich text, upload from the record form, writing translations, and
-   preview in the consumer site.
-2. **AWS.** Deploy the written templates and measure.
-3. **Faster editing.** Revision comparison, where-used, recent changes, more field types, field
-   placement.
-4. **Editorial process.** Approval, scheduling, navigation menus, password reset by e-mail.
+1. **Daily editing.** Done: images in rich text, upload from the record form, translations, preview in the
+   consumer site.
+2. **AWS.** Deploy the written templates and measure. A local version runs on LocalStack (`task demo:up`).
+3. **Faster editing.** Revision comparison, where-used, more field types and field placement are done; recent
+   changes is open.
+4. **Editorial process.** Approval, scheduling and navigation menus are open. Password reset and forms are
+   done.
 
 ## Not in scope
 

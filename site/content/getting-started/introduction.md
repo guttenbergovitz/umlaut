@@ -65,9 +65,8 @@ Saying *no* clearly keeps the codebase readable and the operating model predicta
 - No GraphQL, no full-text search, and no free-form filtering or sorting.
 - No PostgreSQL or MariaDB backends, no legacy public HTML routes, and no embedded `bbolt` cache.
 
-Features such as forms with public submissions, webhooks, scheduled publication, and MCP tooling are kept
-as *conditional* items: each belongs in an appropriate serverless boundary (such as a separate micro-Lambda,
-EventBridge/SQS, or EventBridge Scheduler) and requires its own ADR before implementation.
+Public forms, with an inbox and e-mail notifications, are built. Webhooks, scheduled publication and MCP tooling
+are kept as *conditional* items: each requires its own ADR before implementation.
 
 ## Where to go next
 

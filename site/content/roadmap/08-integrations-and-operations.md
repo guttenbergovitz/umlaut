@@ -1,6 +1,6 @@
 ---
 title: "Integrations and operations"
-description: "7 of 15 done."
+description: "9 of 17 done."
 weight: 80
 stage: "5"
 ---
@@ -17,9 +17,11 @@ stage: "5"
 - [ ] Backup and restore
 - [ ] Single executable; standalone default deployment; container image
 - [ ] Configuration through environment variables, with safe defaults
-- [ ] Outbound e-mail
+- [x] Outbound e-mail
 - [ ] Measured performance targets
 - [x] Health endpoint
 - [x] Documentation site with decision records
 - [x] Second factor (TOTP) for administrators: enrol, verify, recovery codes
 - [x] Sign-in through an external OpenID Connect provider, mapped to local roles
+- [x] Public forms declared in a file, validated, with an inbox, CSV export and e-mail notification (ADR 0059)
+- [ ] Webhook on a form submission

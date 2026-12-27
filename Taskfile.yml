@@ -52,6 +52,30 @@ tasks:
     cmds:
       - go run {{.GOVULNCHECK}} ./...
 
+  demo:up:
+    desc: Build and start the local demo (umlaut, LocalStack, mail catcher) in containers
+    cmds:
+      - VERSION={{.VERSION}} docker compose -f docker/demo.yml up -d --build --wait
+      - curl -sf --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:8088/healthz
+      - 'echo "panel http://localhost:8088/admin/ (demo / demo-password-local), mail http://localhost:8025"'
+
+  demo:down:
+    desc: Stop the local demo. Its data lives in LocalStack and is lost
+    cmds:
+      - docker compose -f docker/demo.yml down
+
+  demo:prune:
+    desc: Remove the demo's containers, volumes, network and built image
+    cmds:
+      - docker compose -f docker/demo.yml down --volumes --rmi local --remove-orphans
+
+  local:prune:
+    desc: Remove everything local, the demo and the development LocalStack with its data
+    prompt: This deletes the development LocalStack volume too. Continue?
+    cmds:
+      - task: demo:prune
+      - docker compose -f docker/compose.yml down --volumes --remove-orphans
+
   dev:up:
     desc: Start LocalStack (S3, DynamoDB, SQS, EventBridge) for local AWS-like development
     cmds:
