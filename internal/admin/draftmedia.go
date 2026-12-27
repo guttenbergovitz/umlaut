@@ -7,33 +7,17 @@ import (
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
-	"github.com/guttenbergovitz/umlaut/internal/richtext"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
 
-// usedMedia names the media records a record shows: its image and file fields and the images in its
-// rich text, translations included.
-// ponytail: top-level fields only; walk group and blocks entries when media fields are nested there.
+// usedMedia names the media records a record shows: its image and file fields, those inside its
+// sections and the images in its rich text, translations included.
 func usedMedia(coll schema.Collection, rec content.Record) []string {
 	var ids []string
 	collect := func(data map[string]any) {
-		for name, f := range coll.Fields {
-			switch v := data[name]; {
-			case f.Type == schema.RichText && v != nil:
-				ids = append(ids, richtext.MediaIDs(v)...)
-			case f.IsMediaRef():
-				switch ref := v.(type) {
-				case string:
-					ids = append(ids, ref)
-				case []string:
-					ids = append(ids, ref...)
-				case []any:
-					for _, item := range ref {
-						if id, ok := item.(string); ok {
-							ids = append(ids, id)
-						}
-					}
-				}
+		for _, ref := range coll.Refs(data) {
+			if ref.Def.Target() == schema.MediaType {
+				ids = append(ids, ref.IDs...)
 			}
 		}
 	}
@@ -42,7 +26,7 @@ func usedMedia(coll schema.Collection, rec content.Record) []string {
 		collect(overlay)
 	}
 	slices.Sort(ids)
-	return slices.DeleteFunc(slices.Compact(ids), func(id string) bool { return id == "" })
+	return slices.Compact(ids)
 }
 
 // draftMedia lists the unpublished media a record shows that the viewer may publish with it

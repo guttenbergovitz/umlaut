@@ -86,6 +86,11 @@ func parseEntries(form url.Values, name string, f schema.Field) []entry {
 				}
 				continue
 			}
+			// Only a reference may hold several values inside an entry (ADR 0060).
+			if sf.Multiple {
+				e.Values[sub] = strings.Join(form[base+sub], "\n")
+				continue
+			}
 			e.Values[sub] = form.Get(base + sub)
 		}
 		out = append(out, e)
@@ -108,6 +113,8 @@ func entriesData(f schema.Field, entries []entry) any {
 				m[sub] = raw == "on"
 			case raw == "":
 				// An empty text sub-field is left out, as for scalar fields.
+			case sf.Multiple:
+				m[sub] = distinctIDs(strings.Split(raw, "\n"))
 			default:
 				m[sub] = typedValue(sf.Type, raw)
 			}

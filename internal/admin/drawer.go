@@ -76,7 +76,7 @@ func (h *handler) showDrawer(w http.ResponseWriter, r *http.Request, typ, id str
 		return
 	}
 	v := newEditorView(t.coll, t.rules, label(t.coll, rec, t.rules), drawerPath(id), s.csrf, recordValues(t.coll, rec), nil)
-	rels, relErr := h.formRelations(r.Context(), s, t, nil, rec.Data, rec.Data, nil)
+	rels, relErr := h.formRelations(r.Context(), s, t, &v, nil, rec.Data, rec.Data, nil)
 	if relErr != nil {
 		h.fail(w, r, typ, relErr)
 		return
@@ -96,7 +96,7 @@ func (h *handler) newDrawer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := newEditorView(t.coll, t.rules, "New "+typ, "/admin/"+typ+"/drawer/new", s.csrf, nil, nil)
-	rels, relErr := h.formRelations(r.Context(), s, t, nil, nil, nil, nil)
+	rels, relErr := h.formRelations(r.Context(), s, t, &v, nil, nil, nil, nil)
 	if relErr != nil {
 		h.fail(w, r, typ, relErr)
 		return
