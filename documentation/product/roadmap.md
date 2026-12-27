@@ -8,28 +8,23 @@ order and the reason. The public progress pages are generated from [parity.md](p
 A marketing administrator or editor does their daily work without a developer: builds a landing page,
 changes it, gets it checked and publishes it.
 
-As of 2026-12-27 the panel serves articles and blogs well. It does not yet serve page building: a section
-cannot hold a picture or a reference, and editing several sections is slow.
+Since v0.35.0 (2026-12-27) an editor can build a landing page: sections with pictures, ordered lists of chosen
+records and quotes, added, folded, moved and published from the panel.
 
-## Stage 1: page building (epic `umlaut-4hp`, now)
+## Stage 1: page building (done in v0.35.0)
 
-Take the items in order. Each depends on the one before.
+Delivered: real names and written order inside sections, pictures, files and chosen records in them (ADR 0060),
+adding, folding, duplicating and ordering sections, ordered lists of records, and errors at the field. A
+walk-through as an editor account built and published such a page.
 
-| # | Task | What it gives the editor |
-| --- | --- | --- |
-| 1 | `umlaut-4hp.1` | real names and the written order inside sections |
-| 2 | `umlaut-4hp.2` (with `umlaut-3ps`) | pictures, files and chosen records inside sections; needs an accepted ADR |
-| 3 | `umlaut-4hp.3` | add, collapse, duplicate and reorder sections |
-| 4 | `umlaut-4hp.4` | errors and required marks at the field |
-| 5 | `umlaut-4hp.5` | single groups, tabs and sections |
-| 6 | `umlaut-4hp.6` | a usable phone layout |
+Left in epic `umlaut-4hp`, now:
 
-The stage is done when items 1 to 4 let an editor build a page with a hero picture, a list of chosen
-records and a quote, and a walk-through in a browser confirms it.
+1. `umlaut-4hp.5`: single groups, tabs and sections. Needs an accepted ADR and a contract change.
+2. `umlaut-4hp.7`: `hidden: true` on fields inside sections.
 
 ## Stage 2: editorial process
 
-Starts when stage 1 is closed.
+Starts when epic `umlaut-4hp` is closed; beads blocks its tasks until then.
 
 1. Approval before publication (`umlaut-tdt.19`).
 2. Scheduled publication (`umlaut-tdt.18`), after approval.
@@ -56,5 +51,7 @@ yet. Search and free sorting of lists stay out (ADR 0052).
    `contracts/` in its own commit, before the code.
 3. Write the failing test first. `task check` must pass.
 4. For anything an editor sees: walk through it in a browser as that editor, on a wide screen and at 390 px,
-   with a model that has sections. Tests alone missed every item of stage 1.
+   with a model that has sections. Do it as an editor account, and on a published record as well as a new one.
+   Tests alone missed every item of stage 1. On a phone, look at the screen itself: a full-page screenshot
+   draws fixed bars in the middle of the page.
 5. Report what was checked and what was not. Commit, release and push only after the owner agrees.
