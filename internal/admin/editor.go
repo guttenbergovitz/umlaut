@@ -98,7 +98,10 @@ var richButtons = []struct{ Action, Label, Title string }{
 	{"link", "Link", "Link"},
 	{"image", "Image", "Image"},
 	{"table", "Table", "Table"},
-	{"video", "Video / map", "YouTube or Vimeo video, or a map"},
+	{"video", "Video", "YouTube or Vimeo video"},
+	{"map", "Map", "Google Maps or OpenStreetMap"},
+	{"moveUp", "↑", "Move block up"},
+	{"moveDown", "↓", "Move block down"},
 }
 
 // tableButtons act on the table the cursor is in; the editor shows them only there.
@@ -161,6 +164,8 @@ type editorView struct {
 	DuplicateHref string
 	RevisionsHref string
 	UsageHref     string
+	// APIHref is where the public API serves this record.
+	APIHref string
 	// Translations links to the translation forms of the record. Republish is set when a published
 	// record has saved changes the public does not see yet.
 	Translations []translationLink
@@ -787,6 +792,7 @@ func (v *editorView) setActions(typ, id string, canDiscard, canDelete, canDuplic
 	v.DuplicateHref = "/admin/" + typ + "/new?from=" + url.QueryEscape(id)
 	v.RevisionsHref = recordPath + "/revisions"
 	v.UsageHref = "/admin/records/" + id + "/usage"
+	v.APIHref = "/api/v1/" + typ + "/" + id
 }
 
 // canCreate says whether the viewer may create records of the target type.

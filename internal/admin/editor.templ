@@ -65,9 +65,10 @@ templ editorForm(v editorView) {
 			}
 		} else {
 			<div class="form-card editor-form">
+				<button type="button" class="button button-secondary editor-rail-toggle" data-rail-toggle aria-controls="editor-rail"><span data-rail-toggle-label>Hide publishing</span></button>
 				@editorFields(v)
 			</div>
-			<div class="editor-rail ui-stack">
+			<div id="editor-rail" class="editor-rail ui-stack">
 				@publishCard(v)
 				if len(v.Side) > 0 {
 					<section class="ui-box editor-sidebar ui-stack" aria-label="Details">
@@ -230,6 +231,15 @@ templ publicationForms(v editorView) {
 // publishCard saves the record and holds its status and everything that can be done to it.
 templ publishCard(v editorView) {
 	<section class="ui-box publish-card ui-stack editor-status" aria-label="Publishing" data-publish-panel data-status={ v.publishState() }>
+		if !v.Drawer {
+			// Closes the whole right column; the kit's script remembers it (ADR 0018).
+			<div class="publish-card__header">
+				<h2>Publishing</h2>
+				<button type="button" class="nav-pane__icon-btn publish-card__collapse" data-rail-toggle aria-expanded="true" aria-controls="editor-rail" aria-label="Collapse publishing panel" title="Collapse publishing panel">
+					@ui.Icon("close")
+				</button>
+			</div>
+		}
 		if v.ShowStatus {
 			if v.Republish != "" {
 				@ui.Badge(ui.BadgeProps{Label: "Unpublished changes"})
@@ -285,6 +295,7 @@ templ publishCard(v editorView) {
 			<nav class="ui-stack" aria-label="More about this record">
 				<a class="revisions-link" href={ templ.SafeURL(v.RevisionsHref) }>Revisions</a>
 				<a class="revisions-link" href={ templ.SafeURL(v.UsageHref) }>Used in</a>
+				<a class="revisions-link" href={ templ.SafeURL(v.APIHref) } target="_blank" rel="noopener" data-api-json>API JSON</a>
 				if v.PreviewHref != "" {
 					<a class="preview-link" href={ templ.SafeURL(v.PreviewHref) } target="_blank" rel="noopener">Preview draft</a>
 				}

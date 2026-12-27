@@ -24,8 +24,8 @@ Sign in at `/admin/login`. The panel lists the collections in the content model.
 A record has a draft and a published state. Saving keeps your changes as the draft. Visitors keep seeing the version published last until you publish again. **Publish** makes the draft public; **Unpublish** hides it; **Discard** drops the draft and returns to the published version.
 
 A page built from sections shows one line per section, with its type and first words; select it to open it.
-**Add …** puts a new section of that type at the end. **Up**, **Down**, **Duplicate** and **Remove** act on the
-open section. None of this is stored until you save.
+**Add …** puts a new section of that type at the end. **↑** and **↓** in a section's line move it, open or not.
+**Duplicate** and **Remove** are inside the open section. None of this is stored until you save.
 
 A list of chosen records, such as the articles of a section, has one row for each: **Add** puts a row at the
 end, you search it by name, and **Up**, **Down** and **Remove** order the list. The page shows them in that order.
@@ -37,10 +37,19 @@ empty.
 columns, turns header rows and columns on and off, and holds the caption. **Tab** moves to the next cell. In
 pasted tables, headings and lists inside cells become plain paragraphs and merged cells are split.
 
-**Video / map** asks for a link. A YouTube or Vimeo video goes into the text with its picture and title; the server
+**↑** and **↓** move the paragraph, list, table or card the cursor is in. A picture or video card can also be
+dragged.
+
+**Video** and **Map** each ask for a link. A YouTube or Vimeo video goes into the text with its picture and title; the server
 needs to reach the provider for those, and without it the video is added by its link alone. A Google Maps or
 OpenStreetMap address from the browser's address bar goes in as a map card. Short share links such as
 `maps.app.goo.gl` are refused.
+
+**API JSON** on a record shows what the API answers for it: the draft, as your account gets it, and the public
+version, as a site without a sign-in gets it.
+
+The **×** beside **Publishing** closes the right column, to give the text the whole width; **Show publishing**
+brings it back. The panel remembers the choice in that browser.
 
 ## Approval before publishing
 

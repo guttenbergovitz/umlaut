@@ -5,6 +5,7 @@ locales:
   supported: [en, pl]
 collections:
   categories:
+    name: Categories
     taxonomy: true
     hierarchical: true
     label: name
@@ -12,6 +13,8 @@ collections:
       name: {type: text, required: true, label: Name}
       parent: {type: relation, to: categories, label: Parent}
   authors:
+    name: Authors
+    icon: user
     label: name
     fields:
       name: {type: text, required: true, label: Name}
@@ -19,6 +22,7 @@ collections:
       site: {type: url, label: Website}
       portrait: {type: image, label: Portrait}
   articles:
+    name: Articles
     label: title
     seo: true
     localisation: {mode: fields}
@@ -55,6 +59,8 @@ collections:
         max_columns: 4
         caption: true
   pages:
+    name: Pages
+    icon: layout
     label: title
     seo: true
     fields:
@@ -87,6 +93,8 @@ collections:
           heading: {type: text, label: Heading}
           picture: {type: image, label: Picture}
   announcements:
+    name: Announcements
+    icon: alert
     label: title
     # Published only once someone other than the author approves.
     workflow: approval
@@ -94,6 +102,7 @@ collections:
       title: {type: text, required: true, label: Title}
       body: {type: richtext, label: Text}
   settings:
+    name: Site settings
     singleton: true
     fields:
       title: {type: text, required: true, label: Site name}
