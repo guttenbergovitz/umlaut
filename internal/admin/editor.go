@@ -46,6 +46,8 @@ type editorField struct {
 	// Ref is set for a sub-field that names records; Relation is its picker.
 	Ref      *schema.Field
 	Relation *relationView
+	// Hidden is a sub-field the model keeps off the form: only its value travels, as hidden input.
+	Hidden bool
 }
 
 // translationLink leads to the translation form of one locale.

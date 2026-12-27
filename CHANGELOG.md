@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.35.2
+
+- **Fixed:** `hidden: true` on a field inside a group or block now keeps it off the form. Its value is kept
+  when the record is saved.
+
 ## v0.35.1
 
 - **Fixed:** on a phone a field that took the focus could end up under the fixed Save bar.

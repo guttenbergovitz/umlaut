@@ -61,3 +61,32 @@ func TestRelationInput_ListsChoicesInTheirOrder(t *testing.T) {
 		}
 	}
 }
+
+// A hidden sub-field is not shown, but its value has to survive a save: it travels as hidden input.
+func TestEntries_HiddenSubFieldsKeepTheirValue(t *testing.T) {
+	f := schema.Field{Type: schema.Blocks, Repeatable: true, Blocks: map[string]schema.Field{"b": {
+		Order: []string{"code", "shown", "people"},
+		Fields: map[string]schema.Field{
+			"code":   {Type: schema.Text, Hidden: true},
+			"shown":  {Type: schema.Text},
+			"people": {Type: schema.Relation, To: "authors", Multiple: true, Hidden: true},
+		},
+	}}}
+	coll := schema.Collection{Fields: map[string]schema.Field{"sections": f}}
+	stored := map[string]any{"sections": []any{map[string]any{"type": "b", "code": "internal-7", "shown": "Hi", "people": []any{"a1", "a2"}}}}
+	v := editorView{}
+	v.setStructured(coll, nil, storedEntries(coll, nil, stored), nil, "/op")
+	var out strings.Builder
+	if err := structuredInput(v.Structured[0], "/op").Render(context.Background(), &out); err != nil {
+		t.Fatal(err)
+	}
+	page := out.String()
+	for _, want := range []string{`type="hidden" name="sections.0.code" value="internal-7"`, `type="hidden" name="sections.0.people" value="a1"`, `type="hidden" name="sections.0.people" value="a2"`, "1. b: Hi"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+	if strings.Contains(page, `>code<`) || strings.Contains(page, `data-field="sections.0.people"`) {
+		t.Errorf("a hidden field is shown: %s", page)
+	}
+}

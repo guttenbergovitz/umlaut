@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"strings"
+
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"github.com/guttenbergovitz/umlaut/internal/ui"
 )
@@ -23,22 +25,26 @@ templ structuredInput(s structuredView, opPath string) {
 						<input type="hidden" name={ e.Prefix + ".type" } value={ e.Type }/>
 					}
 					for _, f := range e.Fields {
-						<div
-							class="editor-field"
-							if f.Relation == nil {
-								id={ "field-" + f.Name }
-								tabindex="-1"
-							}
-						>
-							if f.Relation != nil {
-								@relationInput(*f.Relation, opPath)
-							} else {
-								@editorInput(f)
-							}
-							if f.Help != "" {
-								<p class="field-help">{ f.Help }</p>
-							}
-						</div>
+						if f.Hidden {
+							@hiddenValue(f)
+						} else {
+							<div
+								class="editor-field"
+								if f.Relation == nil {
+									id={ "field-" + f.Name }
+									tabindex="-1"
+								}
+							>
+								if f.Relation != nil {
+									@relationInput(*f.Relation, opPath)
+								} else {
+									@editorInput(f)
+								}
+								if f.Help != "" {
+									<p class="field-help">{ f.Help }</p>
+								}
+							</div>
+						}
 					}
 					if s.Repeatable && !s.ReadOnly {
 						<div class="entry-actions">
@@ -67,4 +73,18 @@ templ structuredInput(s structuredView, opPath string) {
 			</div>
 		}
 	</fieldset>
+}
+
+// hiddenValue carries a hidden sub-field through the form, so a save does not drop it. A list of
+// records posts one input for each: a browser changes line breaks inside one value.
+templ hiddenValue(f editorField) {
+	if f.Value != "" {
+		if f.Multiple {
+			for _, v := range strings.Split(f.Value, "\n") {
+				<input type="hidden" name={ f.Name } value={ v }/>
+			}
+		} else {
+			<input type="hidden" name={ f.Name } value={ f.Value }/>
+		}
+	}
 }
