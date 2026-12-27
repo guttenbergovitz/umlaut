@@ -116,6 +116,8 @@ type Field struct {
 	Placement string `yaml:"placement"`
 	// Tab names the editor tab a top-level field sits on; it changes only the panel (ADR 0061).
 	Tab string `yaml:"tab"`
+	// Section names the collapsible box neighbouring fields share in the editor (ADR 0066).
+	Section string `yaml:"section"`
 	// The options of a table field: what its cells hold (text, link), where its header cells are
 	// (none, row, column, both), its size limits and whether it has a caption.
 	Cells      []string `yaml:"cells"`
@@ -348,6 +350,9 @@ func checkField(model *Model, cname string, c Collection, fname string, f Field)
 	}
 	if f.Tab != "" && f.Placement == "sidebar" {
 		return fmt.Errorf("collection %s field %s: a sidebar field has no tab", cname, fname)
+	}
+	if f.Section != "" && f.Placement == "sidebar" {
+		return fmt.Errorf("collection %s field %s: a sidebar field has no section", cname, fname)
 	}
 	switch {
 	case f.Filter != nil && f.Type != Relation:
@@ -783,6 +788,9 @@ func checkEntryFields(model *Model, cname, fname string, fields map[string]Field
 		}
 		if sf.Tab != "" {
 			return fmt.Errorf("collection %s field %s.%s: only a top-level field has a tab", cname, fname, sname)
+		}
+		if sf.Section != "" {
+			return fmt.Errorf("collection %s field %s.%s: only a top-level field has a section", cname, fname, sname)
 		}
 		switch sf.Type {
 		case Text, Textarea, RichText, Number, Integer, Email, URL, Boolean, Date, Datetime, Video:

@@ -8,7 +8,7 @@ weight: 5
 
 | Area | Stage | Done | Total | Progress |
 | --- | --- | ---: | ---: | ---: |
-| Content model | 1 | 25 | 31 | 80% |
+| Content model | 1 | 26 | 31 | 83% |
 | Rich content | 4 | 11 | 12 | 91% |
 | Localisation | 3 | 7 | 8 | 87% |
 | Media | 2 | 10 | 13 | 76% |
@@ -25,8 +25,8 @@ The first open items of every area, in the order of the parity list. Items that 
 ### Content model
 
 - Field placement and derived defaults
-- Named and collapsible sections inside a tab
 - Schema split across several files
+- Reusable content components
 
 ### Rich content
 

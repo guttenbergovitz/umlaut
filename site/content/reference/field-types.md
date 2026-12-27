@@ -130,7 +130,8 @@ already exist are not changed. `min` and `max` bound `number` and `integer`, ins
 
 `label` and `help` caption a field, and `hidden: true` keeps it off the form. On a top-level field
 `placement: sidebar` puts it beside the form and `tab: Name` puts it on a tab. Fields without a tab are on a
-first tab, "Content". Layout does not change stored data or the API.
+first tab, "Content". `section: Name` boxes neighbouring fields of the same name; the editor can fold the box.
+Layout does not change stored data or the API.
 
 There are no `location` or JSON field types
 ([ADR 0053](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0053-scope-trim-and-no-embedded-bbolt-cache.md)).

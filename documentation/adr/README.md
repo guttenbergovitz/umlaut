@@ -81,3 +81,4 @@ Routine implementation choices do not need one.
 | 0063 | Finding records by title in the panel | Accepted |
 | 0064 | A record carries its last change time | Accepted |
 | 0065 | A video field | Accepted |
+| 0066 | Named sections in the editor | Accepted |
