@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.34.0
 
 - A refused field inside a section shows its message there, the section opens and names the number of errors,
   and the list at the top links to each field. Required fields are marked. A section now reports every failing
