@@ -209,6 +209,12 @@ templ publicationForms(v editorView) {
 			<input type="hidden" name="csrf_token" value={ v.CSRF }/>
 		</form>
 	}
+	if v.Review != nil {
+		<form id={ v.formID("review-form") } method="post" action={ templ.SafeURL(v.Review.Action) } class="publish-form">
+			<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+			<input type="hidden" name="revision" value={ v.Revision }/>
+		</form>
+	}
 	if v.CanDiscard {
 		<form id={ v.formID("discard-form") } method="post" action={ templ.SafeURL(v.DiscardAction) } class="discard-form">
 			<input type="hidden" name="csrf_token" value={ v.CSRF }/>
@@ -241,7 +247,7 @@ templ publishCard(v editorView) {
 				<span data-save-draft hidden></span>
 			}
 			if label := v.publishButton(); label != "" {
-				if v.Saveable && !v.Drawer {
+				if v.Saveable && !v.Drawer && v.Review == nil {
 					// Part of the record form: what is on screen is saved, then published.
 					for _, f := range v.DraftMedia {
 						<input type="hidden" name="media_offered" value={ f.ID }/>
@@ -257,6 +263,7 @@ templ publishCard(v editorView) {
 				<span data-publish hidden></span>
 			}
 		</div>
+		@reviewPanel(v)
 		if v.ShowStatus {
 			<div class="publish-actions ui-stack">
 				if v.CanPublish && v.Published {
@@ -287,6 +294,26 @@ templ publishCard(v editorView) {
 			</nav>
 		}
 	</section>
+}
+
+// reviewPanel shows where the draft stands with its reviewer. It decides about what is saved.
+templ reviewPanel(v editorView) {
+	if v.Review != nil {
+		<div class="review-panel ui-stack">
+			<p class="field-note" role="status">{ v.Review.Status }</p>
+			if v.Review.CanAsk {
+				<button type="submit" class="button button-primary" form={ v.formID("review-form") } name="decision" value="request"><span>Ask for review</span></button>
+			}
+			if v.Review.CanDecide {
+				<button type="submit" class="button button-primary" form={ v.formID("review-form") } name="decision" value="approve"><span>Approve</span></button>
+				<div class="field">
+					<label class="field-label" for={ v.formID("review-note") }>Reason for rejecting</label>
+					<textarea class="ui-input" rows="2" maxlength="1000" id={ v.formID("review-note") } name="note" form={ v.formID("review-form") }></textarea>
+				</div>
+				<button type="submit" class="button button-secondary" form={ v.formID("review-form") } name="decision" value="reject"><span>Reject</span></button>
+			}
+		</div>
+	}
 }
 
 // publishMedia offers to publish the draft files the record shows.

@@ -16,6 +16,7 @@ templ dashboardBody(v dashboardView) {
 	<div class="dashboard-workbench">
 		<div class="dashboard-main ui-stack">
 			@dashboardAttention(v.Rows)
+			@dashboardWaiting(v.Waiting)
 			@dashboardRecent(v.Recent)
 		</div>
 		<div class="dashboard-aside">
@@ -66,6 +67,34 @@ templ dashboardAttention(rows []dashRow) {
 	</section>
 }
 
+// dashboardWaiting lists the drafts someone asked to have reviewed (ADR 0067).
+templ dashboardWaiting(records []recentChange) {
+	if len(records) > 0 {
+		<section class="ui-box dashboard-panel">
+			<div class="dashboard-panel__header"><h2>Waiting for review</h2></div>
+			@changeList(records)
+		</section>
+	}
+}
+
+templ changeList(changes []recentChange) {
+	<ul class="dashboard-type-list">
+		for _, c := range changes {
+			<li class="dashboard-type-row">
+				<a class="dashboard-type-row__link" href={ templ.SafeURL(c.Href) }>
+					<strong>{ c.Title }</strong>
+					<span class="dashboard-type-row__counts">
+						{ c.Type } · { c.At.UTC().Format("2006-01-02 15:04 UTC") }
+						if c.By != "" {
+							· { c.By }
+						}
+					</span>
+				</a>
+			</li>
+		}
+	</ul>
+}
+
 // dashboardRecent lists the latest changes across the types the viewer reads (ADR 0064).
 templ dashboardRecent(changes []recentChange) {
 	<section class="ui-box dashboard-panel">
@@ -73,21 +102,7 @@ templ dashboardRecent(changes []recentChange) {
 		if len(changes) == 0 {
 			<p class="field-note">Nothing has changed yet.</p>
 		} else {
-			<ul class="dashboard-type-list">
-				for _, c := range changes {
-					<li class="dashboard-type-row">
-						<a class="dashboard-type-row__link" href={ templ.SafeURL(c.Href) }>
-							<strong>{ c.Title }</strong>
-							<span class="dashboard-type-row__counts">
-								{ c.Type } · { c.At.UTC().Format("2006-01-02 15:04 UTC") }
-								if c.By != "" {
-									· { c.By }
-								}
-							</span>
-						</a>
-					</li>
-				}
-			</ul>
+			@changeList(changes)
 		}
 	</section>
 }

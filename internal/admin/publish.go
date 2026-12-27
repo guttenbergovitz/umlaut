@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -39,6 +40,13 @@ func (h *handler) setPublished(w http.ResponseWriter, r *http.Request, publish b
 	if err != nil {
 		h.fail(w, r, typ, err)
 		return
+	}
+	// A draft that waits for approval is refused before any of its files goes public.
+	if publish {
+		if err = h.data.Publishable(r.Context(), typ, id); errors.Is(err, content.ErrNotApproved) {
+			http.Redirect(w, r, "/admin/"+typ+"/"+id+"?held=approval", http.StatusSeeOther)
+			return
+		}
 	}
 	// Files go first, so the record is never public with a file that is not.
 	if publish && r.PostForm.Get("publish_media") != "" {
@@ -85,6 +93,10 @@ func (h *handler) publishSaved(w http.ResponseWriter, r *http.Request, s session
 	rec, err := h.recordOf(ctx, t, id)
 	if err != nil {
 		h.fail(w, r, typ, err)
+		return
+	}
+	if err = h.data.Publishable(ctx, typ, id); errors.Is(err, content.ErrNotApproved) {
+		http.Redirect(w, r, "/admin/"+typ+"/"+id+"?held=approval", http.StatusSeeOther)
 		return
 	}
 	files, err := h.draftMedia(ctx, s, t.coll, rec)

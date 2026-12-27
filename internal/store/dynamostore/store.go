@@ -197,6 +197,11 @@ func (s *Store) item(rec content.Record) (map[string]types.AttributeValue, error
 	if rec.UpdatedBy != "" {
 		out["updated_by"] = sval(rec.UpdatedBy)
 	}
+	if rec.Review != nil {
+		if body, err := json.Marshal(rec.Review); err == nil {
+			out["review"] = sval(string(body))
+		}
+	}
 	if rec.DeletedAt != nil {
 		out["deleted_at"] = sval(rec.DeletedAt.UTC().Format(time.RFC3339Nano))
 	}
@@ -586,6 +591,11 @@ func decode(it map[string]types.AttributeValue, typ string) (content.Record, err
 	}
 	if b, ok := it["published"].(*types.AttributeValueMemberBOOL); ok {
 		rec.Published = b.Value
+	}
+	if review := attrS(it, "review"); review != "" {
+		if err := json.Unmarshal([]byte(review), &rec.Review); err != nil {
+			return content.Record{}, fmt.Errorf("decode review of %s: %w", id, err)
+		}
 	}
 	if live := attrS(it, "live"); live != "" {
 		if err := json.Unmarshal([]byte(live), &rec.Live); err != nil {

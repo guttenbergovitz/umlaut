@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A content type can ask for approval (`workflow: approval`): someone else approves the draft before it can be
+  published. There is a new `approve` right, and the dashboard lists what waits.
+
 ## v0.48.0
 
 - Neighbouring fields that name the same `section` share a box in the editor that can be folded.

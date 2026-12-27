@@ -119,7 +119,7 @@ func Open(path string) (*Store, error) {
 		}
 	}
 	// ADR 0056. No backfill: nothing wrote translations before these columns existed.
-	for _, table := range []string{"records.live_translations", "revisions.translations", "revisions.author", "records.updated_at", "records.updated_by"} {
+	for _, table := range []string{"records.live_translations", "revisions.translations", "revisions.author", "records.updated_at", "records.updated_by", "records.review"} {
 		if err := addTextColumn(context.Background(), db, table); err != nil {
 			_ = db.Close()
 			return nil, err
@@ -183,6 +183,10 @@ func (s *Store) insert(ctx context.Context, rec content.Record, singleton bool) 
 	if err != nil {
 		return content.Record{}, err
 	}
+	review, err := reviewJSON(rec.Review)
+	if err != nil {
+		return content.Record{}, err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return content.Record{}, fmt.Errorf("begin insert: %w", err)
@@ -198,9 +202,9 @@ func (s *Store) insert(ctx context.Context, rec content.Record, singleton bool) 
 		}
 	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO records (type, id, published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations, live_translations, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO records (type, id, published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations, live_translations, updated_at, updated_by, review) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		rec.Type, id, boolToInt(rec.Published), string(data), rec.CreatedBy, live,
-		nullTime(rec.FirstPublishedAt), nullTime(rec.LastPublishedAt), nullTime(rec.DeletedAt), translations, liveTr, nullTime(rec.UpdatedAt), rec.UpdatedBy); err != nil {
+		nullTime(rec.FirstPublishedAt), nullTime(rec.LastPublishedAt), nullTime(rec.DeletedAt), translations, liveTr, nullTime(rec.UpdatedAt), rec.UpdatedBy, review); err != nil {
 		return content.Record{}, fmt.Errorf("insert record: %w", err)
 	}
 	if err := claimRows(ctx, tx, rec.Type, id, rec.Claims); err != nil {
@@ -235,6 +239,10 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 	if err != nil {
 		return err
 	}
+	review, err := reviewJSON(rec.Review)
+	if err != nil {
+		return err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin update: %w", err)
@@ -252,10 +260,10 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 	}
 	prev := content.Record{Published: wasLive != 0, LastPublishedAt: parseNullTime(lastPub)}
 	res, err := tx.ExecContext(ctx,
-		`UPDATE records SET published = ?, data = ?, live = ?, first_published_at = ?, last_published_at = ?, deleted_at = ?, translations = ?, live_translations = ?, updated_at = ?, updated_by = ? WHERE type = ? AND id = ?`,
+		`UPDATE records SET published = ?, data = ?, live = ?, first_published_at = ?, last_published_at = ?, deleted_at = ?, translations = ?, live_translations = ?, updated_at = ?, updated_by = ?, review = ? WHERE type = ? AND id = ?`,
 		boolToInt(rec.Published), string(data), live,
 		nullTime(rec.FirstPublishedAt), nullTime(rec.LastPublishedAt), nullTime(rec.DeletedAt),
-		translations, liveTr, nullTime(rec.UpdatedAt), rec.UpdatedBy, rec.Type, rec.ID)
+		translations, liveTr, nullTime(rec.UpdatedAt), rec.UpdatedBy, review, rec.Type, rec.ID)
 	if err != nil {
 		return fmt.Errorf("update record: %w", err)
 	}
@@ -293,10 +301,10 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 func (s *Store) Get(ctx context.Context, typ, id string) (content.Record, error) {
 	var published int
 	var data, owner string
-	var live, firstPub, lastPub, deleted, translations, liveTr, updated, updatedBy sql.NullString
+	var live, firstPub, lastPub, deleted, translations, liveTr, updated, updatedBy, review sql.NullString
 	err := s.db.QueryRowContext(ctx,
-		`SELECT published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations, live_translations, updated_at, updated_by FROM records WHERE type = ? AND id = ?`, typ, id).
-		Scan(&published, &data, &owner, &live, &firstPub, &lastPub, &deleted, &translations, &liveTr, &updated, &updatedBy)
+		`SELECT published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations, live_translations, updated_at, updated_by, review FROM records WHERE type = ? AND id = ?`, typ, id).
+		Scan(&published, &data, &owner, &live, &firstPub, &lastPub, &deleted, &translations, &liveTr, &updated, &updatedBy, &review)
 	if errors.Is(err, sql.ErrNoRows) {
 		return content.Record{}, content.ErrNotFound
 	}
@@ -305,13 +313,16 @@ func (s *Store) Get(ctx context.Context, typ, id string) (content.Record, error)
 	}
 	rec, err := decode(id, typ, published, data, owner, live, firstPub, lastPub, deleted, translations, liveTr)
 	rec.UpdatedAt, rec.UpdatedBy = parseNullTime(updated), updatedBy.String
+	if err == nil {
+		rec.Review, err = parseReview(review)
+	}
 	return rec, err
 }
 
 // List implements content.Repository.
 func (s *Store) List(ctx context.Context, typ string) ([]content.Record, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations, live_translations, updated_at, updated_by FROM records WHERE type = ? ORDER BY id`, typ)
+		`SELECT id, published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations, live_translations, updated_at, updated_by, review FROM records WHERE type = ? ORDER BY id`, typ)
 	if err != nil {
 		return nil, fmt.Errorf("list records: %w", err)
 	}
@@ -677,4 +688,27 @@ func claimRows(ctx context.Context, tx *sql.Tx, typ, id string, claims map[strin
 		}
 	}
 	return nil
+}
+
+// reviewJSON stores a review as text, or nothing when the record has none.
+func reviewJSON(r *content.Review) (sql.NullString, error) {
+	if r == nil {
+		return sql.NullString{}, nil
+	}
+	body, err := json.Marshal(r)
+	if err != nil {
+		return sql.NullString{}, fmt.Errorf("encode review: %w", err)
+	}
+	return sql.NullString{String: string(body), Valid: true}, nil
+}
+
+func parseReview(text sql.NullString) (*content.Review, error) {
+	if !text.Valid {
+		return nil, nil
+	}
+	var r content.Review
+	if err := json.Unmarshal([]byte(text.String), &r); err != nil {
+		return nil, fmt.Errorf("decode review: %w", err)
+	}
+	return &r, nil
 }

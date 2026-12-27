@@ -28,6 +28,7 @@ import (
 //	POST /admin/{type}/new/edit         entry operation on the new-record form, unsaved
 //	GET  /admin/{type}/{id}/revisions   revision history
 //	POST /admin/{type}/{id}/restore     restore a saved version
+//	POST /admin/{type}/{id}/review      ask for review, approve or reject
 func (h *handler) typeRoutes(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/admin/"), "/"), "/")
 	if len(parts) == 0 || parts[0] == "" || len(parts) > 3 {
@@ -57,6 +58,9 @@ func (h *handler) typeRoutes(w http.ResponseWriter, r *http.Request) {
 	case len(parts) == 3 && parts[2] == "unpublish" && r.Method == http.MethodPost:
 		r.SetPathValue("id", parts[1])
 		h.requireSession(h.unpublishRecord)(w, r)
+	case len(parts) == 3 && parts[2] == "review" && r.Method == http.MethodPost:
+		r.SetPathValue("id", parts[1])
+		h.requireSession(h.reviewRecord)(w, r)
 	case len(parts) == 3 && parts[2] == "discard" && r.Method == http.MethodPost:
 		r.SetPathValue("id", parts[1])
 		h.requireSession(h.discardRecord)(w, r)
