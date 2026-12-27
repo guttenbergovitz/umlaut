@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed:** saving in the panel silently replaced a change another person had saved after the form was
+  opened. The save is now refused, what was typed stays in the form, and saving again replaces on purpose.
+
 ## v0.36.0
 
 - A group may hold one set of fields instead of a list: leave out `repeatable`.
