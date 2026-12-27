@@ -91,10 +91,14 @@ func (h *handler) shownValue(ctx context.Context, s session, f schema.Field, v a
 		}
 		text = strings.Join(names, ", ")
 	default:
-		if str, ok := v.(string); ok {
+		if f.Type == schema.Select {
+			chosen := strings.Split(rawValue(f.Type, v), "\n")
+			for i := range chosen {
+				chosen[i] = f.Options.Label(chosen[i])
+			}
+			text = strings.Join(chosen, ", ")
+		} else if str, ok := v.(string); ok {
 			text = str
-		} else if f.Type == schema.Select && f.Multiple {
-			text = strings.ReplaceAll(rawValue(f.Type, v), "\n", ", ")
 		} else if raw, err := json.Marshal(v); err == nil {
 			text = string(raw)
 		}

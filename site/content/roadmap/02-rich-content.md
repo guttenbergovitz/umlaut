@@ -1,6 +1,6 @@
 ---
 title: "Rich content"
-description: "8 of 10 done."
+description: "9 of 11 done."
 weight: 20
 stage: "4"
 ---
@@ -13,6 +13,7 @@ stage: "4"
 - [x] Tables inside rich text
 - [x] Table field
 - [x] Field defaults, and limits on numbers
+- [x] Select options with labels, and a limit on a multiple selection
 - [x] Video embeds inside rich text
 - [ ] Map embeds inside rich text
 - [ ] Markdown authoring alongside structured rich text

@@ -9,7 +9,7 @@ weight: 5
 | Area | Stage | Done | Total | Progress |
 | --- | --- | ---: | ---: | ---: |
 | Content model | 1 | 25 | 31 | 80% |
-| Rich content | 4 | 8 | 10 | 80% |
+| Rich content | 4 | 9 | 11 | 81% |
 | Localisation | 3 | 7 | 8 | 87% |
 | Media | 2 | 10 | 13 | 76% |
 | Editorial workflow | 2 | 14 | 18 | 77% |

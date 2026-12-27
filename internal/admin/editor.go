@@ -39,7 +39,7 @@ type editorField struct {
 	Value     string
 	Help      string
 	Checked   bool
-	Options   []string
+	Options   schema.Choices
 	Multiple  bool
 	ReadOnly  bool
 	Errors    []string

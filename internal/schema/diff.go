@@ -97,13 +97,13 @@ func diffSameField(path string, old, new Field) []Change {
 	default:
 		out = append(out, Change{fmt.Sprintf("field %s max_length %d -> %d", path, old.MaxLength, new.MaxLength), false})
 	}
-	for _, o := range old.Options {
-		if !slices.Contains(new.Options, o) {
+	for _, o := range old.Options.Values() {
+		if !new.Options.Has(o) {
 			out = append(out, Change{fmt.Sprintf("field %s removed option %q", path, o), true})
 		}
 	}
-	for _, o := range new.Options {
-		if !slices.Contains(old.Options, o) {
+	for _, o := range new.Options.Values() {
+		if !old.Options.Has(o) {
 			out = append(out, Change{fmt.Sprintf("field %s added option %q", path, o), false})
 		}
 	}

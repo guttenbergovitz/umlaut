@@ -100,9 +100,9 @@ func scalarSchema(f Field) map[string]any {
 	case Boolean:
 		return map[string]any{"type": "boolean"}
 	case Select:
-		item := map[string]any{"type": "string", "enum": f.Options}
+		item := map[string]any{"type": "string", "enum": f.Options.Values()}
 		if f.Multiple {
-			return listSchema(item, 0, true)
+			return listSchema(item, f.MaxItems, true)
 		}
 		return item
 	case Date:

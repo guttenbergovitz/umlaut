@@ -43,7 +43,12 @@ collections:
       channels:
         type: select
         multiple: true
-        options: [web, newsletter, social]
+        # An option is its value, or {value, label}. Records store the value.
+        options:
+          - {value: web, label: Website}
+          - newsletter
+          - {value: social, label: Social media}
+        max_items: 2
       url_name:
         type: slug
         max_length: 80

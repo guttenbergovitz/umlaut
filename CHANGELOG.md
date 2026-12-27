@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A `select` option can have a label shown in the panel, and a multiple select a `max_items` limit.
+
 ## v0.41.0
 
 - Fields take a `default` for new records, and `number` and `integer` take `min` and `max`.

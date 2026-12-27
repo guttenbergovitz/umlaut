@@ -87,7 +87,7 @@ func (h *handler) definition(w http.ResponseWriter, r *http.Request) {
 	for _, name := range form.Fields.FieldNames() {
 		f := form.Fields.Fields[name]
 		fields = append(fields, fieldJSON{Name: name, Type: string(f.Type), Label: f.Label, Required: f.Required,
-			Multiple: f.Multiple, MaxLength: f.MaxLength, Options: f.Options})
+			Multiple: f.Multiple, MaxLength: f.MaxLength, Options: f.Options.Values()})
 	}
 	reply(w, http.StatusOK, map[string]any{"key": form.Key, "honeypot": Honeypot, "fields": fields})
 }

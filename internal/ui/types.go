@@ -104,8 +104,10 @@ type SelectFieldProps struct {
 	Caption string
 	Value   string
 	Options []string
-	Errors  []string
-	Help    string
+	// Label gives the text of an option; nil shows the value itself.
+	Label  func(value string) string
+	Errors []string
+	Help   string
 }
 
 // CheckboxFieldProps describes a labelled checkbox. Like the reference, it sends a presence
