@@ -19,6 +19,8 @@ const (
 	maxHrefBytes    = 2048
 	maxAltChars     = 1000
 	maxCaptionChars = 500
+	maxTableRows    = 100
+	maxTableColumns = 20
 )
 
 // Validate checks that v is a valid ProseMirror document tree conforming to ADR 0030.
@@ -193,6 +195,8 @@ func validateBlock(v any, path string) error {
 		return validateBlockSlice(node["content"], path+".content")
 	case "image":
 		return validateImage(node, path)
+	case "table":
+		return validateTable(node, path)
 	default:
 		return fmt.Errorf("%s.type: unsupported block %q", path, t)
 	}
@@ -459,6 +463,8 @@ func renderBlocks(b *strings.Builder, nodes []any) {
 			b.WriteString("<blockquote>")
 			renderBlocks(b, sliceOf(node["content"]))
 			b.WriteString("</blockquote>")
+		case "table":
+			renderTable(b, node)
 		case "image":
 			attrs, _ := node["attrs"].(map[string]any)
 			mediaID, _ := attrs["media"].(string)
