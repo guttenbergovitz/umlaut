@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -52,19 +51,14 @@ func makeAuthor(t *testing.T, e env, name string) string {
 	return rec.ID
 }
 
-// optionOf returns the option element for an author ID, or "" when the page does not offer it.
-func optionOf(body, id string) string {
-	re := regexp.MustCompile(`<option value="` + regexp.QuoteMeta(id) + `"[^>]*>[^<]*</option>`)
-	return re.FindString(body)
-}
-
 func TestRelation_PickerShowsLabelsAndSavesID(t *testing.T) {
 	e := newRelationsEnv(t)
 	ana := makeAuthor(t, e, "Ana")
 	cookie := signIn(t, e, "root")
 	page := e.do(t, "GET", "/admin/articles/new", nil, cookie).Body.String()
-	if opt := optionOf(page, ana); !strings.Contains(opt, ">Ana<") {
-		t.Fatalf("picker option for Ana = %q, want its label shown", opt)
+	// The single field and the list both search for records; neither page load lists them all.
+	if strings.Count(page, `data-reference-type="authors"`) < 2 || strings.Contains(page, ana) {
+		t.Fatal("want a search picker for the author and one in the tags list, without preloaded records")
 	}
 	csrf := csrfFrom(t, page)
 	got := e.do(t, "POST", "/admin/articles/new", url.Values{"csrf_token": {csrf}, "title": {"Post"}, "author": {ana}}, cookie)

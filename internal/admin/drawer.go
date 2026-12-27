@@ -77,7 +77,7 @@ func (h *handler) showDrawer(w http.ResponseWriter, r *http.Request, typ, id str
 		return
 	}
 	v := newEditorView(t.coll, t.rules, label(t.coll, rec, t.rules), drawerPath(id), s.csrf, recordValues(t.coll, rec), nil)
-	rels, relErr := h.formRelations(r.Context(), s, t, &v, nil, rec.Data, rec.Data, nil)
+	rels, relErr := h.formRelations(r.Context(), s, t, &v, rec.Data, rec.Data, nil)
 	if relErr != nil {
 		h.fail(w, r, typ, relErr)
 		return
@@ -97,7 +97,7 @@ func (h *handler) newDrawer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := newEditorView(t.coll, t.rules, "New "+typ, "/admin/"+typ+"/drawer/new", s.csrf, nil, nil)
-	rels, relErr := h.formRelations(r.Context(), s, t, &v, nil, nil, nil, nil)
+	rels, relErr := h.formRelations(r.Context(), s, t, &v, nil, nil, nil)
 	if relErr != nil {
 		h.fail(w, r, typ, relErr)
 		return
@@ -206,7 +206,7 @@ func (v editorView) labelsScript() string {
 	return `<script type="application/json" data-reference-labels>` + v.labelsJSON() + `</script>`
 }
 
-// labelsJSON gives the labels of the chosen records of the single references, those inside sections
+// labelsJSON gives the labels of the chosen records, those inside sections
 // too, for the picker to show without a search. Go escapes HTML characters in JSON, so the block is
 // safe inside a script element.
 func (v editorView) labelsJSON() string {
@@ -222,9 +222,6 @@ func (v editorView) labelsJSON() string {
 	}
 	labels := map[string]string{}
 	for _, r := range relations {
-		if r.Multiple {
-			continue
-		}
 		for _, p := range r.Picks {
 			if p.Selected {
 				labels[p.ID] = p.Label
