@@ -94,6 +94,26 @@ func Run(t *testing.T, newRepo func(t *testing.T) content.Repository) {
 		}
 	})
 
+	t.Run("Record_CarriesItsLastChange", func(t *testing.T) {
+		repo := newRepo(t)
+		rec, err := repo.Insert(content.WithActor(ctx, "mara"), content.Record{Type: "articles", Data: map[string]any{"title": "a"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		first, err := repo.Get(ctx, "articles", rec.ID)
+		if err != nil || first.UpdatedAt == nil || first.UpdatedBy != "mara" {
+			t.Fatalf("after insert: %v %q %v", first.UpdatedAt, first.UpdatedBy, err)
+		}
+		first.Data = map[string]any{"title": "b"}
+		if err = repo.Update(content.WithActor(ctx, "rita"), first); err != nil {
+			t.Fatal(err)
+		}
+		list, err := repo.List(ctx, "articles")
+		if err != nil || len(list) != 1 || list[0].UpdatedBy != "rita" || list[0].UpdatedAt == nil || list[0].UpdatedAt.Before(*first.UpdatedAt) {
+			t.Errorf("after update: %+v %v", list, err)
+		}
+	})
+
 	t.Run("Revisions_NameWhoWrote", func(t *testing.T) {
 		repo := newRepo(t)
 		rec, err := repo.Insert(content.WithActor(ctx, "mara"), content.Record{Type: "articles", Data: map[string]any{"title": "a"}})

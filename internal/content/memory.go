@@ -102,6 +102,7 @@ func (r *MemoryRepository) insert(ctx context.Context, rec Record, singleton boo
 	r.setClaims(rec.Type, rec.ID, rec.Claims)
 	rec.Claims = nil
 	rec = cloneRecord(rec)
+	Stamp(ctx, &rec)
 	if r.records[rec.Type] == nil {
 		r.records[rec.Type] = make(map[string]Record)
 		r.revisions[rec.Type] = make(map[string][]Revision)
@@ -130,6 +131,7 @@ func (r *MemoryRepository) Update(ctx context.Context, rec Record) error {
 	}
 	rec.Claims = nil
 	rec = cloneRecord(rec)
+	Stamp(ctx, &rec)
 	r.records[rec.Type][rec.ID] = rec
 	revs := r.revisions[rec.Type][rec.ID]
 	last := revs[len(revs)-1]
@@ -255,6 +257,7 @@ func cloneRecord(rec Record) Record {
 	rec.FirstPublishedAt = cloneTimePtr(rec.FirstPublishedAt)
 	rec.LastPublishedAt = cloneTimePtr(rec.LastPublishedAt)
 	rec.DeletedAt = cloneTimePtr(rec.DeletedAt)
+	rec.UpdatedAt = cloneTimePtr(rec.UpdatedAt)
 	rec.Translations = cloneTranslations(rec.Translations)
 	rec.LiveTranslations = cloneTranslations(rec.LiveTranslations)
 	return rec
