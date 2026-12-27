@@ -66,6 +66,15 @@ collections:
                 type: relation
                 to: authors
                 multiple: true
+      # A group without repeatable is one object. tab groups fields in the panel (ADR 0061).
+      teaser:
+        type: group
+        tab: Teaser
+        fields:
+          heading:
+            type: text
+          picture:
+            type: image
     access_patterns:
       - name: by_status
         equal: [status]

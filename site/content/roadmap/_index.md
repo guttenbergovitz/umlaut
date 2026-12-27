@@ -18,10 +18,8 @@ Daily editing is done: images in rich text, upload from the record form, transla
 site, revision comparison, where-used, password reset and forms. A local version runs in containers. What
 comes next:
 
-1. **Page building, the rest.** Single groups, tabs and hidden fields inside sections. Sections with pictures
-   and ordered lists of records are done.
-2. **Editorial process.** Approval, scheduling, navigation menus, recent changes.
-3. **AWS.** Deploy the written templates to a real account and measure.
+1. **Editorial process.** Approval, scheduling, navigation menus, recent changes.
+2. **AWS.** Deploy the written templates to a real account and measure.
 
 The details and the working order are in the
 [roadmap for contributors](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/product/roadmap.md).

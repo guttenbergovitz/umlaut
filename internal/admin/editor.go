@@ -80,6 +80,11 @@ type editorView struct {
 	Fields  []editorField
 	// Main, Side and Search name the fields of the form's three places, in the order shown.
 	Main, Side, Search []string
+	// TabOf names the tab of each main field that has one, Needed the required ones, and ActiveField
+	// the field last worked on.
+	TabOf       map[string]string
+	Needed      map[string]bool
+	ActiveField string
 	// Structured holds the group and blocks fields; OpPath is where their entry buttons post.
 	Structured []structuredView
 	// Relations holds the relation pickers of the form.
@@ -517,10 +522,21 @@ func (v *editorView) arrange(coll schema.Collection) {
 			v.Side = append(v.Side, name)
 		default:
 			v.Main = append(v.Main, name)
+			if tab := coll.Fields[name].Tab; tab != "" {
+				if v.TabOf == nil {
+					v.TabOf, v.Needed = map[string]string{}, map[string]bool{}
+				}
+				v.TabOf[name] = tab
+			}
 		}
 	}
 	if coll.SEO {
 		v.Search = searchFields
+	}
+	if v.TabOf != nil {
+		for _, name := range v.Main {
+			v.Needed[name] = coll.Fields[name].Required
+		}
 	}
 }
 
