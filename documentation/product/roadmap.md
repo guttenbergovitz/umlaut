@@ -8,7 +8,7 @@ order and the reason. The public progress pages are generated from [parity.md](p
 A marketing administrator or editor does their daily work without a developer: builds a landing page,
 changes it, gets it checked and publishes it.
 
-As of v0.35.0 (2026-12-27) an editor can build a landing page: sections with pictures, ordered lists of chosen
+Since v0.35.0 (2026-12-27) an editor can build a landing page: sections with pictures, ordered lists of chosen
 records and quotes, added, folded, moved and published from the panel.
 
 ## Stage 1: page building (done in v0.35.0)
