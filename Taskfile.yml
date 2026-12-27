@@ -113,7 +113,7 @@ tasks:
       - go build -trimpath -ldflags "-s -w -X main.version={{.VERSION}}" -o bin/umlaut ./cmd/umlaut
 
   build:lambda:
-    desc: Build deploy/dist/lambda for deploy/lambda.yaml. Set SCHEMA to your content model.
+    desc: Build deploy/dist/lambda for deploy/lambda.yaml. Set SCHEMA to your content model; FORMS and PRESETS to pack those files.
     vars:
       SCHEMA: '{{.SCHEMA | default "contracts/content-types.example.yaml"}}'
     cmds:
@@ -122,6 +122,8 @@ tasks:
       - CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w -X main.version={{.VERSION}}" -o deploy/dist/lambda/umlaut ./cmd/umlaut
       - cp deploy/run.sh deploy/dist/lambda/run.sh
       - cp "{{.SCHEMA}}" deploy/dist/lambda/content-types.yaml
+      - if [ -n "{{.FORMS}}" ]; then cp "{{.FORMS}}" deploy/dist/lambda/forms.yaml; fi
+      - if [ -n "{{.PRESETS}}" ]; then cp "{{.PRESETS}}" deploy/dist/lambda/media-presets.yaml; fi
 
   check:
     desc: Run every quality gate
