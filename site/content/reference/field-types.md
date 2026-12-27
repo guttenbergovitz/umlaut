@@ -40,7 +40,7 @@ required fields apply only when it is filled in.
 ## Rich text
 
 A document of paragraphs, headings (levels 2 to 4), lists, quotes, links, images from the media library,
-tables and YouTube or Vimeo videos. A table has 1 to 100 rows of 1 to 20 cells, all rows equally wide, with an
+tables, YouTube or Vimeo videos and maps. A table has 1 to 100 rows of 1 to 20 cells, all rows equally wide, with an
 optional caption. Cells hold paragraphs; they are not merged, and a table cannot hold another table. The API returns the document as
 JSON, so a site that shows it handles the `table`, `tableRow`, `tableHeader` and `tableCell` nodes.
 
@@ -49,6 +49,12 @@ the `title` and `thumbnail` the provider gave. No provider HTML is stored. A sit
 if it wants a player, swaps one in on click: `https://www.youtube-nocookie.com/embed/{id}` or
 `https://player.vimeo.com/video/{id}?h={hash}`. The pictures are served by the provider, so a reader's browser
 contacts it; say so in the site's privacy notice.
+
+A map is the same node with `provider` `googlemaps` or `openstreetmap`. Its `id` is `latitude,longitude,zoom`,
+or for Google the words searched for, and `title` is the place the link named. The link is only read: no map
+provider is asked, and there is no picture. A site that wants a map on the page builds it from the id, for
+example `https://www.google.com/maps?q={id}&output=embed` for words, or OpenStreetMap's `export/embed.html`
+for coordinates. The rendered HTML is a link.
 
 ## Table
 
