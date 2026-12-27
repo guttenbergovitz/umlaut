@@ -46,3 +46,14 @@ func TestEmbed_RefusesWhatIsNotAnAllowedVideo(t *testing.T) {
 		}
 	}
 }
+
+// The words of a map search are typed by a person, so they are escaped wherever they are written.
+func TestEmbed_EscapesMapSearchWords(t *testing.T) {
+	got, err := RenderHTML(video(map[string]any{"provider": "googlemaps", "id": `"><script>`}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "<script") || !strings.Contains(got, `data-id="&#34;&gt;&lt;script&gt;"`) {
+		t.Errorf("html = %s", got)
+	}
+}

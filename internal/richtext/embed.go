@@ -17,7 +17,7 @@ func embedVideo(attrs map[string]any) embed.Video {
 	return embed.Video{Provider: provider, ID: id, Hash: hash}
 }
 
-// validateEmbed checks a video block (ADR 0031): an allowlisted provider and ID, never HTML or an
+// validateEmbed checks a video or map block (ADR 0031): an allowlisted provider and ID, never HTML or an
 // address, and a picture only from the provider's image host.
 func validateEmbed(node map[string]any, path string) error {
 	if err := checkKeys(node, path, "type", "attrs"); err != nil {
@@ -37,7 +37,7 @@ func validateEmbed(node map[string]any, path string) error {
 	}
 	v := embedVideo(attrs)
 	if !v.Valid() {
-		return fmt.Errorf("%s.attrs: not a video of an allowed provider", path)
+		return fmt.Errorf("%s.attrs: not a video or map of an allowed provider", path)
 	}
 	if title, _ := attrs["title"].(string); utf8.RuneCountInString(title) > embed.MaxTitle {
 		return fmt.Errorf("%s.attrs.title: longer than %d characters", path, embed.MaxTitle)
@@ -57,7 +57,7 @@ func renderEmbed(b *strings.Builder, node map[string]any) {
 	if title == "" {
 		title = v.URL()
 	}
-	fmt.Fprintf(b, `<figure class="rich-embed" data-embed="%s" data-id="%s"><a href="%s">`, v.Provider, v.ID, v.URL())
+	fmt.Fprintf(b, `<figure class="rich-embed" data-embed="%s" data-id="%s"><a href="%s">`, v.Provider, html.EscapeString(v.ID), html.EscapeString(v.URL()))
 	if thumbnail, _ := attrs["thumbnail"].(string); thumbnail != "" {
 		b.WriteString(`<img src="` + html.EscapeString(thumbnail) + `" alt="">`)
 	}

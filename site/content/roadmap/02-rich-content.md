@@ -1,6 +1,6 @@
 ---
 title: "Rich content"
-description: "10 of 12 done."
+description: "11 of 12 done."
 weight: 20
 stage: "4"
 ---
@@ -16,7 +16,7 @@ stage: "4"
 - [x] Select options with labels, and a limit on a multiple selection
 - [x] Accepted formats and a count limit on image and file fields
 - [x] Video embeds inside rich text
-- [ ] Map embeds inside rich text
+- [x] Map embeds inside rich text
 - [ ] Markdown authoring alongside structured rich text
 - [x] Preset for search-engine metadata fields
 - [x] Find records by title in the panel: lists, pickers and the command palette (ADR 0063)

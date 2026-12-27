@@ -58,7 +58,7 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Select options with labels, and a limit on a multiple selection
 - [x] Accepted formats and a count limit on image and file fields
 - [x] Video embeds inside rich text
-- [ ] Map embeds inside rich text
+- [x] Map embeds inside rich text
 - [ ] Markdown authoring alongside structured rich text
 - [x] Preset for search-engine metadata fields
 - [x] Find records by title in the panel: lists, pickers and the command palette (ADR 0063)

@@ -60,7 +60,7 @@ const UmlautLink = Link.extend({
   },
 });
 
-// A video by provider and ID (ADR 0031). The editor shows a card, never the provider's player.
+// A video or map by provider and ID (ADR 0031). The editor shows a card, never the provider's player.
 const UmlautEmbed = TiptapNode.create({
   name: 'embed',
   group: 'block',
@@ -85,15 +85,23 @@ const UmlautEmbed = TiptapNode.create({
       class: 'rich-embed', 'data-embed': provider, 'data-id': id,
       'data-hash': hash, 'data-title': title, 'data-thumbnail': thumbnail,
     };
-    const name = { youtube: 'YouTube', vimeo: 'Vimeo' }[provider] ?? provider;
+    const name = { youtube: 'YouTube', vimeo: 'Vimeo', googlemaps: 'Google Maps', openstreetmap: 'OpenStreetMap' }[provider] ?? provider;
     const caption = ['figcaption', {}, `${title || id} · ${name}`];
     return thumbnail ? ['figure', data, ['img', { src: thumbnail, alt: '' }], caption] : ['figure', data, caption];
   },
 });
 
+// A focused chain ready to insert a block. A card just inserted stays selected, and inserting would
+// replace it, so the cursor first moves to a new line after it.
+function pastBlock(editor) {
+  const { node, to } = editor.state.selection;
+  const chain = editor.chain().focus();
+  return node ? chain.insertContentAt(to, { type: 'paragraph' }).setTextSelection(to + 1) : chain;
+}
+
 // Asks for a link and lets the server read it: only it talks to the provider.
 async function insertVideo(editor) {
-  const link = window.prompt('YouTube or Vimeo video link:', '');
+  const link = window.prompt('YouTube or Vimeo video, Google Maps or OpenStreetMap link:', '');
   if (!link) return;
   let reply = null;
   let ok = false;
@@ -103,8 +111,8 @@ async function insertVideo(editor) {
     reply = await response.json();
   } catch {}
   const value = ok ? reply : reply?.value;
-  if (!ok) window.alert(reply?.error ?? 'The video could not be looked up.');
-  if (value) editor.chain().focus().insertContent({ type: 'embed', attrs: value }).run();
+  if (!ok) window.alert(reply?.error ?? 'The link could not be looked up.');
+  if (value) pastBlock(editor).insertContent({ type: 'embed', attrs: value }).run();
 }
 
 // A table may carry a caption; it is edited in the table bar.
@@ -190,7 +198,7 @@ function insertImage(editor) {
         const alt = window.prompt('Alternative text (what the image shows; empty if decorative):', '');
         if (alt === null) return;
         const caption = window.prompt('Caption (optional):', '') ?? '';
-        editor.chain().focus().insertContent({ type: 'image', attrs: { media: option.id, alt, caption } }).run();
+        pastBlock(editor).insertContent({ type: 'image', attrs: { media: option.id, alt, caption } }).run();
       },
     },
   }));
@@ -324,7 +332,7 @@ function mountEditor(host) {
       case 'video': insertVideo(editor); break;
       case 'table':
         // One table at a time: tables do not nest.
-        if (!editor.isActive('table')) chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+        if (!editor.isActive('table')) pastBlock(editor).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
         break;
       case 'link': {
         const href = window.prompt('Link URL (https://, /path, or #anchor):', editor.getAttributes('link').href ?? '');

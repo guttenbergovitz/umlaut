@@ -9,7 +9,7 @@ weight: 5
 | Area | Stage | Done | Total | Progress |
 | --- | --- | ---: | ---: | ---: |
 | Content model | 1 | 25 | 31 | 80% |
-| Rich content | 4 | 10 | 12 | 83% |
+| Rich content | 4 | 11 | 12 | 91% |
 | Localisation | 3 | 7 | 8 | 87% |
 | Media | 2 | 10 | 13 | 76% |
 | Editorial workflow | 2 | 16 | 19 | 84% |
@@ -30,7 +30,6 @@ The first open items of every area, in the order of the parity list. Items that 
 
 ### Rich content
 
-- Map embeds inside rich text
 - Markdown authoring alongside structured rich text
 
 ### Localisation

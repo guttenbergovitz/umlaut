@@ -1,5 +1,5 @@
-// Package embed recognises links to videos of the allowlisted providers and asks a provider for a
-// video's title and picture (ADR 0031). It only ever asks a fixed address, never one a person typed,
+// Package embed recognises links to videos and maps of the allowlisted providers and asks a video
+// provider for a title and picture (ADR 0031). It only ever asks a fixed address, never one a person typed,
 // and never takes HTML from a provider.
 package embed
 
@@ -36,14 +36,18 @@ var (
 	vimeoHash = regexp.MustCompile(`^[0-9a-f]{1,32}$`)
 )
 
-// Video names one video at a provider.
+// Video names one video, or one map, at a provider.
 type Video struct {
 	Provider, ID, Hash string
+	// Name is the place a map link named; it is only used as a title.
+	Name string
 }
 
 // Valid reports whether the provider is allowed and the ID and hash have its shape.
 func (v Video) Valid() bool {
 	switch v.Provider {
+	case GoogleMaps, OpenStreetMap:
+		return validMap(v)
 	case YouTube:
 		return youtubeID.MatchString(v.ID) && v.Hash == ""
 	case Vimeo:
@@ -52,8 +56,11 @@ func (v Video) Valid() bool {
 	return false
 }
 
-// URL is the video's page at its provider.
+// URL is the video's or the map's page at its provider.
 func (v Video) URL() string {
+	if v.IsMap() {
+		return mapURL(v)
+	}
 	if v.Provider == YouTube {
 		return "https://www.youtube.com/watch?v=" + v.ID
 	}
@@ -72,7 +79,10 @@ func Parse(link string) (Video, bool) {
 	}
 	path := strings.Split(strings.Trim(u.Path, "/"), "/")
 	var v Video
-	switch strings.TrimPrefix(strings.TrimPrefix(strings.ToLower(u.Host), "www."), "m.") {
+	host := strings.TrimPrefix(strings.TrimPrefix(strings.ToLower(u.Host), "www."), "m.")
+	switch host {
+	case "openstreetmap.org":
+		v = parseOSM(u)
 	case "youtu.be":
 		v = Video{Provider: YouTube, ID: path[0]}
 	case "youtube.com", "youtube-nocookie.com":
@@ -91,6 +101,10 @@ func Parse(link string) (Video, bool) {
 	case "player.vimeo.com":
 		if len(path) == 2 && path[0] == "video" {
 			v = Video{Provider: Vimeo, ID: path[1], Hash: u.Query().Get("h")}
+		}
+	default:
+		if googleHost.MatchString(host) {
+			v = parseGoogle(u, path)
 		}
 	}
 	return v, v.Valid()
@@ -119,6 +133,9 @@ type Info struct {
 // Lookup asks the video's provider for its title and picture through oEmbed: one request to a fixed
 // endpoint, five seconds, 64 KiB, no redirects.
 func Lookup(ctx context.Context, client *http.Client, v Video) (Info, error) {
+	if v.IsMap() && v.Valid() {
+		return Info{Title: mapTitle(v)}, nil
+	}
 	endpoints := map[string]string{YouTube: "https://www.youtube.com/oembed", Vimeo: "https://vimeo.com/api/oembed.json"}
 	if !v.Valid() {
 		return Info{}, errors.New("not a video")
