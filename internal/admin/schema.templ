@@ -8,7 +8,7 @@ import (
 
 templ schemaBody(v schemaView) {
 	for _, t := range v.Types {
-		@ui.Panel(ui.PanelProps{ID: "schema-" + t.Name, Title: t.Name, Meta: strings.Join(t.Flags, ", "), Body: schemaTable(t)})
+		@ui.Panel(ui.PanelProps{ID: "schema-" + t.Name, Title: t.Title, Meta: strings.Join(t.Flags, ", "), Body: schemaTable(t)})
 	}
 	if len(v.Types) == 0 {
 		<p>No content types are loaded.</p>
@@ -19,6 +19,7 @@ templ schemaTable(t schemaType) {
 	if t.Label != "" {
 		<p>Shown by: { t.Label }</p>
 	}
+	<p>API name: <code>{ t.Name }</code></p>
 	@ui.DataTable(ui.TableProps{Class: "ui-table", Headers: []string{"Field", "Type", "Required", "Detail"}, Body: schemaRows(t.Fields)})
 }
 

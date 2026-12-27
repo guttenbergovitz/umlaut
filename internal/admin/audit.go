@@ -64,11 +64,11 @@ func adminNav(u identity.User, active string) ui.NavGroup {
 	var items []ui.NavLink
 	if identity.Can(u, identity.PermUsersManage) {
 		items = append(items,
-			ui.NavLink{Label: "Users", Href: "/admin/users", Icon: "file", Active: active == "users"},
-			ui.NavLink{Label: "Roles", Href: "/admin/roles", Icon: "file", Active: active == "roles"},
-			ui.NavLink{Label: "Audit log", Href: "/admin/audit", Icon: "file", Active: active == "audit"},
-			ui.NavLink{Label: "Schema", Href: "/admin/schema", Icon: "file", Active: active == "schema"},
+			ui.NavLink{Label: "Users", Href: "/admin/users", Icon: "user", Active: active == "users"},
+			ui.NavLink{Label: "Roles", Href: "/admin/roles", Icon: "key", Active: active == "roles"},
+			ui.NavLink{Label: "Audit log", Href: "/admin/audit", Icon: "eye", Active: active == "audit"},
+			ui.NavLink{Label: "Schema", Href: "/admin/schema", Icon: "code", Active: active == "schema"},
 		)
 	}
-	return ui.NavGroup{Heading: "Administration", Icon: "file", Active: active == "audit" || active == "users" || active == "roles" || active == "schema", Items: items}
+	return ui.NavGroup{Heading: "Administration", Icon: "key", Active: active == "audit" || active == "users" || active == "roles" || active == "schema", Items: items}
 }

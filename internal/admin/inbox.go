@@ -64,7 +64,7 @@ func (h *handler) formLinks(ctx context.Context, u identity.User, active string)
 			return nil, err
 		}
 		if ok {
-			out = append(out, ui.NavLink{Label: key, Href: inboxPath(url.PathEscape(key)) + "/submissions", Icon: "file", Active: active == "form:"+key})
+			out = append(out, ui.NavLink{Label: key, Href: inboxPath(url.PathEscape(key)) + "/submissions", Icon: "inbox", Active: active == "form:"+key})
 		}
 	}
 	return out, nil

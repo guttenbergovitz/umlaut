@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -270,7 +271,7 @@ func (h *handler) page(w http.ResponseWriter, r *http.Request, status int, title
 
 // nav builds the Content menu: every type the user may read, in name order.
 func (h *handler) nav(ctx context.Context, u identity.User, active string) ([]ui.NavGroup, error) {
-	var items []ui.NavLink
+	var collections, singletons []ui.NavLink
 	for _, name := range h.data.TypeNames() {
 		scope, err := h.accounts.Scope(ctx, u, name, identity.ActionRead)
 		if err != nil {
@@ -279,20 +280,32 @@ func (h *handler) nav(ctx context.Context, u identity.User, active string) ([]ui
 		if scope == identity.ScopeNone {
 			continue
 		}
-		items = append(items, ui.NavLink{Label: name, Href: "/admin/" + url.PathEscape(name), Icon: "file", Active: name == active})
+		coll, err := h.data.Type(name)
+		if err != nil {
+			return nil, fmt.Errorf("load type %s: %w", name, err)
+		}
+		link := ui.NavLink{Label: cmp.Or(coll.Name, name), Href: "/admin/" + url.PathEscape(name), Icon: typeIcon(name, coll), Active: name == active}
+		if coll.Singleton {
+			singletons = append(singletons, link)
+		} else {
+			collections = append(collections, link)
+		}
 	}
 	groups := []ui.NavGroup{
-		{Heading: "Workspace", Icon: "file", Active: active == "home", Items: []ui.NavLink{
-			{Label: "Overview", Href: "/admin/", Icon: "file", Active: active == "home"},
+		{Heading: "Workspace", Icon: "layout", Active: active == "home", Items: []ui.NavLink{
+			{Label: "Overview", Href: "/admin/", Icon: "layout", Active: active == "home"},
 		}},
-		{Heading: "Content", Icon: "file", Active: active != "", Items: items},
+		{Heading: "Collections", Icon: "layers", Active: active != "", Items: collections},
+	}
+	if len(singletons) > 0 {
+		groups = append(groups, ui.NavGroup{Heading: "Singletons", Icon: "sliders", Active: active != "", Items: singletons})
 	}
 	inboxes, err := h.formLinks(ctx, u, active)
 	if err != nil {
 		return nil, err
 	}
 	if len(inboxes) > 0 {
-		groups = append(groups, ui.NavGroup{Heading: "Forms", Icon: "file", Active: true, Items: inboxes})
+		groups = append(groups, ui.NavGroup{Heading: "Forms", Icon: "inbox", Active: true, Items: inboxes})
 	}
 	if admin := adminNav(u, active); len(admin.Items) > 0 {
 		groups = append(groups, admin)
@@ -351,4 +364,19 @@ func humanBytes(n int64) string {
 		return fmt.Sprintf("%.0f KB", float64(n)/(1<<10))
 	}
 	return fmt.Sprintf("%d B", n)
+}
+
+// typeIcon is the type's own icon when the panel has it, otherwise one for its kind.
+func typeIcon(name string, coll schema.Collection) string {
+	switch {
+	case slices.Contains(ui.IconNames(), coll.Icon):
+		return coll.Icon
+	case name == schema.MediaType:
+		return "image"
+	case coll.Taxonomy:
+		return "tag"
+	case coll.Singleton:
+		return "sliders"
+	}
+	return "file"
 }

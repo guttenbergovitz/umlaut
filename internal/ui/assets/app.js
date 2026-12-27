@@ -95,3 +95,37 @@ document.querySelectorAll('[data-title-search]').forEach(box => {
   };
   input.addEventListener('input', search);
 });
+
+// "API JSON" shows what the API answers for the record: to you the draft, to the public the
+// published version. Both are real requests, so field rules apply. Without script it is a link.
+document.addEventListener('click', async (event) => {
+  const link = event.target.closest('a[data-api-json]');
+  if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
+  event.preventDefault();
+  const make = (tag, props = {}, ...children) => {
+    const element = Object.assign(document.createElement(tag), props);
+    element.append(...children);
+    return element;
+  };
+  const read = async (credentials) => {
+    const response = await fetch(link.href, { credentials, headers: { Accept: 'application/json' } });
+    if (response.status === 404 && credentials === 'omit') return 'Not published: the public API has nothing to give.';
+    const text = await response.text();
+    try { return JSON.stringify(JSON.parse(text), null, 2); } catch { return text; }
+  };
+  const part = (heading, text) => make('section', {}, make('h3', { textContent: heading }), make('pre', { className: 'api-json', tabIndex: 0, textContent: text }));
+  const close = make('button', { type: 'button', className: 'button button-secondary' }, make('span', { textContent: 'Close' }));
+  const body = make('div', { className: 'ui-dialog__body ui-stack' }, make('h2', { textContent: 'API JSON' }), make('p', { textContent: `GET ${new URL(link.href).pathname}` }));
+  const dialog = make('dialog', { className: 'ui-dialog api-dialog' }, body);
+  dialog.setAttribute('aria-label', 'API JSON');
+  close.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+  try {
+    const [draft, published] = await Promise.all([read('same-origin'), read('omit')]);
+    body.append(part('Draft, as you get it', draft), part('Public', published), close);
+  } catch {
+    body.append(make('p', { textContent: 'The API did not answer.' }), close);
+  }
+});

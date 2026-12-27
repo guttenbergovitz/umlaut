@@ -1,4 +1,4 @@
-import { Plugin } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, TextSelection } from '@tiptap/pm/state';
 import { Editor, Extension, Node as TiptapNode } from '@tiptap/core';
 import Link from '@tiptap/extension-link';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
@@ -99,20 +99,104 @@ function pastBlock(editor) {
   return node ? chain.insertContentAt(to, { type: 'paragraph' }).setTextSelection(to + 1) : chain;
 }
 
+// A modal form for what a block needs: the browser's own dialog, styled by the kit. It resolves to
+// the values, or null when cancelled. check may return a message that keeps the dialog open.
+function ask({ title, note, fields = [], submit = 'Insert', check }) {
+  const make = (tag, props = {}, ...children) => {
+    const element = Object.assign(document.createElement(tag), props);
+    element.append(...children);
+    return element;
+  };
+  const inputs = {};
+  const body = fields.map(({ name, label, value = '', hint }) => {
+    const id = `rich-dialog-${name}`;
+    inputs[name] = make('input', { type: 'text', className: 'ui-input', id, value });
+    const field = make('div', { className: 'field' }, make('label', { className: 'field-label', htmlFor: id, textContent: label }), inputs[name]);
+    if (hint) field.append(make('p', { className: 'field-help', textContent: hint }));
+    return field;
+  });
+  const error = make('p', { className: 'field-error', role: 'alert' });
+  const cancel = make('button', { type: 'button', className: 'button button-secondary' }, make('span', { textContent: 'Cancel' }));
+  const accept = make('button', { type: 'submit', className: 'button button-primary' }, make('span', { textContent: submit }));
+  const form = make('form', { className: 'ui-dialog__body ui-stack', noValidate: true }, make('h2', { textContent: title }));
+  if (note) form.append(make('p', { textContent: note }));
+  form.append(...body, error, make('div', { className: 'rich-dialog__actions' }, cancel, accept));
+  const dialog = make('dialog', { className: 'ui-dialog rich-dialog' }, form);
+  dialog.setAttribute('aria-label', title);
+  document.body.append(dialog);
+  return new Promise((resolve) => {
+    let result = null;
+    dialog.addEventListener('close', () => { dialog.remove(); resolve(result); });
+    cancel.addEventListener('click', () => dialog.close());
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const values = Object.fromEntries(Object.entries(inputs).map(([name, input]) => [name, input.value.trim()]));
+      accept.disabled = true;
+      error.textContent = (await check?.(values)) || '';
+      accept.disabled = false;
+      if (error.textContent || !dialog.open) return;
+      result = values;
+      dialog.close();
+    });
+    dialog.showModal();
+  });
+}
+
+// Moves the block the cursor is in, or the selected card, one place up or down.
+function moveBlock(editor, step) {
+  const { state, view } = editor;
+  const { selection, doc } = state;
+  const index = selection.$from.index(0);
+  const target = index + step;
+  if (index >= doc.childCount || target < 0 || target >= doc.childCount) return;
+  let start = 0;
+  for (let i = 0; i < index; i += 1) start += doc.child(i).nodeSize;
+  const block = doc.child(index);
+  const at = step < 0 ? start - doc.child(target).nodeSize : start + doc.child(target).nodeSize;
+  const tr = state.tr.delete(start, start + block.nodeSize).insert(at, block);
+  tr.setSelection(selection.node
+    ? NodeSelection.create(tr.doc, at)
+    : TextSelection.near(tr.doc.resolve(at + selection.from - start)));
+  view.dispatch(tr.scrollIntoView());
+  view.focus();
+}
+
 // Asks for a link and lets the server read it: only it talks to the provider.
-async function insertVideo(editor) {
-  const link = window.prompt('YouTube or Vimeo video, Google Maps or OpenStreetMap link:', '');
-  if (!link) return;
-  let reply = null;
-  let ok = false;
-  try {
-    const response = await fetch(`/admin/video-lookup?url=${encodeURIComponent(link)}`, { headers: { Accept: 'application/json' } });
-    ok = response.ok;
-    reply = await response.json();
-  } catch {}
-  const value = ok ? reply : reply?.value;
-  if (!ok) window.alert(reply?.error ?? 'The link could not be looked up.');
-  if (value) pastBlock(editor).insertContent({ type: 'embed', attrs: value }).run();
+const EMBEDS = {
+  video: { title: 'Add a video', label: 'YouTube or Vimeo link', providers: ['youtube', 'vimeo'], wrong: 'Paste a YouTube or Vimeo video link.' },
+  map: {
+    title: 'Add a map', label: 'Google Maps or OpenStreetMap address', providers: ['googlemaps', 'openstreetmap'],
+    hint: 'Copy it from the address bar. Short share links do not work.', wrong: 'Paste a Google Maps or OpenStreetMap address.',
+  },
+};
+
+async function insertEmbed(editor, kind) {
+  const { title, label, hint, providers, wrong } = EMBEDS[kind];
+  let value = null;
+  let unanswered = false;
+  const answered = await ask({
+    title,
+    fields: [{ name: 'link', label, hint }],
+    check: async ({ link }) => {
+      let reply = null;
+      let ok = false;
+      try {
+        const response = await fetch(`/admin/video-lookup?url=${encodeURIComponent(link)}`, { headers: { Accept: 'application/json' } });
+        ok = response.ok;
+        reply = await response.json();
+      } catch {
+        return 'The link could not be checked. Try again.';
+      }
+      const found = ok ? reply : reply?.value;
+      if (!found || !providers.includes(found.provider)) return wrong;
+      value = found;
+      unanswered = !ok;
+      return '';
+    },
+  });
+  if (!answered) return;
+  pastBlock(editor).insertContent({ type: 'embed', attrs: value }).run();
+  if (unanswered) await ask({ title: 'Added by its link', note: 'The provider did not answer, so the video has no title or picture.', submit: 'OK' });
 }
 
 // A table may carry a caption; it is edited in the table bar.
@@ -194,11 +278,15 @@ function insertImage(editor) {
   document.dispatchEvent(new CustomEvent('umlaut:open-media-drawer', {
     detail: {
       type: 'media:image',
-      onSelect: (option) => {
-        const alt = window.prompt('Alternative text (what the image shows; empty if decorative):', '');
-        if (alt === null) return;
-        const caption = window.prompt('Caption (optional):', '') ?? '';
-        pastBlock(editor).insertContent({ type: 'image', attrs: { media: option.id, alt, caption } }).run();
+      onSelect: async (option) => {
+        const texts = await ask({
+          title: 'Add an image',
+          fields: [
+            { name: 'alt', label: 'Alternative text', hint: 'What the image shows. Leave empty if it is decoration.' },
+            { name: 'caption', label: 'Caption' },
+          ],
+        });
+        if (texts) pastBlock(editor).insertContent({ type: 'image', attrs: { media: option.id, ...texts } }).run();
       },
     },
   }));
@@ -301,7 +389,7 @@ function mountEditor(host) {
     }
     for (const button of host.querySelectorAll('[data-rt-action]')) {
       const action = button.dataset.rtAction;
-      if (action === 'image' || action === 'video' || action === 'table' || action in TABLE_ACTIONS) continue;
+      if (['image', 'video', 'map', 'table', 'moveUp', 'moveDown'].includes(action) || action in TABLE_ACTIONS) continue;
       const active = levels[action] ? editor.isActive('heading', { level: levels[action] }) : editor.isActive(action);
       button.setAttribute('aria-pressed', String(active));
     }
@@ -329,23 +417,26 @@ function mountEditor(host) {
       case 'orderedList': chain.toggleOrderedList().run(); break;
       case 'blockquote': chain.toggleBlockquote().run(); break;
       case 'image': insertImage(editor); break;
-      case 'video': insertVideo(editor); break;
+      case 'video': insertEmbed(editor, 'video'); break;
+      case 'map': insertEmbed(editor, 'map'); break;
+      case 'moveUp': moveBlock(editor, -1); break;
+      case 'moveDown': moveBlock(editor, 1); break;
       case 'table':
         // One table at a time: tables do not nest.
         if (!editor.isActive('table')) pastBlock(editor).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
         break;
-      case 'link': {
-        const href = window.prompt('Link URL (https://, /path, or #anchor):', editor.getAttributes('link').href ?? '');
-        if (href === null) return;
-        if (href === '') {
-          chain.unsetLink().run();
-          return;
-        }
-        if (validHref(href)) {
-          chain.setLink({ href }).run();
-        }
+      case 'link':
+        ask({
+          title: 'Link',
+          fields: [{ name: 'href', label: 'Address', value: editor.getAttributes('link').href ?? '', hint: 'https://, /path or #anchor. Empty removes the link.' }],
+          submit: 'Save',
+          check: ({ href }) => (href === '' || validHref(href) ? '' : 'Use https://, /path or #anchor.'),
+        }).then((values) => {
+          if (!values) return;
+          const link = editor.chain().focus();
+          (values.href === '' ? link.unsetLink() : link.setLink({ href: values.href })).run();
+        });
         break;
-      }
       default:
         break;
     }

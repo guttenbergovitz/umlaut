@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- The publishing column of a record can be closed, and stays closed until opened again.
+- A page section moves with **↑** and **↓** in its header, folded or not.
+- A record page has **API JSON**: what the API answers for the record, as the draft you get and as the public gets it.
+- The sidebar lists collections and singletons apart, shows each type by its `name`, and gives types and pages their
+  own icons; a collection can choose one with `icon:`.
+- Users has its form and its list apart; Schema shows types by their names and fields in the written order.
+- Pages under Administration and My account have room around their forms again.
+- Rich text: **↑** and **↓** move the block the cursor is in; video and map have their own buttons; links, videos,
+  maps and image texts are asked for in a dialog instead of the browser's prompt.
+
 ## v0.49.0
 
 - A content type can ask for approval (`workflow: approval`): someone else approves the draft before it can be

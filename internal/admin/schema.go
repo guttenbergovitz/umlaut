@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"net/http"
@@ -19,6 +20,7 @@ type schemaView struct {
 // schemaType is one collection on the schema page.
 type schemaType struct {
 	Name   string
+	Title  string
 	Flags  []string
 	Label  string
 	Fields []schemaField
@@ -55,7 +57,7 @@ func (h *handler) schemaPage(w http.ResponseWriter, r *http.Request) {
 
 // describeType turns a collection into what the schema page shows.
 func describeType(name string, coll schema.Collection) schemaType {
-	t := schemaType{Name: name, Label: coll.Label}
+	t := schemaType{Name: name, Title: cmp.Or(coll.Name, name), Label: coll.Label}
 	if coll.Singleton {
 		t.Flags = append(t.Flags, "singleton")
 	}
@@ -65,7 +67,7 @@ func describeType(name string, coll schema.Collection) schemaType {
 	if coll.Hierarchical {
 		t.Flags = append(t.Flags, "hierarchical")
 	}
-	for _, fname := range slices.Sorted(maps.Keys(coll.Fields)) {
+	for _, fname := range coll.FieldNames() {
 		f := coll.Fields[fname]
 		t.Fields = append(t.Fields, schemaField{Name: fname, Type: fieldType(f), Required: f.Required, Detail: fieldDetail(f)})
 	}
