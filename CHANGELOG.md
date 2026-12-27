@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.37.0
 
 - Rich text holds tables, with header rows and columns and a caption. Merged cells are not offered.
 
