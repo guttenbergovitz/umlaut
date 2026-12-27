@@ -66,7 +66,7 @@ collections:
     fields:
       title: {type: text, required: true, label: Title}
       url_name: {type: slug, from: title, label: Address}
-      sections:
+      sections: &sections
         type: blocks
         repeatable: true
         label: Sections
@@ -101,6 +101,14 @@ collections:
     fields:
       title: {type: text, required: true, label: Title}
       body: {type: richtext, label: Text}
+  homepage:
+    name: Home
+    singleton: true
+    icon: layout
+    label: title
+    fields:
+      title: {type: text, required: true, label: Title}
+      sections: *sections
   settings:
     name: Site settings
     singleton: true
