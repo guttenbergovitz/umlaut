@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.32.0
 
 - Groups and blocks may hold `image`, `file` and `relation` fields (ADR 0060). They are checked, counted as
   uses and protected from deletion like top-level references, and the panel offers pickers for them.
