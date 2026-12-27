@@ -34,17 +34,21 @@ type blockChoice struct{ Name, Caption string }
 
 // entryView is one entry on the form. Its sub-fields are named <field>.<index>.<sub>.
 type entryView struct {
-	Index  int
-	Type   string
-	Blocks []blockChoice
-	First  bool
-	Last   bool
+	Index int
+	Type  string
+	// Title names the section while it is closed: its place, type and first words.
+	Title string
+	// Open shows its fields; Focus moves the keyboard to it after an operation.
+	Open  bool
+	Focus bool
+	First bool
+	Last  bool
 	// Prefix names the entry's inputs: <field>.<index>. The operation values post to the operation route.
 	Prefix string
 	Up     string
 	Down   string
 	Remove string
-	Retype string
+	Copy   string
 	Fields []editorField
 }
 
@@ -119,12 +123,14 @@ func (v *editorView) setStructured(coll schema.Collection, rules map[string]iden
 		for i, e := range list {
 			idx := strconv.Itoa(i)
 			ev := entryView{
-				Index: i, Type: e.Type, Blocks: sv.Blocks, First: i == 0, Last: i == len(list)-1,
+				Index: i, Type: e.Type, First: i == 0, Last: i == len(list)-1,
+				// A long page starts closed. One section, or a refused field, starts open.
+				Open:   len(list) == 1 || len(errs[name]) > 0,
 				Prefix: name + "." + idx,
 				Up:     "up:" + name + ":" + idx,
 				Down:   "down:" + name + ":" + idx,
 				Remove: "remove:" + name + ":" + idx,
-				Retype: "retype:" + name + ":" + idx,
+				Copy:   "copy:" + name + ":" + idx,
 			}
 			holder := f
 			if f.Type == schema.Blocks {
@@ -145,9 +151,45 @@ func (v *editorView) setStructured(coll schema.Collection, rules map[string]iden
 					Ref:       reference(sf),
 				})
 			}
+			ev.Title = entryTitle(f, e, i)
 			sv.Entries = append(sv.Entries, ev)
 		}
 		v.Structured = append(v.Structured, sv)
+	}
+}
+
+// entryTitle names a section by its place, its block type and the first words written in it.
+func entryTitle(f schema.Field, e entry, i int) string {
+	holder, kind := f, "Item"
+	if f.Type == schema.Blocks {
+		holder = f.Blocks[e.Type]
+		kind = holder.DisplayLabel(e.Type)
+	}
+	title := strconv.Itoa(i+1) + ". " + kind
+	for _, sub := range holder.FieldNames() {
+		switch holder.Fields[sub].Type {
+		case schema.Text, schema.Textarea, schema.Select, schema.Email, schema.URL:
+		default:
+			continue
+		}
+		if words := []rune(strings.TrimSpace(e.Values[sub])); len(words) > 0 {
+			if len(words) > 60 {
+				words = append(words[:60], '…')
+			}
+			return title + ": " + string(words)
+		}
+	}
+	return title
+}
+
+// openEntry shows the section an operation acted on and moves the keyboard to it.
+func (v *editorView) openEntry(field string, idx int) {
+	for i := range v.Structured {
+		if v.Structured[i].Name != field || idx < 0 || idx >= len(v.Structured[i].Entries) {
+			continue
+		}
+		e := &v.Structured[i].Entries[idx]
+		e.Open, e.Focus = true, true
 	}
 }
 
@@ -255,13 +297,22 @@ func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 	posted, raw := formValues(r.PostForm, t.coll, t.rules)
 	entries := formEntries(r.PostForm, t.coll, t.rules, rec)
 	var refusal string
+	// The section to show open afterwards; a search inside one keeps it open.
+	at, atIdx := "", -1
 	var relErr *content.ValidationError
 	switch kind {
 	case "search":
 		// A picker inside a section is named <field>.<index>.<sub>; searching only shows the form again.
-		if _, ok := relationFields(t.coll, t.rules)[field]; !ok && !strings.Contains(field, ".") {
+		outer, rest, inside := strings.Cut(field, ".")
+		if _, ok := relationFields(t.coll, t.rules)[field]; !ok && !inside {
 			h.fail(w, r, typ, errMalformed)
 			return
+		}
+		if inside {
+			index, _, _ := strings.Cut(rest, ".")
+			if n, convErr := strconv.Atoi(index); convErr == nil {
+				at, atIdx = outer, n
+			}
 		}
 	case "create":
 		rel, ok := relationFields(t.coll, t.rules)[field]
@@ -292,6 +343,17 @@ func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 			h.fail(w, r, typ, err)
 			return
 		}
+		if err == nil {
+			at = field
+			switch op, _, _ := strings.Cut(kind, "."); op {
+			case "add":
+				atIdx = len(next) - 1
+			case "copy", "down":
+				atIdx = idx + 1
+			case "up":
+				atIdx = idx - 1
+			}
+		}
 		entries[field] = next
 	}
 
@@ -303,6 +365,7 @@ func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 	}
 	v := newEditorView(t.coll, t.rules, heading, path, s.csrf, raw, nil)
 	v.setStructured(t.coll, t.rules, entries, nil, opPath)
+	v.openEntry(at, atIdx)
 	rels, err := h.formRelations(ctx, s, t, &v, r.PostForm, posted, storedData, relErr)
 	if err != nil {
 		h.fail(w, r, typ, err)

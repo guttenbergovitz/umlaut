@@ -35,7 +35,7 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [ ] Field placement and derived defaults
 - [x] Labels and written field order inside blocks and groups
 - [x] Images, files and relations inside blocks and groups
-- [ ] Block editing: add by type, collapse, duplicate and reorder
+- [x] Block editing: add by type, collapse, duplicate and reorder
 - [ ] Validation errors and required marks at the field
 - [ ] Single groups, tabs and sections
 - [x] Integer, e-mail, URL and multiple-select fields

@@ -23,6 +23,10 @@ Sign in at `/admin/login`. The panel lists the collections in the content model.
 
 A record has a draft and a published state. Saving keeps your changes as the draft. Visitors keep seeing the version published last until you publish again. **Publish** makes the draft public; **Unpublish** hides it; **Discard** drops the draft and returns to the published version.
 
+A page built from sections shows one line per section, with its type and first words; select it to open it.
+**Add …** puts a new section of that type at the end. **Up**, **Down**, **Duplicate** and **Remove** act on the
+open section. None of this is stored until you save.
+
 **Used in** lists the records that refer to this one. A record or file that is used — in a draft, on the public
 site or in a translation — cannot be deleted or moved to the trash.
 

@@ -58,6 +58,9 @@ func newEntriesEnv(t *testing.T) env {
 
 var entryName = regexp.MustCompile(`name="(links|content)\.(\d+)\.(\w+)"`)
 
+// openEntry matches a section that is shown open.
+var openEntry = regexp.MustCompile(`<details class="entry" open`)
+
 // linkEntries is the number of links entries shown on a page.
 func linkEntries(body string) int {
 	seen := map[string]bool{}
@@ -164,18 +167,41 @@ func TestEntries_SaveRefusesMoreThanTheMaximum(t *testing.T) {
 	}
 }
 
-func TestEntries_RetypeShowsTheNewBlocksFields(t *testing.T) {
+func TestEntries_AddByTypeDuplicateAndCollapse(t *testing.T) {
 	e := newEntriesEnv(t)
 	ctx := context.Background()
 	rec, _ := e.svc.Create(ctx, "articles", map[string]any{"title": "T", "content": []any{
-		map[string]any{"type": "text", "body": "hi"},
+		map[string]any{"type": "text", "body": "Opening words"},
+		map[string]any{"type": "image", "src": "/a.png"},
 	}})
 	cookie := signIn(t, e, "root")
-	csrf := csrfFrom(t, e.do(t, "GET", "/admin/articles/"+rec.ID, nil, cookie).Body.String())
-	got := e.do(t, "POST", "/admin/articles/"+rec.ID+"/edit", url.Values{"csrf_token": {csrf}, "op": {"retype:content:0"}, "content.0.__present": {"1"}, "content.0.type": {"image"}, "content.0.body": {"hi"}}, cookie)
-	body := got.Body.String()
-	if !strings.Contains(body, `name="content.0.src"`) || strings.Contains(body, `name="content.0.body"`) {
-		t.Errorf("after retype to image the page must show src and no body")
+	page := e.do(t, "GET", "/admin/articles/"+rec.ID, nil, cookie).Body.String()
+	// A long page starts closed, each section named by its type and first words.
+	for _, want := range []string{"1. text: Opening words", "2. image: /a.png", `value="add.image:content"`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+	if openEntry.MatchString(page) {
+		t.Error("two saved sections start open")
+	}
+
+	post := func(op string) string {
+		return e.do(t, "POST", "/admin/articles/"+rec.ID+"/edit", url.Values{
+			"csrf_token": {csrfFrom(t, page)}, "op": {op},
+			"content.0.__present": {"1"}, "content.0.type": {"text"}, "content.0.body": {"Opening words"},
+		}, cookie).Body.String()
+	}
+	added := post("add.image:content")
+	if !strings.Contains(added, `name="content.1.src"`) || len(openEntry.FindAllString(added, -1)) != 1 {
+		t.Error("adding an image section must show its fields, and only it open")
+	}
+	copied := post("copy:content:0")
+	if strings.Count(copied, `value="Opening words"`) != 2 {
+		t.Error("duplicate did not copy the values")
+	}
+	if got := post("add.nonsense:content"); strings.Contains(got, `name="content.1.`) {
+		t.Error("an unknown block type was added")
 	}
 }
 
