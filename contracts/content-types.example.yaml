@@ -66,6 +66,12 @@ collections:
                 type: relation
                 to: authors
                 multiple: true
+      # default fills a new record; min and max bound a number.
+      stars:
+        type: integer
+        default: 3
+        min: 1
+        max: 5
       # One table. cells: text, link. header: none, row, column or both.
       prices:
         type: table

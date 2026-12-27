@@ -205,6 +205,8 @@ func (h *handler) newRecordForm(w http.ResponseWriter, r *http.Request) {
 		raw = duplicateValues(t.coll, rec)
 		entries = storedEntries(t.coll, t.rules, rec.Data)
 		sourceData = rec.Data
+	} else {
+		raw = defaultValues(t.coll)
 	}
 	v := newEditorView(t.coll, t.rules, "New "+typ, "/admin/"+typ+"/new", s.csrf, raw, verr)
 	v.setStructured(t.coll, t.rules, entries, verr, "/admin/"+typ+"/new/edit")
@@ -249,6 +251,14 @@ func (h *handler) saveNew(w http.ResponseWriter, r *http.Request, fragment bool)
 		return
 	}
 	data, raw := formValues(r.PostForm, t.coll, t.rules)
+	// A field the form does not offer takes its default; one the editor cleared stays clear.
+	offered, defaults := editableFields(t.coll, t.rules), map[string]any{}
+	t.coll.ApplyDefaults(defaults)
+	for name, v := range defaults {
+		if _, ok := offered[name]; !ok {
+			data[name] = v
+		}
+	}
 	var rec content.Record
 	problems, err := h.chooseRelations(r.Context(), s, t.coll, t.rules, data, nil)
 	if err != nil {
@@ -426,6 +436,13 @@ func (h *handler) saveRecord(w http.ResponseWriter, r *http.Request, typ, id str
 		return
 	}
 	http.Redirect(w, r, "/admin/"+typ+"/"+id, http.StatusSeeOther)
+}
+
+// defaultValues is what a new form shows before the editor touches it.
+func defaultValues(coll schema.Collection) map[string]string {
+	data := map[string]any{}
+	coll.ApplyDefaults(data)
+	return recordValues(coll, content.Record{Data: data})
 }
 
 // editableFields names the fields of a type the viewer may write.

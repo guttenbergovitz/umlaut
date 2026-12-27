@@ -115,6 +115,10 @@ type Field struct {
 	MaxRows    int      `yaml:"max_rows"`
 	MaxColumns int      `yaml:"max_columns"`
 	Caption    bool     `yaml:"caption"`
+	// Default fills the field of a new record that does not give it. Min and Max bound a number.
+	Default any      `yaml:"default"`
+	Min     *float64 `yaml:"min"`
+	Max     *float64 `yaml:"max"`
 }
 
 // DisplayLabel returns the field's configured label, or fallback when none is set.
@@ -326,6 +330,9 @@ func checkField(model *Model, cname string, c Collection, fname string, f Field)
 	if err := checkFieldType(model, cname, c, fname, f); err != nil {
 		return err
 	}
+	if err := checkDefaults(cname, fname, f); err != nil {
+		return err
+	}
 	if f.Tab != "" && f.Placement == "sidebar" {
 		return fmt.Errorf("collection %s field %s: a sidebar field has no tab", cname, fname)
 	}
@@ -510,6 +517,14 @@ func checkValue(f Field, v any) string {
 	}
 	if f.Type == Select && f.Multiple {
 		return checkChoices(f, v)
+	}
+	if n, ok := asFloat(v); ok && (f.Type == Number || f.Type == Integer) {
+		if f.Min != nil && n < *f.Min {
+			return fmt.Sprintf("is below %v", *f.Min)
+		}
+		if f.Max != nil && n > *f.Max {
+			return fmt.Sprintf("is above %v", *f.Max)
+		}
 	}
 	switch f.Type {
 	case Integer:
@@ -729,6 +744,12 @@ func checkEntryFields(model *Model, cname, fname string, fields map[string]Field
 		return fmt.Errorf("collection %s field %s: type is a reserved key", cname, fname)
 	}
 	for sname, sf := range fields {
+		if sf.Default != nil {
+			return fmt.Errorf("collection %s field %s.%s: only a top-level field has a default", cname, fname, sname)
+		}
+		if err := checkDefaults(cname, fname+"."+sname, sf); err != nil {
+			return err
+		}
 		if sf.Tab != "" {
 			return fmt.Errorf("collection %s field %s.%s: only a top-level field has a tab", cname, fname, sname)
 		}

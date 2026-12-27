@@ -54,6 +54,7 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Images inside rich text
 - [x] Tables inside rich text
 - [x] Table field
+- [x] Field defaults, and limits on numbers
 - [x] Video embeds inside rich text
 - [ ] Map embeds inside rich text
 - [ ] Markdown authoring alongside structured rich text
