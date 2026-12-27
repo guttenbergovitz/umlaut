@@ -107,7 +107,7 @@ func (r *MemoryRepository) insert(ctx context.Context, rec Record, singleton boo
 		r.revisions[rec.Type] = make(map[string][]Revision)
 	}
 	r.records[rec.Type][rec.ID] = rec
-	r.appendRevision(rec, 1, rec.Published)
+	r.appendRevision(rec, 1, rec.Published, Actor(ctx))
 	return cloneRecord(rec), nil
 }
 
@@ -133,16 +133,17 @@ func (r *MemoryRepository) Update(ctx context.Context, rec Record) error {
 	r.records[rec.Type][rec.ID] = rec
 	revs := r.revisions[rec.Type][rec.ID]
 	last := revs[len(revs)-1]
-	r.appendRevision(rec, last.Seq+1, Publishes(prev, rec))
+	r.appendRevision(rec, last.Seq+1, Publishes(prev, rec), Actor(ctx))
 	return nil
 }
 
 // appendRevision adds a revision for rec and applies the retention bound. Caller holds the lock.
-func (r *MemoryRepository) appendRevision(rec Record, seq int, publication bool) {
+func (r *MemoryRepository) appendRevision(rec Record, seq int, publication bool, author string) {
 	revs := r.revisions[rec.Type][rec.ID]
 	revs = append(revs, Revision{
 		Seq: seq, Published: rec.Published, Publication: publication,
 		Data: cloneData(rec.Data), Translations: cloneTranslations(rec.Translations), CreatedAt: time.Now().UTC(),
+		Author: author,
 	})
 	r.revisions[rec.Type][rec.ID] = pruneRevisions(revs)
 }

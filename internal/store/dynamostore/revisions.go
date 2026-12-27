@@ -62,7 +62,7 @@ func attrN(it map[string]types.AttributeValue, name string) (int, error) {
 }
 
 // revisionItem is the revision of rec at sequence seq. publication marks a write that made the record published.
-func revisionItem(rec content.Record, seq int, publication bool) (map[string]types.AttributeValue, error) {
+func revisionItem(ctx context.Context, rec content.Record, seq int, publication bool) (map[string]types.AttributeValue, error) {
 	data, err := json.Marshal(rec.Data)
 	if err != nil {
 		return nil, fmt.Errorf("encode revision of %s: %w", rec.ID, err)
@@ -76,6 +76,9 @@ func revisionItem(rec content.Record, seq int, publication bool) (map[string]typ
 		"published":   boolAV(rec.Published),
 		"publication": boolAV(publication),
 		"at":          sval(time.Now().UTC().Format(time.RFC3339Nano)),
+	}
+	if author := content.Actor(ctx); author != "" {
+		out["author"] = sval(author)
 	}
 	if len(rec.Translations) > 0 {
 		tr, err := json.Marshal(rec.Translations)
@@ -143,7 +146,7 @@ func (s *Store) create(ctx context.Context, rec content.Record, singleton bool) 
 	if err != nil {
 		return content.Record{}, err
 	}
-	rev, err := revisionItem(rec, 1, rec.Published)
+	rev, err := revisionItem(ctx, rec, 1, rec.Published)
 	if err != nil {
 		return content.Record{}, err
 	}
@@ -227,7 +230,7 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 		if err != nil {
 			return err
 		}
-		rev, err := revisionItem(rec, seq, content.Publishes(old, rec))
+		rev, err := revisionItem(ctx, rec, seq, content.Publishes(old, rec))
 		if err != nil {
 			return err
 		}
@@ -318,7 +321,7 @@ func (s *Store) Revisions(ctx context.Context, typ, id string) ([]content.Revisi
 		out = append(out, content.Revision{
 			Translations: translations,
 			Seq:          seq, Published: attrB(it, "published"), Publication: attrB(it, "publication"),
-			Data: data, CreatedAt: at,
+			Data: data, CreatedAt: at, Author: attrS(it, "author"),
 		})
 	}
 	return out, nil
