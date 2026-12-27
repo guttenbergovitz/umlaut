@@ -1,6 +1,6 @@
 ---
 title: "Content model"
-description: "25 of 31 done."
+description: "26 of 31 done."
 weight: 10
 stage: "1"
 ---
@@ -30,7 +30,7 @@ stage: "1"
 - [x] Block editing: add by type, collapse, duplicate and reorder
 - [x] Validation errors and required marks at the field
 - [x] Single groups and editor tabs
-- [ ] Named and collapsible sections inside a tab
+- [x] Named and collapsible sections inside a tab
 - [x] Integer, e-mail, URL and multiple-select fields
 - [x] Slug generation from a source field (ASCII words; suffix -2, -3 on collision; explicit slugs kept)
 - [x] Slug uniqueness, enforced by storage

@@ -94,9 +94,7 @@ templ editorFields(v editorView) {
 	if tabs := v.tabs(); tabs != nil && !v.Drawer {
 		@fieldTabs(v, tabs)
 	} else {
-		for _, name := range v.Main {
-			@namedField(v, name)
-		}
+		@fieldRun(v, v.Main)
 	}
 	if v.Drawer {
 		for _, name := range v.Side {
@@ -127,12 +125,31 @@ templ fieldTabs(v editorView, tabs []editorTab) {
 		</div>
 		for i, t := range tabs {
 			<div class="editor-tab-panel" id={ "tab-panel-" + strconv.Itoa(i) }>
-				for _, name := range t.Names {
-					@namedField(v, name)
-				}
+				@fieldRun(v, t.Names)
 			</div>
 		}
 	</div>
+}
+
+// fieldRun shows fields in order, boxing those of a section. A box starts open; folding it is the
+// browser's own, so it works without script.
+templ fieldRun(v editorView, names []string) {
+	for _, s := range v.segments(names) {
+		if s.Section == "" {
+			for _, name := range s.Names {
+				@namedField(v, name)
+			}
+		} else {
+			<details class="ui-details editor-section" open>
+				<summary>{ s.Section }</summary>
+				<div class="ui-stack editor-section__body">
+					for _, name := range s.Names {
+						@namedField(v, name)
+					}
+				</div>
+			</details>
+		}
+	}
 }
 
 // errorSummary says at the top what was refused, and links each field's message to the field.

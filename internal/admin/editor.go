@@ -125,6 +125,8 @@ type editorView struct {
 	TabOf       map[string]string
 	Needed      map[string]bool
 	ActiveField string
+	// SectionOf names the section of each main field that has one.
+	SectionOf map[string]string
 	// Revision is the draft revision the form shows; a save from an older one is refused.
 	Revision string
 	// Structured holds the group and blocks fields; OpPath is where their entry buttons post.
@@ -601,6 +603,12 @@ func (v *editorView) arrange(coll schema.Collection) {
 			v.Side = append(v.Side, name)
 		default:
 			v.Main = append(v.Main, name)
+			if section := coll.Fields[name].Section; section != "" {
+				if v.SectionOf == nil {
+					v.SectionOf = map[string]string{}
+				}
+				v.SectionOf[name] = section
+			}
 			if tab := coll.Fields[name].Tab; tab != "" {
 				if v.TabOf == nil {
 					v.TabOf, v.Needed = map[string]string{}, map[string]bool{}
@@ -617,6 +625,26 @@ func (v *editorView) arrange(coll schema.Collection) {
 			v.Needed[name] = coll.Fields[name].Required
 		}
 	}
+}
+
+// editorSegment is a run of neighbouring fields of one section, or a single field outside any.
+type editorSegment struct {
+	Section string
+	Names   []string
+}
+
+// segments splits the names into the sections shown as boxes.
+func (v editorView) segments(names []string) []editorSegment {
+	var out []editorSegment
+	for _, name := range names {
+		section := v.SectionOf[name]
+		if last := len(out) - 1; section != "" && last >= 0 && out[last].Section == section {
+			out[last].Names = append(out[last].Names, name)
+			continue
+		}
+		out = append(out, editorSegment{Section: section, Names: []string{name}})
+	}
+	return out
 }
 
 // searchOpen opens the search section when one of its fields was refused.
