@@ -13,7 +13,7 @@ Editors change content here. Nobody needs a deploy, a theme or a plugin to fix a
 
 Sign in at `/admin/login`. The panel lists the collections in the content model. Each list has:
 
-- the access pattern to list through, and the filter fields that pattern names. A list has no free search or sort (ADR 0052);
+- the access pattern to list through, and the filter fields that pattern names. A list has no free sort (ADR 0052);
 - bulk publish, unpublish and move to trash for the selected records;
 - a **Trash** link;
 - a **New record** button when your role may create records;
@@ -61,3 +61,7 @@ The panel shows only the types and records your role allows. A field can be hidd
 - **Dashboard**: counts per type, with a list of records that need attention.
 - **Schema**: the content model, read-only.
 - **Command palette**: type to jump to a type or record.
+
+**Finding by title.** The box above a list, every picker and the command palette find a record by any part of its title,
+ignoring letter case and accents. The browser fetches the titles you may see and searches them itself. It reads up to 5000
+records of a type and says so when there are more. Text inside records is not searched.

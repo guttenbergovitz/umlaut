@@ -6,10 +6,10 @@ aliases:
   - "/guide/relations/"
 ---
 
-Records point at other records, the way an article points at its author. The picker finds a record by its ID and offers the first 50 choices. It does not search text.
+Records point at other records, the way an article points at its author. In the panel the picker finds a record by its title.
 
 **Use this when** a record belongs to, or refers to, another.
-**Not here** you need text search across records. Lists read through declared access patterns instead.
+**Not here** you need search inside the text of records. Lists read through declared access patterns instead.
 
 A `relation` field points at records of the collection named in `to`.
 
@@ -19,7 +19,7 @@ author:
   to: authors
 ```
 
-In the editor the field is a picker. It offers the first 50 records the viewer may read, in ID order, and finds one record by its ID; there is no text search over records (ADR 0052). The same lookup is the API's options route, `GET /api/v1/{type}/options`, which takes a declared `pattern` as a list does.
+In the editor the field is a picker. It offers the first 50 records the viewer may read, in ID order, and typing finds any of them by title ([ADR 0063](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0063-finding-records-by-title-in-the-panel.md)). The API has no text search. The first choices are also on its options route, `GET /api/v1/{type}/options`, which takes a declared `pattern` as a list does.
 
 ## Filtering the choices
 

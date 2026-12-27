@@ -10,7 +10,6 @@ import (
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
-	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
 
 // The related-record drawer (ADR 0025). The vendored admin script opens a record by its ID alone, so
@@ -121,63 +120,25 @@ func writeSummary(w http.ResponseWriter, rec content.Record, t target) {
 // pickerOptions lists the records a picker offers: a plain array of id and label, filtered by the
 // relation's filter (ADR 0024) as a JSON object. Text search is not offered (ADR 0052): id picks one record.
 func (h *handler) pickerOptions(w http.ResponseWriter, r *http.Request) {
-	s := sessionFrom(r.Context())
-	// The admin script asks for "media:image" where only images fit.
-	typ, kind, _ := strings.Cut(r.PathValue("type"), ":")
-	t, err := h.loadTarget(r.Context(), s, typ, identity.ActionRead)
-	if err != nil {
-		h.fail(w, r, typ, err)
-		return
-	}
 	var filter map[string]any
 	if raw := r.URL.Query().Get("filter"); raw != "" {
-		if perr := json.Unmarshal([]byte(raw), &filter); perr != nil {
+		if err := json.Unmarshal([]byte(raw), &filter); err != nil {
 			http.Error(w, "filter must be a JSON object", http.StatusBadRequest)
 			return
 		}
 	}
-	opts, err := h.data.Options(r.Context(), typ, content.OptionQuery{
-		Pattern: schema.ImplicitPattern,
-		ID:      r.URL.Query().Get("id"),
-		OwnedBy: ownedBy(t),
-		Filter:  filter,
-		Hidden:  hiddenFields(t.rules),
+	// The admin script asks for "media:image" where only images fit.
+	typ, kind, _ := strings.Cut(r.PathValue("type"), ":")
+	items, _, err := h.choices(r.Context(), sessionFrom(r.Context()), typ, kind, content.OptionQuery{
+		ID: r.URL.Query().Get("id"), Filter: filter,
 	})
 	if err != nil {
 		h.fail(w, r, typ, err)
 		return
 	}
-	// ponytail: matches labels among the first MaxOptions records only; a full search needs an index.
+	// The script searches all titles itself (ADR 0063); this narrows the first choices without it.
 	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
-	items := make([]map[string]string, 0, len(opts))
-	for _, o := range opts {
-		if !strings.Contains(strings.ToLower(o.Label), q) {
-			continue
-		}
-		item := map[string]string{"id": o.ID, "label": o.Label}
-		if typ == schema.MediaType && h.media != nil {
-			rec, gerr := h.data.Get(r.Context(), typ, o.ID, false)
-			if gerr != nil {
-				h.fail(w, r, typ, gerr)
-				return
-			}
-			if mime, _ := rec.Data["mime"].(string); kind == "image" && !strings.HasPrefix(mime, "image/") {
-				continue
-			}
-			if !rec.Published {
-				item["label"] = draftLabel(o.Label)
-			}
-			thumb, err := h.media.ThumbnailPath(r.Context(), o.ID)
-			if err != nil {
-				h.fail(w, r, typ, err)
-				return
-			}
-			if thumb != "" {
-				item["thumbnail"] = thumb
-			}
-		}
-		items = append(items, item)
-	}
+	items = slices.DeleteFunc(items, func(c choice) bool { return !strings.Contains(strings.ToLower(c.Label), q) })
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(items)
 }

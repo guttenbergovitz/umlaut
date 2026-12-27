@@ -109,3 +109,10 @@
 
 /* Pictures in rich text, video cards among them, never widen the editor. */
 .rich-content figure img { display: block; max-width: 100%; height: auto; }
+
+/* Search by title above a list (ADR 0063). */
+.title-search { padding: var(--space-small) var(--space-medium); }
+.title-search .ui-input { width: 100%; max-width: 28rem; }
+.title-results { list-style: none; margin: var(--space-small) 0 0; padding: 0; }
+.title-results[hidden] { display: none; }
+.title-results li { padding: 4px 0; }

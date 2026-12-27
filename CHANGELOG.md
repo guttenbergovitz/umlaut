@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Records are found by any part of their title in lists, pickers and the command palette. The public API has no
+  search, as before.
+
 ## v0.38.0
 
 - Rich text holds YouTube and Vimeo videos. The server asks the provider once for the title and picture;
