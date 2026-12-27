@@ -38,6 +38,8 @@ func translated(coll schema.Collection) schema.Collection {
 	fields := map[string]schema.Field{}
 	for name, f := range coll.Fields {
 		if f.Localized && !f.Hidden && translatableKinds[f.Type] {
+			// An empty translation falls back to the default text, so nothing is required here.
+			f.Required = false
 			fields[name] = f
 		}
 	}

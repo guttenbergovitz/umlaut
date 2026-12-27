@@ -27,6 +27,9 @@ A page built from sections shows one line per section, with its type and first w
 **Add …** puts a new section of that type at the end. **Up**, **Down**, **Duplicate** and **Remove** act on the
 open section. None of this is stored until you save.
 
+Fields a record cannot be saved without are marked **(required)**. When a save is refused, the list at the top
+links to each field, and its section is open with the message at the field.
+
 **Used in** lists the records that refer to this one. A record or file that is used — in a draft, on the public
 site or in a translation — cannot be deleted or moved to the trash.
 

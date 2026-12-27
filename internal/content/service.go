@@ -392,7 +392,7 @@ func (s *Service) refProblems(ctx context.Context, coll schema.Collection, data 
 			default:
 				continue
 			}
-			problems = append(problems, schema.FieldError{Field: ref.Field, Message: ref.Where() + message})
+			problems = append(problems, schema.FieldError{Field: ref.Field, Message: ref.Where() + message, Entry: ref.Entry, Sub: ref.Sub})
 			break
 		}
 	}
