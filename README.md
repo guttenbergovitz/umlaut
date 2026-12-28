@@ -68,7 +68,7 @@ read -s NEW_PASSWORD && printf '%s\n' "$NEW_PASSWORD" | bin/umlaut admin reset-p
 
 umlaut is pre-1.0. The API and the content model may still change. The order of work and current priorities
 are in [documentation/product/roadmap.md](documentation/product/roadmap.md); public per-area progress is in
-the [roadmap](https://guttenbergovitz.github.io/umlaut/roadmap/). At this point 106 of 140
+the [roadmap](https://guttenbergovitz.github.io/umlaut/roadmap/). At this point 107 of 140
 features in the parity list are done (`site/data/progress.yaml`). The latest tagged release is v0.51.0; see
 [CHANGELOG.md](CHANGELOG.md).
 

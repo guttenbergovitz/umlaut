@@ -16,7 +16,7 @@ weight: 5
 | Access and administration | 18 | 22 | 81% |
 | Delivery | 4 | 11 | 36% |
 | Integrations and operations | 9 | 17 | 52% |
-| Quality | 3 | 6 | 50% |
+| Quality | 4 | 6 | 66% |
 
 ## Next up in each area
 
@@ -68,5 +68,4 @@ The first open items of every area, in the order of the parity list. Items that 
 ### Quality
 
 - Shuffled test order in the gate (the task exists; not yet part of `check`)
-- Browser tests for the main editorial flows in CI (partial Playwright specs exist locally, some encoding pre-v0.39 search assumptions)
 - Fuzzing for parsers and input handling

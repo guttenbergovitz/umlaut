@@ -261,19 +261,19 @@ Run `task check` before saying a change is done. It runs formatting (`gofmt`), `
 `golangci-lint` (pinned version), `go test -race`, and `govulncheck` (pinned version). A failing gate is a
 failing change; report the output instead of working around it.
 
-`task check` covers memory and SQLite only. CI also has a `localstack` job running DynamoDB and S3 suites
-against LocalStack with a guard that fails on skipped integration tests. Until `umlaut-15p` is closed,
-Playwright browser tests in `e2e/` are not in CI or `task check`.
+`task check` covers memory and SQLite only. CI runs additional jobs alongside `check`/`docs`:
+`localstack` (DynamoDB/S3 suites against LocalStack, failing on skipped tests) and `playwright` (Chromium
+browser flows on SQLite). None of them runs inside `task check`.
 
-For local runs touching `dynamostore`, `s3store` or slug claims, run those suites explicitly with LocalStack
-running (it is already running when `docker ps` shows `umlaut-dev-localstack-1`; else `task dev:up`):
+For local runs touching `dynamostore`, `s3store` or slug claims, start LocalStack with `task dev:up` (if not
+already running) and run:
 
 ```sh
 UMLAUT_DYNAMODB_ENDPOINT=http://127.0.0.1:4566 go test -race ./internal/store/dynamostore/...
 task dev:test-s3
 ```
-Browser tests: run `cd e2e && npx playwright test` when touching `internal/admin` or `internal/ui` flows
-and report honestly if Playwright was not run.
+Browser tests: run `task test:e2e` (or `cd e2e && npx playwright test`) when touching `internal/admin` or
+`internal/ui` flows and report honestly if Playwright was not run.
 
 Never claim an unexecuted check passed.
 

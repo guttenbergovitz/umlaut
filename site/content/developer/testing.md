@@ -12,11 +12,12 @@ weight: 40
 | Browser tests | `e2e/tests` | the admin flows in a real browser, against the real server |
 
 Run `task check` for formatting, `go vet`, the pinned linter, tests with the race detector and the vulnerability
-scan. **`task check` alone does not run LocalStack-dependent tests (they skip without endpoint env vars). CI runs them
-in its `localstack` job with a guard against skipped integration tests. Playwright browser tests are not in CI yet.**
+scan. **`task check` alone runs neither LocalStack nor Playwright suites. CI runs them in its `localstack` and
+`playwright` jobs.**
 
-Browser tests need Node and the packages in `e2e/`: `cd e2e && npx playwright test`. The server they start
-uses an in-memory store and a scratch media folder under `e2e/test-results`.
+Browser tests: `task test:e2e` (or `cd e2e && npm ci && npx playwright install chromium && npx playwright test --project=chromium`).
+Each run starts a fresh SQLite file and temporary media folder in a system temp directory, using
+`e2e/content-types.yaml` (blocks with image and relation, translations into Polish, approval on Announcements).
 
 To run DynamoDB and S3 suites against LocalStack (start it with `task dev:up` first):
 

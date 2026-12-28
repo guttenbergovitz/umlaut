@@ -114,7 +114,11 @@ jobs:
         run: |
           set -euo pipefail
           log="$RUNNER_TEMP/aws-suites.log"
-          go test -race -count=1 -v             ./internal/store/dynamostore/...             ./internal/media/s3store/...             ./internal/snapshot/...             ./examples/static-site/... 2>&1 | tee "$log"
+          go test -race -count=1 -v \
+            ./internal/store/dynamostore/... \
+            ./internal/media/s3store/... \
+            ./internal/snapshot/... \
+            ./examples/static-site/... 2>&1 | tee "$log"
           if grep -E -- '--- SKIP: (TestDynamo|TestStore_|TestSite_FromPublishToS3|TestSnapshot_S3Sink)' "$log"; then
             echo "AWS backend suites were skipped despite LocalStack being configured" >&2
             exit 1
@@ -122,3 +126,42 @@ jobs:
           for want in TestDynamoContract TestDynamoIdentityContract TestStore_PutThenGetReturnsTheBytes TestSite_FromPublishToS3; do
             grep -Eq -- "--- PASS: ${want}( |\$)" "$log" || { echo "Missing PASS for ${want}" >&2; exit 1; }
           done
+
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Install Playwright packages and Chromium
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Build server binary
+        run: go build -trimpath -o /tmp/umlaut-e2e ./cmd/umlaut
+
+      - name: Run browser tests against SQLite
+        working-directory: e2e
+        run: npx playwright test --project=chromium
+
+      - name: Upload Playwright report and traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 7
