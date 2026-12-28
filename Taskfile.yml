@@ -3,6 +3,8 @@ version: '3'
 vars:
   VERSION:
     sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+  HUGO_VERSION:
+    sh: cat .hugo-version
   # Pinned so every run checks against the same vulnerability database format.
   GOVULNCHECK: golang.org/x/vuln/cmd/govulncheck@v1.11.0
   # Developer tools are installed globally at a pinned version, not added to go.mod, so they
@@ -130,10 +132,23 @@ tasks:
     desc: Run every quality gate
     deps: [fmt, vet, lint, test, vuln]
 
+  docs:generate:
+    desc: Regenerate roadmap, API endpoint, ADR and architecture pages of site/ from sources
+    cmds:
+      - sh scripts/roadmap.sh
+      - go run ./scripts/docsgen
+
   docs:build:
-    desc: Build the documentation site (site/) with Hugo, as the Pages workflow does
+    desc: Regenerate site data and build the documentation site (site/) with the pinned Hugo version
+    deps: [docs:generate]
+    vars:
+      BASEURL: '{{.BASEURL | default ""}}'
+    preconditions:
+      - sh: hugo version | grep -q "v{{.HUGO_VERSION}}-"
+        msg: "Hugo {{.HUGO_VERSION}} is required (see .hugo-version). Install that version and retry."
     dir: site
-    cmds: [hugo --gc --minify]
+    cmds:
+      - hugo --gc --minify {{if .BASEURL}}--baseURL "{{.BASEURL}}"{{end}}
 
   docs:roadmap:
     desc: Regenerate the roadmap pages of the documentation site from documentation/product/parity.md

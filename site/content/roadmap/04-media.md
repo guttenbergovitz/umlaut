@@ -2,7 +2,6 @@
 title: "Media"
 description: "10 of 13 done."
 weight: 40
-stage: "2"
 ---
 
 <!-- Generated from documentation/product/parity.md by scripts/roadmap.sh. Edit the source instead. -->

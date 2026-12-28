@@ -2,7 +2,6 @@
 title: "Editorial workflow"
 description: "17 of 19 done."
 weight: 50
-stage: "2"
 ---
 
 <!-- Generated from documentation/product/parity.md by scripts/roadmap.sh. Edit the source instead. -->

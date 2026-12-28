@@ -42,4 +42,4 @@ serves everyone else and the S3 snapshot.
   fewer items than its limit.
 - Slugs are unique in the default language only and cannot be translated.
 - Term paths in taxonomy pickers and in the option API are in the default language.
-- There is no search, so none per language either.
+- The public API has no full-text search (panel title search matches titles in the browser).

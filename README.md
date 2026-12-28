@@ -8,8 +8,9 @@
 # umlaut
 
 A headless content management system written in Go. It has a content model in YAML,
-validation, drafts and publishing, revisions, users with roles and field rules, a REST
-API, and a browser admin panel. Records persist in SQLite when you pass `--db`.
+validation, drafts and publishing, approval before publication, revisions, users with roles and field rules,
+localisation, media library, public forms, a REST API, and a browser admin panel. Records persist in
+SQLite when you pass `--db` or in DynamoDB when you pass `--dynamodb-prefix`.
 
 Umlaut is aimed at teams that run many landing pages and small sites on AWS. The public site is
 static files; the editor runs only when someone edits (see ADR 0051).
@@ -64,8 +65,9 @@ read -s NEW_PASSWORD && printf '%s\n' "$NEW_PASSWORD" | bin/umlaut admin reset-p
 
 ## Status
 
-umlaut is pre-1.0. The API and the content model may still change. The current stage and the progress of
-each area are in the [roadmap](https://guttenbergovitz.github.io/umlaut/roadmap/). At this point 105 of 139
+umlaut is pre-1.0. The API and the content model may still change. The order of work and current priorities
+are in [documentation/product/roadmap.md](documentation/product/roadmap.md); public per-area progress is in
+the [roadmap](https://guttenbergovitz.github.io/umlaut/roadmap/). At this point 106 of 140
 features in the parity list are done (`site/data/progress.yaml`). The latest tagged release is v0.51.0; see
 [CHANGELOG.md](CHANGELOG.md).
 
@@ -80,9 +82,12 @@ It runs on LocalStack with its own content model and a few sample records (`dock
 
 ## Not yet built
 
-AI assistant, MCP server, webhooks, scheduling, the review workflow, navigation menus and a deployment
-that has run on AWS.
-See `documentation/product/parity.md`.
+Navigation menus managed as content, scheduling and webhooks (unscheduled or deferred), and a deployment
+that has run on real AWS (templates are written and tested locally on LocalStack only). Public media on the
+static snapshot plane and incremental snapshot publishing are Proposed in ADRs 0069–0070; DynamoDB schema
+gate/provisioning and Lambda WAF/secrets/OIDC/forms topology in ADRs 0071–0072 — all four await owner
+acceptance. AI assistant and MCP server are deferred unless a new ADR accepts them.
+See `documentation/product/parity.md` and `documentation/product/roadmap.md`.
 
 ## Quality gates
 
