@@ -61,7 +61,7 @@ Routine implementation choices do not need one.
 | 0037 | Content export and projections | Accepted |
 | 0038 | Slug uniqueness and lookup | Accepted |
 | 0039 | Slug claims enforced by storage | Accepted |
-| 0040 | Explicit publish, partial updates and field visibility | Accepted |
+| 0040 | Explicit publish, partial updates and field visibility | Superseded in part by 0076 |
 | 0041 | List paging reports has_next | Accepted |
 | 0042 | Repeatable collection field | Accepted |
 | 0043 | Typed block field | Accepted |
@@ -97,3 +97,4 @@ Routine implementation choices do not need one.
 | 0073 | Scheduled publication and expiry execution | Proposed |
 | 0074 | Change-notification webhooks | Proposed |
 | 0075 | Snapshot delivery contract and rich-text HTML map | Proposed |
+| 0076 | JSON Merge Patch with legacy PUT kept during deprecation | Accepted |

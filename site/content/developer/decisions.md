@@ -51,7 +51,7 @@ Status meanings: **Accepted** settles the design, **Proposed** is a proposal awa
 | [0037](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0037-content-export-and-projections.md) | Content export and projections | Accepted |
 | [0038](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0038-slug-uniqueness-and-lookup.md) | Slug uniqueness and lookup | Accepted |
 | [0039](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0039-slug-claims-enforced-by-storage.md) | Slug claims enforced by storage | Accepted |
-| [0040](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0040-explicit-publish-partial-updates-and-field-visibility.md) | Explicit publish, partial updates and field visibility | Accepted |
+| [0040](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0040-explicit-publish-partial-updates-and-field-visibility.md) | Explicit publish, partial updates and field visibility | Superseded in part by 0076 |
 | [0041](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0041-list-paging-reports-has-next.md) | List paging reports has_next | Accepted |
 | [0042](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0042-repeatable-collection-field.md) | Repeatable collection field | Accepted |
 | [0043](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0043-typed-block-field.md) | Typed block field | Accepted |
@@ -87,3 +87,4 @@ Status meanings: **Accepted** settles the design, **Proposed** is a proposal awa
 | [0073](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0073-scheduled-publication-execution.md) | Scheduled publication and expiry execution | Proposed |
 | [0074](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0074-change-notification-webhooks.md) | Change-notification webhooks | Proposed |
 | [0075](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0075-snapshot-delivery-contract-and-richtext-html.md) | Snapshot delivery contract and rich-text HTML map | Proposed |
+| [0076](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0076-json-merge-patch-and-legacy-put-deprecation.md) | JSON Merge Patch with legacy PUT kept during deprecation | Accepted |
