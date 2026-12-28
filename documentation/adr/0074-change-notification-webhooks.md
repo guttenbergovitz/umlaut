@@ -1,6 +1,6 @@
 # ADR 0074: Change-notification webhooks
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-28
 
 This proposal narrows and adapts ADR 0035 (webhooks and delivery history) to the change-notification
@@ -136,3 +136,73 @@ Proposed: **Option A**, with the following fixed scope:
 - Follow-up beads: implementation `umlaut-tdt.29` (blocked by owner gate `umlaut-8xt`). Contract-first
   applies to config file schema and any REST route for listing delivery history if exposed via API
   (panel page follows ADR 0017). LocalStack CI (`umlaut-86v`) can include the SQS adapter test.
+
+
+## Implementation scope note (2026-12-28)
+
+Accepted by the human owner on 2026-12-28 alongside ADRs 0073, 0069, 0071 and 0072 (owner gates
+`umlaut-8xt` and `umlaut-6ow` closed by the owner; implementation bead `umlaut-tdt.29`). Concrete
+decisions fixed before implementation code:
+
+- **Canonical config mechanism:** YAML file loaded with `serve --webhooks PATH` or
+  `UMLAUT_WEBHOOKS_PATH` (consistent with `--forms` / `UMLAUT_FORMS_PATH`). Machine-checked contract:
+  `contracts/webhooks.schema.json` plus `contracts/webhooks.example.yaml`. Each entry has a unique
+  `name`, a `url` (`https` required; plain `http` allowed only for loopback hosts `localhost`,
+  `127.0.0.1`, `::1`), **exactly one** of `secret` or `secret_env` (`secret_env` names an environment
+  variable holding the HMAC secret, which supports Secrets Manager dynamic references in Lambda
+  environment without putting secrets in the YAML file), and optional `events` / `types` filters.
+- **Public-change seam and events:** `content.Service` gains a narrow `ChangeNotifier` port called
+  **after the repository commit and after releasing the installation write lock**. Exactly one signal
+  per public transition: `record.published` on manual (and later scheduled) `Publish` or republish;
+  `record.unpublished` on `Unpublish` (or scheduled expiry) of a currently published record;
+  `record.removed` (`reason: "trashed"`) on `Trash` of a published record, and `record.removed`
+  (`reason: "deleted"`) on hard `Delete` of a previously published record. Draft saves, translation
+  drafts, restoring a draft revision, scheduling without publishing, and unpublishing/trashing/deleting
+  an already-unpublished draft emit **nothing**. Notifier failures never change the HTTP status of the
+  already-committed write; they are recorded in the delivery history.
+- **Payload, version and signature:** JSON body
+  `{"event","type","id","version","at","reason"?}` with `at` in RFC3339 UTC and `version` equal to the
+  decimal string of the monotonic per-service public change version (`nextPublicVersion()`, the same
+  monotonic sequence already used by ADR 0070 delta jobs, so version identifies this exact public
+  transition and deduplicates retries of it). Headers: `Content-Type: application/json`,
+  `X-Umlaut-Signature: sha256=<hex HMAC-SHA256(secret, body)>` and `X-Umlaut-Delivery: <delivery-id>`
+  (one stable ID per delivery to one webhook, shared by all retry attempts of that delivery).
+- **Delivery handoff and worker entry point (no LWA conflict):**
+  - *Local (SQLite or memory, `UMLAUT_WEBHOOK_QUEUE_URL` unset):* a bounded in-process worker pool in
+    `internal/webhook` (2 worker goroutines, buffered queue capacity 256, non-blocking enqueue; a full
+    queue records a `failed` history row immediately rather than spawning goroutines). Each delivery
+    makes up to 4 attempts with backoff (250 ms, 500 ms, 1 s) and a 5 s per-request timeout. The pool
+    starts in `serve` with its own cancellable context and is drained/stopped with `sync.WaitGroup` in
+    `app.cleanup` before the database closes (no goroutine leaks past shutdown).
+  - *AWS (`UMLAUT_WEBHOOK_QUEUE_URL` set):* `SQSDispatcher` calls `sqs:SendMessage` **synchronously**
+    for each matching webhook inside the post-commit hook (outside the content write lock), so the SQS
+    handoff completes before the editor's HTTP handler returns. Messages carry only
+    `delivery_id`, `webhook` (config name) and the JSON `payload` — never the target URL or secret.
+    Consumer resolves URL and secret locally from the loaded config by `webhook` name.
+  - *Consumer Lambda:* a separate small binary `./cmd/umlaut-worker` built to `deploy/dist/lambda/worker`
+    using `github.com/aws/aws-lambda-go/lambda` (new module justified here: official custom-runtime loop
+    with native `events.SQSEvent` and `events.SQSBatchResponse` `ReportBatchItemFailures` support, run
+    **without** the Lambda Web Adapter layer so it never conflicts with `run.sh` and `AWS_LWA_PORT`).
+    `deploy/lambda.yaml` adds `WorkerFunction` (`Handler: worker`, same `Code: dist/lambda`, no LWA
+    layer/`AWS_LAMBDA_EXEC_WRAPPER`), `WebhookQueue` (`VisibilityTimeout: 45`, redrive to `WebhookDLQ`
+    with `maxReceiveCount: 5`), `WebhookDLQ` (14-day retention) and an `AWS::Lambda::EventSourceMapping`
+    (`BatchSize: 10`, `FunctionResponseTypes: [ReportBatchItemFailures]`). Consumer handles SQS batches
+    per message independently: non-2xx/transport failures before attempt 4 report that message in
+    `BatchItemFailures` so SQS visibility timeout redelivers it; attempt `ApproximateReceiveCount` (>= 1)
+    drives the recorded `attempts` count; on attempt >= 4 (or success) it records the final outcome and
+    acknowledges the message so `failed` history is not overwritten by endless redeliveries.
+  - The same consumer function (`webhook.HandleSQS` logic over a queue API interface) is also callable
+    in a CLI/local drain mode for tests; its HTTP delivery core and history writes are shared 100%
+    with the local worker.
+- **Retries cap locally vs SQS:** local max 4 attempts (`MaxAttempts = 4`); on SQS history records
+  `failed` at `attempt >= 4` and acknowledges to stop redelivery, with DLQ catching worker exceptions.
+- **History and panel (no REST API addition):** bounded to the latest 100 delivery records in
+  `webhook.MemoryHistory`, SQLite table `webhook_deliveries` (upsert by delivery ID, trim beyond 100)
+  and DynamoDB identity table partition `pk = "webhookhistory"` (`sk` = `<19-digit UnixNano>-<deliveryID>`
+  so `Query` descending `LIMIT` reads newest first with no Scan; constant `sk` per delivery for in-place
+  updates). `Delivery.ID` itself has the sortable `<19-digit UnixNano>-<rand>` form. Only time, webhook
+  name, event, status (`delivered` / `retrying` / `failed`), attempts and redacted `LastError` (every URL
+  replaced by `[url]`) are stored. Panel page `GET /admin/webhooks` (HTML via templ, ADR 0017) requires
+  `users.manage`, shows no body, signature, secret or URL, and has no replay button. Per ADR 0035 no REST
+  history endpoint is added, so `contracts/openapi.yaml` is unchanged in this wave. SQS adapter tests
+  run against LocalStack SQS (`UMLAUT_SQS_ENDPOINT`) and in the CI `localstack` job.
