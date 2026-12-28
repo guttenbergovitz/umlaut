@@ -1,6 +1,6 @@
 # ADR 0070: Incremental snapshot synchronisation
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-28
 
 This proposal amends how ADR 0050's public copy is written to a sink. It takes effect only
@@ -109,3 +109,28 @@ budget).**
   3 locales) and a simulated S3 failure mid-sync proving dirty markers survive and reconcile
   converges public S3 to the database.
 - Follow-up: `umlaut-ic8.3`, blocked by ADR acceptance `umlaut-6ow`.
+
+## Implementation scope note (2026-12-28)
+
+Accepted by the owner alongside ADR 0075 (`umlaut-hra`). Implementation decisions for `umlaut-ic8.3`:
+
+- The incremental path is used by `Publish`, `Unpublish`, `Trash` and `Delete` whenever the configured
+  publisher implements `content.DeltaPublisher` and the repository implements `content.PublicSyncRepository`
+  (all three built-in repositories do). Non-delta publishers keep the previous full `Sync` behaviour.
+  Full `Publisher.Sync` stays as the reconcile mechanism behind `Service.SyncPublic` and the explicit
+  `Service.ReconcilePublic` entry point.
+- Option A is implemented directly: S3 I/O runs after the content write lock is released, serialised
+  per process by a dedicated sync mutex, with monotonic per-change versions (`UnixNano` clock, strictly
+  increasing per service instance) and S3 conditional writes (`If-Match` / `If-None-Match` on ETag) plus
+  a `snapshot-version` object metadata value so a slow older write cannot overwrite a newer one.
+- Type `index.json` and `manifest.json` updates use compare-and-swap retries on ETag instead of blind
+  overwrites, and never call `ListObjectsV2`. Index membership reflects the applied delta; concurrent
+  writers in different processes converge on retry, while per-record object versions prevent record
+  rollback.
+- SQS (Option B's queue) is deferred per this ADR's decision. Dirty/pending markers live in the
+  repository (in the same transaction as the record write) and are retried on the next publish of any
+  record of the same installation, on `SyncPublic` / `ReconcilePublic`, and can be drained by a future
+  scheduled trigger once ADR 0071 lands. Local development and single-instance `serve` need no extra
+  infrastructure.
+- Hard `Delete` removes `<id>.json`, `<id>.md` and locale variants inline after commit (O(1)); if that
+  removal fails, a durable tombstone sync job remains for retry.
