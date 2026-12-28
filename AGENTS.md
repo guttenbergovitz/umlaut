@@ -281,7 +281,12 @@ Never claim an unexecuted check passed.
 - Do not add attribution lines, AI tool names or co-author trailers to commits or pull requests.
 - Merge with `--no-ff`, delete the branch, and push only when the user asks.
 - Remote `origin` (`https://github.com/guttenbergovitz/umlaut.git`) exists. Never push branches or tags,
-  merge to `main`, publish a release or run `bd dolt push` without an explicit owner request.
+  merge to `main` or publish a release without an explicit owner request.
+- **Beads stay local only.** Never run `bd dolt push`, `bd dolt remote add` or push `refs/dolt/*` to a git
+  remote: `origin` is a public GitHub repo and the issue database history (notes, past edits, owner emails)
+  must not be published. `bd` writes are already persisted locally in `.beads/dolt` (ignored by git). The
+  generic `bd dolt push/pull` sync text in the managed Beads boilerplate below describes optional tooling
+  capability, not this project's practice — do not act on it.
 - Release flow: merge `develop` to `main` with `--no-ff`, tag the release on `main`, **and merge `main` back
   into `develop`** before starting further work. Tags on `main` otherwise are not ancestors of `develop` and
   `git describe` (used by `Taskfile.yml` `VERSION`) reports an old tag like `v0.8.0` on `develop` builds
