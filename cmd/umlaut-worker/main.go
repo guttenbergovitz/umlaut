@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -20,6 +21,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
+	"github.com/guttenbergovitz/umlaut/internal/media"
+	"github.com/guttenbergovitz/umlaut/internal/media/derive"
+	"github.com/guttenbergovitz/umlaut/internal/media/s3store"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"github.com/guttenbergovitz/umlaut/internal/snapshot"
 	"github.com/guttenbergovitz/umlaut/internal/store/dynamostore"
@@ -111,7 +115,12 @@ func buildSchedulesService(ctx context.Context) (*content.Service, error) {
 	if bucket := os.Getenv("UMLAUT_SNAPSHOT_BUCKET"); bucket != "" {
 		s3Client := s3.NewFromConfig(cfg, func(o *s3.Options) { o.UsePathStyle = true })
 		sink := snapshot.S3Sink{API: s3Client, Bucket: bucket}
-		svc.SetPublisher(snapshot.New(sink, snapshot.WithModel(model)))
+		mediaSvc, mErr := workerMediaService(svc, s3Client)
+		if mErr != nil {
+			return nil, mErr
+		}
+		svc.SetPublisher(snapshot.New(sink, snapshot.WithModel(model),
+			snapshot.WithMediaProvider(media.NewPublicAssetProvider(mediaSvc, os.Getenv("UMLAUT_SNAPSHOT_PUBLIC_URL")))))
 	}
 	if queueURL := os.Getenv("UMLAUT_WEBHOOK_QUEUE_URL"); queueURL != "" {
 		whPath := os.Getenv("UMLAUT_WEBHOOKS_PATH")
@@ -176,4 +185,29 @@ func buildSQSConsumer(ctx context.Context) (*webhook.Consumer, error) {
 	}
 	idStore := dynamostore.NewIdentity(dynamodb.NewFromConfig(cfg), prefix+"_identity")
 	return webhook.NewConsumer(set, idStore.WebhookHistory(), webhook.ConsumerOptions{}), nil
+}
+
+func workerMediaService(svc *content.Service, s3Client *s3.Client) (*media.Service, error) {
+	presets := media.DefaultPresets()
+	presetPath := os.Getenv("UMLAUT_MEDIA_PRESETS")
+	if presetPath == "" {
+		presetPath = "media-presets.yaml"
+	}
+	if raw, err := os.ReadFile(presetPath); err == nil {
+		loaded, lerr := media.LoadPresets(raw)
+		if lerr != nil {
+			return nil, lerr
+		}
+		presets = loaded
+	}
+	cacheDir := filepath.Join(os.TempDir(), "media", "cache")
+	d, err := derive.New(derive.Config{CacheDir: cacheDir, Presets: presets, MaxConcurrent: 2})
+	if err != nil {
+		return nil, err
+	}
+	var orig media.Store = media.DiskStore{Dir: filepath.Join(os.TempDir(), "media", "originals")}
+	if bucket := os.Getenv("UMLAUT_MEDIA_S3_BUCKET"); bucket != "" {
+		orig = s3store.New(s3Client, bucket, os.Getenv("UMLAUT_MEDIA_S3_PREFIX"))
+	}
+	return media.New(svc, orig, 20<<20, media.WithDeriver(d)), nil
 }

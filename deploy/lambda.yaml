@@ -10,6 +10,12 @@ Parameters:
   SnapshotBucket:
     Type: String
     Description: BucketName output of the public-snapshot stack.
+  SnapshotPublicUrl:
+    Type: String
+    Default: ""
+    Description: >
+      Public base URL of the public-snapshot CloudFront distribution (e.g. https://d123.cloudfront.net)
+      used for media asset URLs in snapshots. Pass DistributionDomainName output with https:// prefix.
   SnapshotWriterPolicyArn:
     Type: String
     Description: WriterPolicyArn output of the public-snapshot stack.
@@ -167,6 +173,7 @@ Resources:
           UMLAUT_DYNAMODB_PREFIX: !Ref TablePrefix
           UMLAUT_SNAPSHOT_BUCKET: !Ref SnapshotBucket
           UMLAUT_MEDIA_S3_BUCKET: !Ref MediaBucket
+          UMLAUT_SNAPSHOT_PUBLIC_URL: !Ref SnapshotPublicUrl
           UMLAUT_MEDIA_PATH: /tmp/media
           # A function URL takes at most 6 MB per request, and binary bodies grow when encoded.
           UMLAUT_MEDIA_MAX_BYTES: "4194304"
@@ -257,6 +264,11 @@ Resources:
                   - dynamodb:TransactWriteItems
                 Resource:
                   - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${TablePrefix}_*"
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                Resource:
+                  - !Sub "${MediaBucket.Arn}/*"
 
   # Runs the non-HTTP worker binary directly through the custom runtime, WITHOUT the Lambda Web
   # Adapter layer, so SQS event source mappings never go through the HTTP bootstrap (ADR 0074).
@@ -279,6 +291,8 @@ Resources:
           # Scheduled publication / expiry (ADR 0073): worker applies pinned revisions, updates public
           # snapshot S3 objects via deltas and hands public-change webhooks to WebhookQueue before exiting.
           UMLAUT_SNAPSHOT_BUCKET: !Ref SnapshotBucket
+          UMLAUT_SNAPSHOT_PUBLIC_URL: !Ref SnapshotPublicUrl
+          UMLAUT_MEDIA_S3_BUCKET: !Ref MediaBucket
           UMLAUT_WEBHOOK_QUEUE_URL: !Ref WebhookQueue
           UMLAUT_SCHEMA_PATH: content-types.yaml
 

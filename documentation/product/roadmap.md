@@ -89,7 +89,7 @@ two stacked Gitflow branches awaiting batch merge/push approval:
    `rate(1 minute)` rule to `WorkerFunction` on AWS, 5 s ticker + start-up pass locally, and non-HTTP CLI
    `umlaut worker schedules`. Reference: `documentation/reference/scheduled-publication.md`.
 
-### Public-plane architecture — Structural fixes for S3 snapshot and AWS runtime (ADRs 0069, 0071, 0072 accepted 2026-12-28, implementation waves next)
+### Public-plane architecture — Structural fixes for S3 snapshot and AWS runtime (ADRs 0069, 0071, 0072 accepted; ADR 0069 built on branch)
 
 **Shipped from this section (owner-accepted 2026-12-28):**
 - **ADR 0075 — Snapshot delivery contract and rich-text HTML map (`umlaut-8wq`, `umlaut-hra`):**
@@ -110,23 +110,23 @@ Boundary rule (owner decision 2026-12-28): **external frameworks (Astro, Hugo, E
 HTML templates, CSS, routing and builds.** umlaut owns the published data/media delivery contract and
 does not build consumer themes or page renderers.
 
-1. **ADR 0069 — Public media on the static snapshot plane (`umlaut-ic8.2`):** publish referenced media
-   variants into public S3 + CloudFront and put resolved public asset URLs in snapshot output, so
-   public visitors never hit Lambda `/media/...` and media URLs work on a static host.
-2. **ADR 0071 — DynamoDB schema gate and explicit provisioning (`umlaut-ic8.4`):** ADR 0010 schema gate
+- **ADR 0069 — Public media on the static snapshot plane (`umlaut-ic8.2`, BUILT on local branch
+  `feat/snapshot-public-media`):** published media preset WebP variants and originals materialised into
+  the public snapshot sink under versioned `media/<id>/<version>/...` keys; optional `assets` map on
+  snapshot JSON (contract in `contracts/snapshot/record.schema.json` + golden) and public URLs in rich-text
+  `html` via `richtext.WithMediaURL`; only published media resolved, unpublished never public; versioned
+  cleanup on full `media` reconcile; `SnapshotPublicUrl` parameter / `UMLAUT_SNAPSHOT_PUBLIC_URL`.
+- **ADR 0071 — DynamoDB schema gate and explicit provisioning (`umlaut-ic8.4`):** ADR 0010 schema gate
    on DynamoDB (today SQLite-only despite `--accept-schema-change`), plus non-HTTP CLI `schema apply` /
    `schema reconcile` for tables/GSIs, slug claims and public copy — replacing "run a local server
    against cloud DynamoDB and Ctrl-C" and Lambda `--skip-startup-sync` drift.
-3. **ADR 0072 — Lambda edge, secrets, OIDC, forms boundary and mail (`umlaut-ic8.5`, plus `umlaut-02c`):**
+- **ADR 0072 — Lambda edge, secrets, OIDC, forms boundary and mail (`umlaut-ic8.5`, plus `umlaut-02c`):**
    WAF on CloudFront/API Gateway in front of Function URL (noting WAF's fixed monthly cost), origin
    verification so raw Function URL cannot bypass WAF, Secrets Manager, `UMLAUT_OIDC_*` env in template,
    explicit public-forms topology (amends ADR 0051 for forms POSTs only), SES API mail transport and
    removal of post-response reset-mail goroutine (`umlaut-02c`).
-Follow-up once ADR 0069 lands: wire public media URLs into the snapshot `html` map via
-`richtext.WithMediaURL` so rendered rich text also uses static media URLs.
-
-Recommended implementation order after acceptance: `umlaut-ic8.2` (public media on the snapshot plane),
-`umlaut-ic8.4` alongside or right after (provisioning needed for any real environment), then `umlaut-ic8.5`.
+Remaining order (owner-accepted 2026-12-28): `umlaut-ic8.4` (schema gate + provisioning CLI, next on
+`feat/schema-cli-gate`), then `umlaut-ic8.5` (Lambda edge/WAF, secrets, OIDC, forms boundary and SES mail).
 Each starts contract/ADR alignment first and is tested against LocalStack (CI `localstack` job).
 
 ### Milestone `umlaut-ic8` — First real static site on AWS end to end

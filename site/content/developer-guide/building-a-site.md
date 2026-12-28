@@ -170,9 +170,7 @@ Snapshot objects produced with a model (as `serve` always configures) include `h
 - With `html`, an Astro site can render rich text directly without the JSON walker below: `<div class="prose" set:html={record.html.body} />`. `RenderHTML` currently emits image URLs `/media/<mediaId>/large.webp` and link-style embed cards (`<figure class="rich-embed">`), so style semantic tags in your CSS and allow provider hosts in your CSP if you add click-to-play players.
 - Machine-checked JSON Schemas and golden examples for the snapshot format are in `contracts/snapshot/` (enforced by Go tests) and summarised in [Snapshot format](../../reference/snapshot/).
 
-### Still Proposed (not built)
-- **ADR 0069 (Proposed):** referenced media files published into public S3/CloudFront with public URLs in snapshot output, removing the dependency on the editor server for public images.
-- Incremental per-record snapshot sync outside the write lock (**built, ADR 0070** — see the consistency note above).
+Built delivery features: incremental per-record snapshot sync outside the write lock (ADR 0070), the `snapshot_version` and `html` rich-text map (ADR 0075), and public media files with `assets` URLs (ADR 0069 — see Section 4).
 
 ## 3. Field values in `data` (REST and snapshot share the same shapes)
 
@@ -220,22 +218,50 @@ const { sections = [] } = Astro.props;
 
 **Resolving relations and slugs during a build:** relations store record IDs, so build a lookup map (`Map<id, record>`) in your build for the target type before rendering pages (with snapshots: read `<type>/index.json` and the listed `<id>.json` files in parallel; with REST: page through `GET /api/v1/{target}?pattern=all` — or a declared access pattern — until `has_next` is false). URL slugs live in `data.slug` (or the name of your slug field); umlaut does not dictate your public URL structure. Slugs are unique in the default language and are not translated; non-default locale URLs should use locale-prefixed routes rather than localised slugs today.
 
-## 4. Media: metadata in records, bytes served by umlaut today
+## 4. Media: metadata, `assets` URLs and public static files
 
-An `image` or `file` field (or `attrs.media` inside a rich-text image node) stores a **media record ID**, such as `11223344…`. The built-in `media` collection is included in snapshots and REST:
+An `image` or `file` field (or `attrs.media` inside a rich-text image node) stores a **media record ID**, such as `01a1b2…`. The built-in `media` collection is included in snapshots and REST:
 
-- Metadata for a published media item is in `media/<id>.json` under `data` (or `GET /api/v1/media/<id>`): `title`, `alt`, `filename`, `mime`, `bytes`, `width`, `height`, `focal_x`, `focal_y` and optional `crop_x`, `crop_y`, `crop_w`, `crop_h`.
-- **Only published media records are served publicly** and only published media records appear in `media/<id>.json`. Uploads start as drafts; the panel offers to publish referenced draft media together with a record, or you publish the media record first. Unpublished or trashed media answers `404` on public `/media/` routes.
-- **Today the file bytes themselves are served by the running umlaut server** (from local disk or S3 originals, with derivatives generated on demand and cached on local disk), at:
+- Metadata for a published media item is in `media/<id>.json` under `data` (or `GET /api/v1/media/<id>`): `title`, `alt`, `filename`, `mime`, `bytes`, `width`, `height`, `focal_x`, `focal_y` and optional `crop_x`, `crop_y`, `crop_w`, `crop_h`. The `media/<id>.json` snapshot object also carries an `assets` entry for its own ID with the public file URL.
+- **Only published media records are public.** Uploads start as drafts; the panel offers to publish referenced draft media together with a record, or you publish the media record first. Unpublished or trashed media never get public files in the snapshot and answer `404` on public API reads.
 
-| URL on the umlaut server | Content | Response caching |
-| --- | --- | --- |
-| `/media/{id}/original.{ext}` | Original uploaded file | `Cache-Control: public, max-age=3600` |
-| `/media/{id}/{preset}.{webp\|jpg\|png}` | Derivative for preset (built-ins: `card` 800×600 cover, `large` 1600 wide, `thumb` 320×320; replaced by `UMLAUT_MEDIA_PRESETS` YAML) | `Cache-Control: public, max-age=3600` |
+### Public media files in the snapshot (ADR 0069 — built)
 
-Map `data.mime` to the file extension with the server's own mapping: `image/jpeg` → `jpg`, `image/png` → `png`, `image/gif` → `gif`, `image/webp` → `webp`, `image/avif` → `avif`, `image/svg+xml` → `svg`, `application/pdf` → `pdf`.
+When `--snapshot-dir` or `--snapshot-s3` is used on `umlaut serve`, umlaut materialises public media files directly into the public snapshot directory or bucket under **versioned** keys:
 
-Consequence for static architecture today: if you host HTML on pure static S3/CloudFront, point your image `src` URLs at the umlaut server's `/media/...` URLs (public, cached 1 hour, no auth) — knowing those requests currently reach umlaut — **or** copy original files from S3/your media source into your static bucket during your build using `data.filename` and publish-time credentials. Copying assets during the SSG build keeps visitor traffic completely off umlaut even before ADR 0069 is built. Draft previews must use admin preview routes rather than public `/media/` for unpublished files.
+- `media/<id>/<version>/original.<ext>` — the original upload (`jpg`, `png`, `gif`, `webp`, `avif`, `svg`, `pdf`),
+- `media/<id>/<version>/<preset>.webp` — each configured preset rendered as WebP with the published focal point and crop applied (built-in presets: `card` 800×600 cover, `large` 1600 wide scale-down, `thumb` 320×320; replaced by `UMLAUT_MEDIA_PRESETS` YAML). Non-raster files (SVG, PDF, AVIF) have `original` only.
+
+`<version>` is the media record's `LastPublishedAt` Unix nanosecond timestamp, so replacing or recropping an image and republishing writes new keys instead of colliding with CloudFront/browser caches. Every JSON object whose published `data` references those media includes an `assets` map keyed by media ID (schema-validated in `contracts/snapshot/record.schema.json`, full details in [Snapshot format](../../reference/snapshot/)):
+
+```json
+{
+  "data": { "title": "Team", "cover": "media-1" },
+  "assets": {
+    "media-1": {
+      "url": "https://d123.cloudfront.net/media/media-1/1798470000000000000/large.webp",
+      "width": 1600,
+      "height": 1067,
+      "alt": "Team",
+      "mime": "image/png",
+      "variants": {
+        "original": { "url": "https://…/original.png", "width": 2400, "height": 1600 },
+        "large": { "url": "https://…/large.webp", "width": 1600, "height": 1067 },
+        "card": { "url": "https://…/card.webp", "width": 800, "height": 600 }
+      }
+    }
+  }
+}
+```
+
+Set `UMLAUT_SNAPSHOT_PUBLIC_URL` (or `--snapshot-public-url`) to the public snapshot base URL — on AWS `https://` plus the public-snapshot stack's `DistributionDomainName` output (pass it as the `SnapshotPublicUrl` parameter to `deploy/lambda.yaml`). With that set, all `assets` URLs and `<img src>` in pre-rendered `html` are absolute public CloudFront URLs, and visitors never hit the umlaut Lambda or editor server. Without `UMLAUT_SNAPSHOT_PUBLIC_URL`, URLs are root-relative `/media/...` (suitable when the same host serves the snapshot directory).
+
+Static builder rules:
+
+1. For an `image` or `file` field, look up the ID in `record.assets[id]`: use `asset.url` for the default image (and `asset.width`/`asset.height` for `width`/`height` attributes to avoid layout shift), `asset.variants.thumb.url` or other named presets from `asset.variants` when you want a specific size, and `asset.variants.original` for download links.
+2. If `record.assets?.[id]` is absent, the media is not currently published — render your placeholder component rather than building a URL from the ID. Do **not** construct `/media/<id>/...` URLs against the editor server.
+3. For rich text, `record.html` already contains public asset URLs and can be rendered directly. If you prefer walking `data` rich-text JSON with your own component mapper, resolve `attrs.media` via `record.assets[attrs.media]?.url` (or pick a variant from `.variants`).
+4. On S3 the objects carry `Cache-Control: public, max-age=60`; versioned media keys mean a new image version is immediately fresh at a new URL, while record JSON, index and unpublish updates still have up to 60 seconds of edge/browser cache. Reconciliation (`SyncPublic`) cleans superseded `media/` versions from the public snapshot bucket.
 
 ## 5. Rich text JSON format and rendering it
 
@@ -327,9 +353,9 @@ In Astro you pass it to `<div set:html={…} />` after defining `mediaUrl`:
 ---
 // In an Astro page or component
 import { renderRichText } from "../lib/richtext";
-const { data } = Astro.props.record;
-const editorOrigin = "https://cms.example.com"; // umlaut server today; static media origin after ADR 0069
-const mediaUrl = (id) => `${editorOrigin}/media/${id}/large.webp`;
+const { data, record } = Astro.props;
+// Resolve image nodes through record.assets (public static URLs from ADR 0069):
+const mediaUrl = (id) => Astro.props.record.assets?.[id]?.url ?? "";
 ---
 <article>
   <h1>{data.title}</h1>

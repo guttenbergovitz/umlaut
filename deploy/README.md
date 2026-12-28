@@ -66,10 +66,12 @@ Scheduled publication and expiry (ADR 0073):
 Limits of this setup (state on 2026-12-28 — never deployed to real AWS; ADRs 0069, 0071 and 0072 are
 accepted on 2026-12-28 and their implementation branches are in progress):
 
-- **Public media is not in the public bucket.** The snapshot writer writes JSON and Markdown only. Image and
-  file URLs `/media/...` are served dynamically by the Lambda function from `MediaBucket` and on-demand
-  derivatives, not by the public CloudFront bucket. Serving media from the public static plane is Proposed
-  ADR 0069 (bead `umlaut-ic8.2`).
+- **Public media on the snapshot plane (ADR 0069, built in `feat/snapshot-public-media`).** Snapshot writer
+  also materialises published preset `.webp` variants and `original` files under versioned `media/<id>/<version>/`
+  keys in the public snapshot bucket and writes `assets` URLs into snapshot JSON and `html`. Pass the stack
+  parameter `SnapshotPublicUrl` set to `https://` + `DistributionDomainName` from the public-snapshot stack
+  so media URLs are absolute CloudFront URLs (otherwise they default to root-relative `/media/...`). Admin
+  previews and `/media/` on the server still work as before.
 - **No WAF and no OIDC variables wired yet.** The Function URL is public (`AuthType: NONE`) without WAF, and
   `UMLAUT_OIDC_*` variables must be added to the function by hand (Proposed ADR 0072, bead `umlaut-ic8.5`).
 - **Schema change gate is SQLite-only.** DynamoDB startup ignores `--accept-schema-change` and stores no

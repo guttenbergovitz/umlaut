@@ -75,6 +75,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	skipSync := fs.Bool("skip-startup-sync", false, "do not rewrite the public copy and slug claims on start; for hosts that start often, such as Lambda")
 	formsPath := fs.String("forms", getenv("UMLAUT_FORMS_PATH"), "path to the forms YAML; empty serves no forms")
 	webhooksPath := fs.String("webhooks", getenv("UMLAUT_WEBHOOKS_PATH"), "path to the webhooks YAML; empty emits no change notifications")
+	snapshotPublicURL := fs.String("snapshot-public-url", getenv("UMLAUT_SNAPSHOT_PUBLIC_URL"), "public base URL of the snapshot distribution used in media asset URLs")
 	if err := fs.Parse(args); err != nil {
 		return app{}, err
 	}
@@ -158,8 +159,13 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	if err != nil {
 		return app{}, err
 	}
+	mediaSvc, err := newMedia(getenv, svc)
+	if err != nil {
+		return app{}, err
+	}
 	if sink != nil {
-		svc.SetPublisher(snapshot.New(sink, snapshot.WithModel(model)))
+		svc.SetPublisher(snapshot.New(sink, snapshot.WithModel(model),
+			snapshot.WithMediaProvider(media.NewPublicAssetProvider(mediaSvc, *snapshotPublicURL))))
 	}
 	if !*skipSync {
 		if err = syncStored(context.Background(), svc); err != nil {
@@ -171,10 +177,6 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		return app{}, err
 	}
 	api := httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN"), httpapi.TrustedProxies(proxies...), httpapi.PreviewSecret(previewSecret), httpapi.RateLimits(rateLimits))
-	mediaSvc, err := newMedia(getenv, svc)
-	if err != nil {
-		return app{}, err
-	}
 	mux := http.NewServeMux()
 	ssoCfg, ssoOn, err := oidc.ConfigFromEnv(getenv)
 	if err != nil {

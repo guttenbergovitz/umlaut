@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
+	"github.com/guttenbergovitz/umlaut/internal/media"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"github.com/guttenbergovitz/umlaut/internal/snapshot"
 	"github.com/guttenbergovitz/umlaut/internal/store/dynamostore"
@@ -87,7 +88,12 @@ func runWorker(args []string, getenv func(string) string, out io.Writer) error {
 		svc.SetLocker(locker)
 	}
 	if sink != nil {
-		svc.SetPublisher(snapshot.New(sink, snapshot.WithModel(model)))
+		mediaSvc, mErr := newMedia(getenv, svc)
+		if mErr != nil {
+			return mErr
+		}
+		svc.SetPublisher(snapshot.New(sink, snapshot.WithModel(model),
+			snapshot.WithMediaProvider(media.NewPublicAssetProvider(mediaSvc, getenv("UMLAUT_SNAPSHOT_PUBLIC_URL")))))
 	}
 	if *webhooksPath != "" {
 		whSet, whErr := loadWebhookSet(*webhooksPath, getenv)
