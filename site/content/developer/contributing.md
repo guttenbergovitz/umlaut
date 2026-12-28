@@ -20,7 +20,7 @@ task check           # gofmt, go vet, golangci-lint (pinned version), go test -r
 ```
 
 `task check` must pass before a change is merged. **What `task check` does not cover today:**
-- LocalStack-gated DynamoDB and S3 tests skip without environment variables — run them explicitly when touching those areas (see [testing](../testing/) and `AGENTS.md`).
+- CI also runs a separate `localstack` job that runs DynamoDB and S3 suites against LocalStack and fails on skipped integration tests. Locally `task check` alone skips LocalStack-gated tests without endpoint variables — run them explicitly when touching those areas (see [testing](../testing/)).
 - Playwright browser tests in `e2e/` are not in `task check` or CI yet — run them explicitly when changing admin panel flows.
 - Hugo site build runs in its own CI job (and via `task docs:build`), not inside `task check`.
 
