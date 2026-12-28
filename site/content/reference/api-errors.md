@@ -48,6 +48,7 @@ Nested error paths note: clients mapping errors onto nested block form controls 
 | 403 | `forbidden` | authenticated but lacking permission on the type, record or field |
 | 404 | `not-found` | unknown record, unknown collection, unpublished/trashed draft read publicly, or disabled preview |
 | 409 | `conflict` | state conflict: referenced-record delete blocker, singleton already exists, not approved for publish, no published revision to discard, write lock busy (`ErrBusy`) |
+| 415 | `invalid-request` | wrong `Content-Type` on `PATCH` (requires `application/merge-patch+json`; also used on forms 413/415) |
 | 412 | `precondition-failed` | failed `If-Match` draft check: someone else saved since the revision you read; nothing was written (ADR 0040) |
 | 429 | `rate-limited` | sign-in or bearer token failure limit, or form submission limit exceeded (`Retry-After` header) |
 | 500 | `internal-error` | unexpected server or storage failure |

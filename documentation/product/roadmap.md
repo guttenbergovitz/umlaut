@@ -54,12 +54,7 @@ The dated evidence behind the current order is the 2026-12-28 review:
 
 Take in order, one item per branch from `develop`.
 
-1. **`umlaut-32q` (P1 bug / contract divergence)** — ADR 0040 (Accepted) promises JSON Merge Patch and
-   no full replacement, but REST only has full-replacement `PUT`. Either specify and implement partial
-   updates contract-first in `contracts/openapi.yaml` (own commit before code), or write a short ADR
-   amending ADR 0040 and have the owner accept it. Also settle `Location` on create (docs omitted it;
-   code returns `ETag` and JSON only). Do not leave an Accepted ADR contradicting code.
-2. **Smaller ready items (P2/P3, between larger items):** `umlaut-w2f` (public slug lookup route per
+1. **Smaller ready items (P2/P3, between larger items):** `umlaut-w2f` (public slug lookup route per
    ADR 0038, or amend ADR 0038 first; P2), `umlaut-92u` (extend architecture import rules to remaining
    packages; P2), `umlaut-9bj` (ADR/owner decision on REST hard `DELETE` vs panel Trash and missing REST
    trash endpoints; P2 — site docs already warn `DELETE` is permanent), `umlaut-qf1` (optional structured

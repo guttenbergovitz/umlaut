@@ -23,6 +23,7 @@ Every route below is generated from [`contracts/openapi.yaml`](https://github.co
 | `GET` | `/api/v1/{type}/singleton` | The one record of a singleton type. 404 while it has none, or when the caller may not see it. |
 | `GET` | `/api/v1/{type}/{id}` | Read one record |
 | `PUT` | `/api/v1/{type}/{id}` | Replace the data of a record |
+| `PATCH` | `/api/v1/{type}/{id}` | Partially update the draft with a JSON Merge Patch (RFC 7396) |
 | `DELETE` | `/api/v1/{type}/{id}` | Delete a record. A record another record refers to through a relation is refused with 409, naming the first blocker. |
 
 ## Draft lifecycle, revisions, translations and preview

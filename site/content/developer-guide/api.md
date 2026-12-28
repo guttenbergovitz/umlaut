@@ -36,12 +36,13 @@ A record JSON response looks like (verified against a running server):
 `POST /api/v1/articles` with body `{"title":"Hello"}` creates `{"id":…,"type":"articles","published":false,"data":{"title":"Hello"}}` (defaults such as `stars` applied when omitted).
 
 - **`POST /api/v1/{type}`** creates a draft and answers `201` with the record JSON and an `ETag` header. It does **not** currently set a `Location` header.
-- **`PUT /api/v1/{type}/{id}`** **replaces the draft's field map in full.** Fields you omit are dropped from the draft (except fields locked by your role's field rules, whose stored values are kept). To change one field safely, read the current draft, modify `data`, and send all its fields back. JSON Merge Patch partial updates are not implemented yet.
+- **`PATCH /api/v1/{type}/{id}` (recommended)** applies a **JSON Merge Patch** (RFC 7396) with `Content-Type: application/merge-patch+json`: omitted fields are kept, `null` removes a field, nested objects merge recursively, and arrays (including page `blocks` lists) replace the whole array. Protected (`read-only`/`hidden`) fields cannot be changed. Send `If-Match` to pin the draft you read. Merging happens under the service write lock, so two concurrent patches to different fields do not overwrite each other.
+- **`PUT /api/v1/{type}/{id}` is deprecated** in v1: it still **replaces the draft field map in full** (omitted fields are dropped unless protected by role rules), answers with the RFC 9745 `Deprecation` header, and will be removed in `/api/v2` after the ADR 0022 window (at least 6 months from the release that first deprecates it; no fixed `Sunset` date is set yet).
 - **`DELETE /api/v1/{type}/{id}`** is **permanent** (`svc.Delete`, answers `204` or `409` if another record references it). It does **not** move the record to Trash. Soft delete, restore and purge (**Trash**) are available in the browser panel only; v1 has no REST trash endpoints.
 
 ## Versions and optimistic concurrency (`ETag` / `If-Match`)
 
-Every record response carries an HTTP `ETag` header such as `"3"` — the current draft revision sequence number (the number is in the HTTP header, not a JSON field). Send that value back in `If-Match` on `PUT`, publish, unpublish, discard or translation writes to pin the draft you read:
+Every record response carries an HTTP `ETag` header such as `"3"` — the current draft revision sequence number (the number is in the HTTP header, not a JSON field). Send that value back in `If-Match` on `PATCH`, `PUT`, publish, unpublish, discard, restore or translation writes to pin the draft you read:
 
 - If the draft is still at that revision, the write proceeds under the write lock and the response carries a new `ETag`.
 - If someone else saved in the meantime, the server answers **HTTP `412` with `type: "urn:umlaut:problem:precondition-failed"` and nothing changed**. Without `If-Match` a write applies to the current draft unconditionally.
