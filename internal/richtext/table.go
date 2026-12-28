@@ -98,7 +98,7 @@ func validateCell(v any, path string) error {
 
 // renderTable writes a validated table. A header in a first row of headers heads its column; any
 // other header heads its row.
-func renderTable(b *strings.Builder, node map[string]any) {
+func renderTable(b *strings.Builder, node map[string]any, cfg htmlRenderConfig) {
 	b.WriteString("<table>")
 	attrs, _ := node["attrs"].(map[string]any)
 	if caption, _ := attrs["caption"].(string); caption != "" {
@@ -125,7 +125,7 @@ func renderTable(b *strings.Builder, node map[string]any) {
 				open, end = `<th scope="`+scope+`">`, "</th>"
 			}
 			b.WriteString(open)
-			renderBlocks(b, sliceOf(cell["content"]))
+			renderBlocks(b, sliceOf(cell["content"]), cfg)
 			b.WriteString(end)
 		}
 		b.WriteString("</tr>")

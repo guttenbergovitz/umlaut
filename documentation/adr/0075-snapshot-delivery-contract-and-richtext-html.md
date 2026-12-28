@@ -1,6 +1,6 @@
 # ADR 0075: Snapshot delivery contract and rich-text HTML map
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-28
 
 This proposal defines the boundary between umlaut and external static site generators (Astro, Hugo,

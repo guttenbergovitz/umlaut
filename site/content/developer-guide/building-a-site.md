@@ -46,9 +46,9 @@ Exact shapes:
 
 - **`manifest.json`**
   ```json
-  {"generated_at":"2026-12-28T10:17:58Z","types":["articles","authors","media","settings"]}
+  {"snapshot_version":1,"generated_at":"2026-12-28T10:17:58Z","types":["articles","authors","media","settings"]}
   ```
-  `generated_at` is the time of the last type sync. `types` lists every collection type written, including built-in `media`.
+  `snapshot_version` is the format version (`1`; see ADR 0075). `generated_at` is the time of the last type sync. `types` is the sorted list of every collection type written, including built-in `media`. Full schema reference: [Snapshot format](../../reference/snapshot/).
 - **`<type>/index.json`**
   ```json
   {"type":"articles","count":1,"ids":["bb965d4148a4b83331098377ca865eb5"]}
@@ -57,7 +57,7 @@ Exact shapes:
 - **`<type>/<id>.json`** — one published record with `data` holding the published `live` field values:
 - **`<type>/<id>.md` and `llms.txt`:** `.md` is a simple Markdown text rendition (YAML front matter with `id`, `type`, publication timestamps, then `# <title>` and `**field:** value` lines — nested objects print as Go-style values, so it is meant for text/LLM consumption, not page layout). `llms.txt` is a short index linking each `<type>/index.json`.
 - **Object metadata on S3:** snapshot objects are written with `Cache-Control: public, max-age=60` and `application/json` / `text/markdown; charset=utf-8` content types. Visitors and CloudFront may see a previous version for up to 60 seconds after publish/unpublish (no cache invalidation call is made).
-- **Consistency and scaling note:** today a publish rewrites all published records of that type synchronously under the content write lock, so on a very large collection snapshot sync is the bottleneck. Incremental snapshot sync is proposed in ADR 0070, and media objects on public S3 in ADR 0069.
+- **Consistency and scaling note:** today a publish rewrites all published records of that type synchronously under the content write lock, so on a very large collection snapshot sync is the bottleneck. Incremental snapshot sync (ADR 0070) and public media objects on S3 (ADR 0069) are linked below while Proposed.
 
 ### Full example: snapshot record and its model
 <!-- example: snapshot-record -->
@@ -154,12 +154,25 @@ collections:
 ```
 
 
-### Proposed next for the snapshot contract (not yet built)
+### Rich-text `html` map and `snapshot_version` (built, ADR 0075)
 
-Proposed ADRs awaiting owner acceptance will make external SSG integration easier — do not write code assuming these exist yet:
+Snapshot objects produced with a model (as `serve` always configures) include `html` alongside `data` whenever the record has non-null rich-text values:
 
-- **ADR 0075 (Proposed):** a machine-checked JSON Schema and golden example files in `contracts/snapshot/` asserted by Go tests against real publisher output; `"snapshot_version": 1` in `manifest.json`; and a parallel **`html` map** on snapshot record objects mapping rich-text field paths (for example `"body"` or `"sections.0.action_note"`) to safe HTML produced by umlaut's existing `richtext.RenderHTML`, leaving `data` untouched. That lets a site render rich text with one `set:html` / `safeHTML` call while keeping structured JSON for callers that want it. Note that `RenderHTML` currently emits root-relative image URLs `/media/<id>/large.webp` and link-style embed cards (`<figure class="rich-embed">`); ADR 0075 coordinates media URLs with ADR 0069.
+- `html` maps a rich-text field path (`"body"` top-level, `"teaser.note"` inside a single group, `"sections.0.body"` at 0-based block index `i`) to safe HTML rendered by `richtext.RenderHTML`, leaving `data` untouched. Example fragment:
+  ```json
+  {
+    "id": "r1",
+    "type": "pages",
+    "data": { "body": { "type": "doc", "content": [ { "type": "paragraph", "content": [ { "type": "text", "text": "Hello" } ] } ] } },
+    "html": { "body": "<p>Hello</p>" }
+  }
+  ```
+- With `html`, an Astro site can render rich text directly without the JSON walker below: `<div class="prose" set:html={record.html.body} />`. `RenderHTML` currently emits image URLs `/media/<mediaId>/large.webp` and link-style embed cards (`<figure class="rich-embed">`), so style semantic tags in your CSS and allow provider hosts in your CSP if you add click-to-play players.
+- Machine-checked JSON Schemas and golden examples for the snapshot format are in `contracts/snapshot/` (enforced by Go tests) and summarised in [Snapshot format](../../reference/snapshot/).
+
+### Still Proposed (not built)
 - **ADR 0069 (Proposed):** referenced media files published into public S3/CloudFront with public URLs in snapshot output, removing the dependency on the editor server for public images.
+- **ADR 0070 (Proposed):** incremental per-record snapshot sync outside the write lock, replacing the whole-type rewrite on every publish.
 
 ## 3. Field values in `data` (REST and snapshot share the same shapes)
 
@@ -253,7 +266,7 @@ For `embed` nodes:
 
 ### Reference JavaScript renderer for the JSON tree (works today)
 
-Until ADR 0075's `html` map exists, this dependency-free renderer turns the JSON document above into semantic HTML using a `mediaUrl(id)` callback you supply. Text and attributes are HTML-escaped.
+Use the `html` map from section 2 for ready-made HTML, or this dependency-free renderer when you want to render the JSON tree yourself with custom behaviour (for example progressive-enhanced players). It uses a `mediaUrl(id)` callback you supply and HTML-escapes all text and attribute values.
 
 <!-- example: richtext-js -->
 ```js

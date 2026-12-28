@@ -36,6 +36,12 @@ description: "Every route of the v1 REST API from contracts/openapi.yaml, with i
 weight: 40
 ---
 `
+	snapshotFront = `---
+title: "Snapshot format"
+description: "Published snapshot files: manifest with snapshot_version, indexes, record JSON and the rich-text html map."
+weight: 60
+---
+`
 	architectureFront = `---
 title: "Architecture"
 description: "Layers, packages, request paths, storage and import rules — how umlaut is built today."
@@ -58,6 +64,7 @@ func main() {
 		{filepath.Join(root, "site", "content", "developer", "decisions.md"), renderDecisions},
 		{filepath.Join(root, "site", "content", "reference", "api-endpoints.md"), renderEndpoints},
 		{filepath.Join(root, "site", "content", "developer", "architecture.md"), renderArchitecture},
+		{filepath.Join(root, "site", "content", "reference", "snapshot.md"), renderSnapshotReference},
 	}
 	for _, out := range outputs {
 		content, err := out.fn(root)
@@ -332,4 +339,18 @@ func renderArchitecture(root string) (string, error) {
 
 func escapeCell(s string) string {
 	return strings.ReplaceAll(s, "|", `\|`)
+}
+
+func renderSnapshotReference(root string) (string, error) {
+	raw, err := os.ReadFile(filepath.Join(root, "documentation", "reference", "snapshot.md"))
+	if err != nil {
+		return "", err
+	}
+	body := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(string(raw)), "# Published snapshot format"))
+	var b strings.Builder
+	b.WriteString(snapshotFront)
+	b.WriteByte('\n')
+	b.WriteString("<!-- Copied from documentation/reference/snapshot.md by task docs:generate. Edit the source instead. -->\n\n")
+	b.WriteString(body + "\n")
+	return b.String(), nil
 }

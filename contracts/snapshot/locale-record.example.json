@@ -1,0 +1,26 @@
+{
+  "data": {
+    "body": {
+      "content": [
+        {
+          "content": [
+            {
+              "text": "Polski opis",
+              "type": "text"
+            }
+          ],
+          "type": "paragraph"
+        }
+      ],
+      "type": "doc"
+    },
+    "cover": "media-1",
+    "title": "Zespół i kontakt PL"
+  },
+  "html": {
+    "body": "<p>Polski opis</p>"
+  },
+  "id": "01a1b2c3d4e5f60718293a4b5c6d7e8f",
+  "locale": "pl",
+  "type": "pages"
+}
