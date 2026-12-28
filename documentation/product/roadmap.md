@@ -72,8 +72,6 @@ Take in order, one item per branch from `develop`. Items 1–5 are the current p
    updates contract-first in `contracts/openapi.yaml` (own commit before code), or write a short ADR
    amending ADR 0040 and have the owner accept it. Also settle `Location` on create (docs omitted it;
    code returns `ETag` and JSON only). Do not leave an Accepted ADR contradicting code.
-6. **`umlaut-86v` (P1 task)** — run DynamoDB (content, identity, forms, lock/rate-limit) and S3/snapshot
-   suites against LocalStack in GitHub Actions. Today they skip silently in `task check` and CI.
 7. **`umlaut-15p` (P1 task)** — run Playwright in CI against SQLite (`--db`), replace stale
    "no text search" assertions with ADR 0063 behaviour, and cover the five core risk scenarios (two
    editors conflict, editor-role page building on published record, approval flow, translations,
@@ -177,7 +175,7 @@ does not build consumer themes or page renderers.
 Recommended implementation order after acceptance: `umlaut-ic8.3` and `umlaut-ic8.2` first (public
 plane correctness and publish scaling), `umlaut-ic8.4` alongside or right after (provisioning needed
 for any real environment), then `umlaut-ic8.5`. Each starts contract/ADR alignment first and is tested
-against LocalStack (`umlaut-86v` makes that a CI gate).
+against LocalStack (CI `localstack` job).
 
 ### Milestone `umlaut-ic8` — First real static site on AWS end to end
 
@@ -244,9 +242,9 @@ plane serves static files built from the snapshot, ADR 0051).
    to `contracts/` goes in its own commit before the code. A new runtime dependency is justified in its
    ADR.
 3. Write the failing test first (behaviour-named `Test<Subject>_<Behaviour>`). `task check` must pass.
-   `task check` does **not** yet cover LocalStack DynamoDB/S3 tests or Playwright e2e (until `umlaut-86v`
-   and `umlaut-15p` land): run the relevant suites explicitly for those areas and state plainly what
-   you did and did not run.
+   `task check` covers memory/SQLite while CI also runs a separate `localstack` job for DynamoDB/S3. Playwright
+e2e is not in CI yet (until `umlaut-15p` lands): run it explicitly for admin/UI changes and state plainly
+what you did and did not run.
 4. For anything an editor sees, check it in a browser as the real role (including `editor`, not only
    admin), at desktop width and at 390 px, on a model with sections, on a new record and on an already
    published record. Automated Playwright coverage is part of that (Immediate section, item 5); manual walk-through

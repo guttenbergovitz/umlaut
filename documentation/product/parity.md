@@ -178,7 +178,7 @@ Forms are in scope per ADR 0059. Lists use declared access patterns instead.
 
 ## 9. Quality
 
-- [x] Shared contract tests for every storage backend (memory, SQLite, and DynamoDB against LocalStack — LocalStack suites run outside CI today), for content, identity and forms
+- [x] Shared contract tests for every storage backend (memory, SQLite, and DynamoDB against LocalStack in the CI `localstack` job), for content, identity and forms
 - [x] Race detector in the gate
 - [ ] Shuffled test order in the gate (the task exists; not yet part of `check`)
 - [x] Vulnerability scan in the gate
