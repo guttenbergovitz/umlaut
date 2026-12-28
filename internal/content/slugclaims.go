@@ -42,9 +42,8 @@ func (s *Service) claimSlugs(ctx context.Context, typ, id string, coll schema.Co
 	return claimError(typ, s.repo.SetSlugClaims(ctx, typ, id, claimsOf(coll, data)))
 }
 
-// storeData gives rec the data and moves its claims to match. The claims move first, so a
-// refused claim leaves the stored record unchanged. If the write then fails, the old claims
-// are put back on a best-effort basis; the record itself is unchanged either way.
+// storeData gives rec the data and its matching claims in one repository write. A refused claim
+// or a failed write leaves both the stored record and its previous claims unchanged.
 func (s *Service) storeData(ctx context.Context, typ string, coll schema.Collection, rec Record, data map[string]any) (Record, error) {
 	rec.Data = data
 	rec.Claims = claimsOf(coll, data)

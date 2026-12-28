@@ -38,3 +38,17 @@ Option 3.
 - The claims table is one more table to migrate and back up.
 - Writes outside the claim path hold no claims until the next startup scan; the storage layer exposes one
   path for claim-carrying writes to keep that small.
+
+## Implementation note (2026-12-28)
+
+- **DynamoDB atomicity:** record writes (`Update`) and slug claim changes (`SetSlugClaims`) commit in one
+  `TransactWriteItems` (claim item puts with owner conditions, claim releases with `rid = :me` conditions,
+  and the claims summary item). The earlier write-claims-first + best-effort rollback path is removed.
+- **Scope (`record` vs `translation`):** `SetTranslation` currently refuses `slug` values in translations
+  ("slugs are unique in the default locale only"), so every claim today has `record` scope. The claim key
+  (`type` + `field` + `value`) already scopes by collection and field. If per-locale translated slugs are
+  ever introduced, a new ADR must extend `Claims` / `SetSlugClaims` with a locale/scope dimension per the
+  original decision above.
+- **Trash:** `Trash` passes `Claims: map[string]string{}` in its `Update`, which releases every claim of the
+  record (and is refused when references block trashing). `SetSlugClaims` tests in the shared contract suite
+  verify empty-claims release and concurrent update exclusion on memory, SQLite and DynamoDB (LocalStack).
