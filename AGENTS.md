@@ -70,8 +70,10 @@ Scope context every agent needs:
   `SyncPublic` and `Service.ReconcilePublic` reconcile.
 - **Owner accepted ADRs 0069, 0071, 0072, 0073 and 0074 on 2026-12-28** (owner decision gates `umlaut-6ow`
   and `umlaut-8xt` are closed). Each ADR's header becomes `Accepted` in the contract commit of its own
-  implementation branch in dependency order: ADR 0074 change webhooks (`umlaut-tdt.29`, branch
-  `feat/change-webhooks`) -> ADR 0073 scheduled publication (`umlaut-tdt.18`) -> ADR 0069 public media
+  implementation branch in dependency order (wave 1 ADR 0074 webhooks is BUILT on branch
+  `feat/change-webhooks`, bead `umlaut-tdt.29` closed; wave 2 ADR 0073 scheduled publication in progress on
+  branch `feat/scheduled-publication`, stacked on wave 1): ADR 0074 change webhooks (`umlaut-tdt.29`) ->
+  ADR 0073 scheduled publication (`umlaut-tdt.18`) -> ADR 0069 public media
   on S3 snapshot (`umlaut-ic8.2`) -> ADR 0071 DynamoDB schema gate and `umlaut schema apply`/`reconcile` CLI
   (`umlaut-ic8.4`) -> ADR 0072 Lambda CloudFront/WAF origin secret, Secrets Manager, OIDC env, public forms
   boundary and SES v2 mail (`umlaut-ic8.5` and `umlaut-02c`). Check the branch/ADR header for whether a

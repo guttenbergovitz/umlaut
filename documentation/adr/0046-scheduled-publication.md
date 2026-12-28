@@ -1,6 +1,6 @@
 # 0046 Scheduled publication and expiry
 
-- Status: Accepted
+- Status: Superseded in part by 0073
 - Date: 2026-12-22
 
 ## Context
