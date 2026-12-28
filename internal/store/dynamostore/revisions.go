@@ -188,6 +188,9 @@ func (s *Store) create(ctx context.Context, rec content.Record, singleton bool) 
 			"pk": sval("claims"), "id": sval(recordClaimsKey(rec.Type, id)), "claims": sval(string(body)),
 		}}})
 	}
+	if rec.PublicSync != nil {
+		items = append(items, jobPut(s.table(rec.Type), rec.PublicSync))
+	}
 	_, err = s.api.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: items})
 	if singleton && transactionFailed(err, 0) {
 		return content.Record{}, content.ErrSingletonExists
@@ -262,6 +265,9 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 			for i, field := range claimPutField {
 				putField[offset+i] = field
 			}
+		}
+		if rec.PublicSync != nil {
+			txItems = append(txItems, jobPut(s.table(rec.Type), rec.PublicSync))
 		}
 		if len(txItems) > 100 {
 			return fmt.Errorf("update record %s: too many items for one DynamoDB transaction (%d)", rec.ID, len(txItems))

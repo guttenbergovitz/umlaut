@@ -41,6 +41,11 @@ type Service struct {
 	locker Locker
 	// publisher receives the public copy after a publish, unpublish or delete; nil writes none.
 	publisher Publisher
+	// syncMu serialises delta deliveries and their dirty-marker cleanup outside writeMu (ADR 0070).
+	syncMu sync.Mutex
+	// versionMu guards lastPublicVer, a strictly increasing per-process public change version.
+	versionMu     sync.Mutex
+	lastPublicVer int64
 	// now returns the current time for publication and trash timestamps.
 	now func() time.Time
 }
@@ -237,7 +242,12 @@ func (s *Service) Unpublish(ctx context.Context, typ, id string) (Record, error)
 	if lockErr != nil {
 		return Record{}, lockErr
 	}
-	defer unlock()
+	committed := false
+	defer func() {
+		if !committed {
+			unlock()
+		}
+	}()
 	if err := s.checkExpected(ctx, typ, id); err != nil {
 		return Record{}, err
 	}
@@ -251,13 +261,15 @@ func (s *Service) Unpublish(ctx context.Context, typ, id string) (Record, error)
 	rec.Published = false
 	rec.Live = nil
 	rec.LiveTranslations = nil
+	job := s.trackPublic(typ, id, true)
+	rec.PublicSync = job
 	if err := s.repo.Update(ctx, rec); err != nil {
 		return Record{}, err
 	}
-	if err := s.syncPublic(ctx, typ); err != nil {
-		return rec, err
-	}
-	return rec, nil
+	rec.PublicSync = nil
+	committed = true
+	unlock()
+	return s.afterPublicRecord(ctx, typ, rec, job)
 }
 
 // checkData reports every field that is undefined or does not match the collection.
@@ -299,7 +311,12 @@ func (s *Service) Publish(ctx context.Context, typ, id string) (Record, error) {
 	if lockErr != nil {
 		return Record{}, lockErr
 	}
-	defer unlock()
+	committed := false
+	defer func() {
+		if !committed {
+			unlock()
+		}
+	}()
 	if err := s.checkExpected(ctx, typ, id); err != nil {
 		return Record{}, err
 	}
@@ -323,13 +340,15 @@ func (s *Service) Publish(ctx context.Context, typ, id string) (Record, error) {
 	rec.Published = true
 	rec.Live = cloneData(rec.Data)
 	rec.LiveTranslations = cloneTranslations(rec.Translations)
+	job := s.trackPublic(typ, id, false)
+	rec.PublicSync = job
 	if err := s.repo.Update(ctx, rec); err != nil {
 		return Record{}, err
 	}
-	if err := s.syncPublic(ctx, typ); err != nil {
-		return rec, err
-	}
-	return rec, nil
+	rec.PublicSync = nil
+	committed = true
+	unlock()
+	return s.afterPublicRecord(ctx, typ, rec, job)
 }
 
 func (s *Service) collection(typ string) (schema.Collection, error) {
@@ -423,7 +442,12 @@ func (s *Service) Delete(ctx context.Context, typ, id string) error {
 	if lockErr != nil {
 		return lockErr
 	}
-	defer unlock()
+	committed := false
+	defer func() {
+		if !committed {
+			unlock()
+		}
+	}()
 	if _, err := s.repo.Get(ctx, typ, id); err != nil {
 		return err
 	}
@@ -433,7 +457,10 @@ func (s *Service) Delete(ctx context.Context, typ, id string) error {
 	if err := s.repo.Delete(ctx, typ, id); err != nil {
 		return err
 	}
-	return s.syncPublic(ctx, typ)
+	job := s.trackPublic(typ, id, true)
+	committed = true
+	unlock()
+	return s.afterPublicDelete(ctx, typ, job)
 }
 
 // Trash moves a record to Trash (soft delete): it unpublishes the record, clears its live copy,
@@ -450,7 +477,12 @@ func (s *Service) Trash(ctx context.Context, typ, id string) (Record, error) {
 	if lockErr != nil {
 		return Record{}, lockErr
 	}
-	defer unlock()
+	committed := false
+	defer func() {
+		if !committed {
+			unlock()
+		}
+	}()
 	rec, err := s.active(ctx, typ, id)
 	if err != nil {
 		return Record{}, err
@@ -465,14 +497,16 @@ func (s *Service) Trash(ctx context.Context, typ, id string) (Record, error) {
 	rec.DeletedAt = &ts
 	// Empty non-nil map releases all slug claims in the same transaction as the update.
 	rec.Claims = map[string]string{}
+	job := s.trackPublic(typ, id, true)
+	rec.PublicSync = job
 	if err := s.repo.Update(ctx, rec); err != nil {
 		return Record{}, err
 	}
 	rec.Claims = nil
-	if err := s.syncPublic(ctx, typ); err != nil {
-		return rec, err
-	}
-	return rec, nil
+	rec.PublicSync = nil
+	committed = true
+	unlock()
+	return s.afterPublicRecord(ctx, typ, rec, job)
 }
 
 // RestoreFromTrash restores a trashed record as a draft and re-claims its slugs.

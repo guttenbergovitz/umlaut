@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umlaut.dev/contracts/snapshot/record.schema.json",
+  "title": "Snapshot record JSON object",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "type",
+    "data"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "locale": {
+      "type": "string",
+      "description": "Present only on locale-specific objects (<type>/<locale>/<id>.json)."
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Published field values in the record's field contract."
+    },
+    "html": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Rendered rich-text HTML by field path (body, teaser.note, sections.0.body). Omitted when the record has no rich-text values."
+    }
+  }
+}

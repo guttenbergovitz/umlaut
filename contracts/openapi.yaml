@@ -1162,6 +1162,11 @@ components:
           type: string
         published:
           type: boolean
+        public_copy_pending:
+          type: boolean
+          description: >
+            Present and true when the record's publish state committed but the public snapshot
+            copy is queued for retry (ADR 0070). Omitted once the public copy is confirmed.
         data:
           type: object
           additionalProperties: true

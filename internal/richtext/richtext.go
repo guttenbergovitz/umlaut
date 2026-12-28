@@ -53,14 +53,34 @@ func Validate(v any) error {
 	return nil
 }
 
+type htmlRenderConfig struct {
+	mediaURL func(mediaID string) string
+}
+
+// HTMLOption customises RenderHTML output (default: library image URLs at /media/<id>/large.webp).
+type HTMLOption func(*htmlRenderConfig)
+
+// WithMediaURL sets how an image block's media ID is turned into an <img src>. Nil functions are ignored.
+func WithMediaURL(fn func(mediaID string) string) HTMLOption {
+	return func(c *htmlRenderConfig) {
+		if fn != nil {
+			c.mediaURL = fn
+		}
+	}
+}
+
 // RenderHTML validates v against ADR 0030 and returns safe HTML generated from the tree.
-func RenderHTML(v any) (string, error) {
+func RenderHTML(v any, opts ...HTMLOption) (string, error) {
 	if err := Validate(v); err != nil {
 		return "", err
 	}
+	cfg := htmlRenderConfig{mediaURL: func(id string) string { return "/media/" + id + "/large.webp" }}
+	for _, opt := range opts {
+		opt(&cfg)
+	}
 	doc := v.(map[string]any)
 	var b strings.Builder
-	renderBlocks(&b, sliceOf(doc["content"]))
+	renderBlocks(&b, sliceOf(doc["content"]), cfg)
 	return b.String(), nil
 }
 
@@ -429,7 +449,7 @@ func sliceOf(v any) []any {
 	return s
 }
 
-func renderBlocks(b *strings.Builder, nodes []any) {
+func renderBlocks(b *strings.Builder, nodes []any, cfg htmlRenderConfig) {
 	for _, raw := range nodes {
 		node, _ := raw.(map[string]any)
 		switch node["type"] {
@@ -445,7 +465,7 @@ func renderBlocks(b *strings.Builder, nodes []any) {
 			fmt.Fprintf(b, "</h%d>", level)
 		case "bulletList":
 			b.WriteString("<ul>")
-			renderListItems(b, sliceOf(node["content"]))
+			renderListItems(b, sliceOf(node["content"]), cfg)
 			b.WriteString("</ul>")
 		case "orderedList":
 			start := 1
@@ -459,14 +479,14 @@ func renderBlocks(b *strings.Builder, nodes []any) {
 			} else {
 				b.WriteString("<ol>")
 			}
-			renderListItems(b, sliceOf(node["content"]))
+			renderListItems(b, sliceOf(node["content"]), cfg)
 			b.WriteString("</ol>")
 		case "blockquote":
 			b.WriteString("<blockquote>")
-			renderBlocks(b, sliceOf(node["content"]))
+			renderBlocks(b, sliceOf(node["content"]), cfg)
 			b.WriteString("</blockquote>")
 		case "table":
-			renderTable(b, node)
+			renderTable(b, node, cfg)
 		case "embed":
 			renderEmbed(b, node)
 		case "image":
@@ -474,9 +494,9 @@ func renderBlocks(b *strings.Builder, nodes []any) {
 			mediaID, _ := attrs["media"].(string)
 			alt, _ := attrs["alt"].(string)
 			caption, _ := attrs["caption"].(string)
-			b.WriteString(`<figure><img src="/media/`)
-			b.WriteString(html.EscapeString(mediaID))
-			b.WriteString(`/large.webp" alt="`)
+			b.WriteString(`<figure><img src="`)
+			b.WriteString(html.EscapeString(cfg.mediaURL(mediaID)))
+			b.WriteString(`" alt="`)
 			b.WriteString(html.EscapeString(alt))
 			b.WriteString(`">`)
 			if caption != "" {
@@ -489,11 +509,11 @@ func renderBlocks(b *strings.Builder, nodes []any) {
 	}
 }
 
-func renderListItems(b *strings.Builder, items []any) {
+func renderListItems(b *strings.Builder, items []any, cfg htmlRenderConfig) {
 	for _, raw := range items {
 		node, _ := raw.(map[string]any)
 		b.WriteString("<li>")
-		renderBlocks(b, sliceOf(node["content"]))
+		renderBlocks(b, sliceOf(node["content"]), cfg)
 		b.WriteString("</li>")
 	}
 }

@@ -81,10 +81,10 @@ Status meanings: **Accepted** settles the design, **Proposed** is a proposal awa
 | [0067](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0067-approval-before-publication.md) | Approval before publication | Accepted |
 | [0068](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0068-sidebar-icons-per-collection.md) | Sidebar icons per collection | Accepted |
 | [0069](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0069-public-media-on-the-static-snapshot-plane.md) | Public media on the static snapshot plane | Proposed |
-| [0070](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0070-incremental-snapshot-synchronisation.md) | Incremental snapshot synchronisation | Proposed |
+| [0070](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0070-incremental-snapshot-synchronisation.md) | Incremental snapshot synchronisation | Accepted |
 | [0071](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0071-dynamodb-schema-gate-and-provisioning.md) | DynamoDB schema gate and explicit provisioning | Proposed |
 | [0072](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0072-lambda-edge-secrets-forms-and-mail.md) | Lambda edge protection, secrets, public forms and mail transport | Proposed |
 | [0073](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0073-scheduled-publication-execution.md) | Scheduled publication and expiry execution | Proposed |
 | [0074](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0074-change-notification-webhooks.md) | Change-notification webhooks | Proposed |
-| [0075](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0075-snapshot-delivery-contract-and-richtext-html.md) | Snapshot delivery contract and rich-text HTML map | Proposed |
+| [0075](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0075-snapshot-delivery-contract-and-richtext-html.md) | Snapshot delivery contract and rich-text HTML map | Accepted |
 | [0076](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0076-json-merge-patch-and-legacy-put-deprecation.md) | JSON Merge Patch with legacy PUT kept during deprecation | Accepted |
