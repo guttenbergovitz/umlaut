@@ -92,4 +92,88 @@ func runAtomicClaims(t *testing.T, newRepo func(t *testing.T) content.Repository
 			t.Fatalf("winners = %d, stored records = %d; want exactly one of each", won, len(recs))
 		}
 	})
+
+	t.Run("AtomicClaims_ConcurrentUpdatesOnlyOneWinner", func(t *testing.T) {
+		runConcurrentUpdateClaims(t, newRepo(t))
+	})
+	t.Run("AtomicClaims_EmptyClaimsReleasePreviousClaims", func(t *testing.T) {
+		runEmptyClaimsRelease(t, newRepo(t))
+	})
+}
+
+// Concurrent updates moving distinct records onto one slug store exactly one winner: the losers keep
+// both their previous data and their previous claims.
+func runConcurrentUpdateClaims(t *testing.T, repo content.Repository) {
+	t.Helper()
+	ctx := context.Background()
+	const n = 8
+	recs := make([]content.Record, n)
+	for i := 0; i < n; i++ {
+		slug := string(rune('a'+i)) + "-orig"
+		r, err := repo.Insert(ctx, content.Record{Type: "articles", Data: map[string]any{"slug": slug}, Claims: map[string]string{"slug": slug}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		recs[i] = r
+	}
+	var wg sync.WaitGroup
+	results := make([]error, n)
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			r := recs[i]
+			r.Data = map[string]any{"slug": "contested"}
+			r.Claims = map[string]string{"slug": "contested"}
+			results[i] = repo.Update(ctx, r)
+		}(i)
+	}
+	wg.Wait()
+	won := 0
+	for i, err := range results {
+		if err == nil {
+			won++
+			got, gerr := repo.Get(ctx, "articles", recs[i].ID)
+			if gerr != nil || got.Data["slug"] != "contested" {
+				t.Errorf("winner %d record not updated: %v %v", i, got.Data, gerr)
+			}
+			continue
+		}
+		if !errors.Is(err, content.ErrSlugClaimed) {
+			t.Errorf("loser %d update error = %v, want ErrSlugClaimed", i, err)
+		}
+		wantOrig := string(rune('a'+i)) + "-orig"
+		got, gerr := repo.Get(ctx, "articles", recs[i].ID)
+		if gerr != nil || got.Data["slug"] != wantOrig {
+			t.Errorf("loser %d record changed: %v %v", i, got.Data, gerr)
+		}
+		// Loser's original claim must still be held by it.
+		_, ierr := repo.Insert(ctx, content.Record{Type: "articles", Data: map[string]any{"slug": wantOrig}, Claims: map[string]string{"slug": wantOrig}})
+		if !errors.Is(ierr, content.ErrSlugClaimed) {
+			t.Errorf("loser %d lost its original claim %s: insert err = %v", i, wantOrig, ierr)
+		}
+	}
+	if won != 1 {
+		t.Fatalf("winners = %d, want exactly 1", won)
+	}
+}
+
+func runEmptyClaimsRelease(t *testing.T, repo content.Repository) {
+	t.Helper()
+	ctx := context.Background()
+	a, err := repo.Insert(ctx, content.Record{Type: "articles", Data: map[string]any{"slug": "held"}, Claims: map[string]string{"slug": "held"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Data = map[string]any{"slug": ""}
+	a.Claims = map[string]string{}
+	if err = repo.Update(ctx, a); err != nil {
+		t.Fatalf("update clearing claims: %v", err)
+	}
+	if _, err = repo.Insert(ctx, content.Record{Type: "articles", Data: map[string]any{"slug": "held"}, Claims: map[string]string{"slug": "held"}}); err != nil {
+		t.Fatalf("claim of a released value after empty claims update = %v, want free", err)
+	}
+}
+
+func init() {
 }
