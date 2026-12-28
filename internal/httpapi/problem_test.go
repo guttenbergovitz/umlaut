@@ -50,3 +50,29 @@ func TestProblem_ValidationListsEachField(t *testing.T) {
 		t.Errorf("error entry = %v, want field and message", first)
 	}
 }
+
+// A failed If-Match check returns HTTP 412 with the precondition-failed URN and title, so clients
+// matching on problem type do not mistake a concurrency conflict for a server crash (ADR 0023, ADR 0040).
+func TestProblem_StaleIfMatchUsesPreconditionFailedType(t *testing.T) {
+	h := newServer(t)
+	created := do(t, h, "POST", "/api/v1/articles", `{"title":"A"}`, token)
+	if created.Code != http.StatusCreated {
+		t.Fatalf("create = %d", created.Code)
+	}
+	id := decode(t, created)["id"].(string)
+	path := "/api/v1/articles/" + id
+	if rec := doMatch(t, h, "PUT", path, `{"title":"B"}`, token, `"1"`); rec.Code != http.StatusOK {
+		t.Fatalf("current update = %d", rec.Code)
+	}
+	rec := doMatch(t, h, "PUT", path, `{"title":"C"}`, token, `"1"`)
+	if rec.Code != http.StatusPreconditionFailed {
+		t.Fatalf("status = %d, want 412", rec.Code)
+	}
+	body := decode(t, rec)
+	if body["type"] != "urn:umlaut:problem:precondition-failed" || body["title"] != "Precondition failed" {
+		t.Errorf("type/title = %v / %v, want precondition-failed / Precondition failed", body["type"], body["title"])
+	}
+	if body["status"] != float64(http.StatusPreconditionFailed) {
+		t.Errorf("body status = %v, want 412", body["status"])
+	}
+}

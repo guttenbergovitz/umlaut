@@ -24,6 +24,7 @@ var kindByStatus = map[int]problemKind{
 	http.StatusForbidden:           {"forbidden", "Forbidden"},
 	http.StatusNotFound:            {"not-found", "Not found"},
 	http.StatusConflict:            {"conflict", "Conflict"},
+	http.StatusPreconditionFailed:  {"precondition-failed", "Precondition failed"},
 	http.StatusTooManyRequests:     {"rate-limited", "Too many requests"},
 	http.StatusInternalServerError: {"internal-error", "Internal error"},
 }
