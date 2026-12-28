@@ -68,6 +68,12 @@ Reads the new password from standard input: `umlaut admin reset-password --db um
 
 Sets an account's address: `umlaut admin set-email --db <file> --login <login> --email <address>`. Works only with SQLite `--db`; on DynamoDB set the address on the user's page in the admin panel.
 
+## `umlaut worker schedules`
+
+Applies one bounded batch of due scheduled publications and expiries without starting an HTTP server (see [Scheduled publication](scheduled-publication/)):
+
+`umlaut worker schedules --schema <model.yaml> (--db <sqlite.db> | --dynamodb-prefix <prefix>) [--snapshot-dir DIR | --snapshot-s3 BUCKET] [--webhooks <webhooks.yaml>] [--limit N]` (default `--limit` is 50). Prints `applied N due schedules`. On AWS Lambda the `WorkerFunction` also handles the `{"task":"schedules"}` event from the stack's `rate(1 minute)` EventBridge rule.
+
 ## `umlaut --version`
 
 Prints the release version.

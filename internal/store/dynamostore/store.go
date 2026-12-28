@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -120,7 +121,30 @@ func (s *Store) EnsureTables(ctx context.Context) error {
 			return err
 		}
 	}
+	if err := s.ensureScheduleTable(ctx); err != nil {
+		return err
+	}
 	return nil
+}
+
+func (s *Store) ensureScheduleTable(ctx context.Context) error {
+	_, err := s.api.CreateTable(ctx, &dynamodb.CreateTableInput{
+		TableName:   str(s.scheduleTable()),
+		BillingMode: types.BillingModePayPerRequest,
+		AttributeDefinitions: []types.AttributeDefinition{
+			{AttributeName: str("pk"), AttributeType: types.ScalarAttributeTypeS},
+			{AttributeName: str("id"), AttributeType: types.ScalarAttributeTypeS},
+		},
+		KeySchema: []types.KeySchemaElement{
+			{AttributeName: str("pk"), KeyType: types.KeyTypeHash},
+			{AttributeName: str("id"), KeyType: types.KeyTypeRange},
+		},
+	})
+	var inUse *types.ResourceInUseException
+	if err != nil && !errors.As(err, &inUse) {
+		return fmt.Errorf("create table %s: %w", s.scheduleTable(), err)
+	}
+	return waitTable(ctx, s.api, s.scheduleTable())
 }
 
 // DeleteTables removes the tables of the model. Tests use it to clean up.
@@ -131,6 +155,12 @@ func (s *Store) DeleteTables(ctx context.Context) error {
 			if !errors.As(err, &missing) {
 				return fmt.Errorf("delete table %s: %w", s.table(typ), err)
 			}
+		}
+	}
+	if _, err := s.api.DeleteTable(ctx, &dynamodb.DeleteTableInput{TableName: str(s.scheduleTable())}); err != nil {
+		var missing *types.ResourceNotFoundException
+		if !errors.As(err, &missing) {
+			return fmt.Errorf("delete table %s: %w", s.scheduleTable(), err)
 		}
 	}
 	return nil
@@ -226,6 +256,14 @@ func (s *Store) item(rec content.Record) (map[string]types.AttributeValue, error
 		}
 		out["live"] = &types.AttributeValueMemberS{Value: string(live)}
 	}
+	if rec.Schedule != nil {
+		sch, schErr := json.Marshal(rec.Schedule)
+		if schErr != nil {
+			return nil, fmt.Errorf("encode schedule of %s: %w", rec.ID, schErr)
+		}
+		out["schedule"] = sval(string(sch))
+		out["schedule_version"] = &types.AttributeValueMemberN{Value: strconv.FormatInt(rec.Schedule.Version, 10)}
+	}
 	coll := s.model.Collections[rec.Type]
 	for _, p := range coll.AccessPatterns {
 		eq := make([]string, 0, len(p.Equal))
@@ -275,6 +313,10 @@ func (s *Store) Get(ctx context.Context, typ, id string) (content.Record, error)
 
 // Delete removes a record and releases its slug claims. It returns content.ErrNotFound for an unknown ID.
 func (s *Store) Delete(ctx context.Context, typ, id string) error {
+	oldRec, getErr := s.Get(ctx, typ, id)
+	if getErr != nil {
+		return getErr
+	}
 	claims, err := s.recordClaims(ctx, typ, id)
 	if err != nil {
 		return err
@@ -302,6 +344,14 @@ func (s *Store) Delete(ctx context.Context, typ, id string) error {
 	})
 	if err != nil {
 		return fmt.Errorf("delete claims of %s: %w", id, err)
+	}
+	if due, ok := oldRec.Schedule.EarliestDue(); ok {
+		if _, derr := s.api.DeleteItem(ctx, &dynamodb.DeleteItemInput{
+			TableName: str(s.scheduleTable()),
+			Key:       map[string]types.AttributeValue{"pk": sval(schedulePartition), "id": sval(scheduleSK(due, typ, id))},
+		}); derr != nil {
+			return fmt.Errorf("delete schedule index of %s: %w", id, derr)
+		}
 	}
 	return s.dropHistory(ctx, typ, id)
 }
@@ -614,6 +664,11 @@ func decode(it map[string]types.AttributeValue, typ string) (content.Record, err
 	if tr := attrS(it, "translations"); tr != "" {
 		if err := json.Unmarshal([]byte(tr), &rec.Translations); err != nil {
 			return content.Record{}, fmt.Errorf("decode translations of %s: %w", id, err)
+		}
+	}
+	if sch := attrS(it, "schedule"); sch != "" {
+		if err := json.Unmarshal([]byte(sch), &rec.Schedule); err != nil {
+			return content.Record{}, fmt.Errorf("decode schedule of %s: %w", id, err)
 		}
 	}
 	return rec, nil

@@ -115,6 +115,8 @@ Forms are in scope per ADR 0059. Lists use declared access patterns instead.
 - [x] Recent changes on the dashboard
 - [ ] Navigation menus managed as content
 
+- [x] Scheduled publication and expiry of a pinned draft revision with `schedule_version` (ADR 0046 domain rules, ADR 0073 execution): atomic due index in memory/SQLite/DynamoDB without Scan, repository CAS so overlapping workers apply once, expiry-wins after downtime, approval digest re-check with `failure` recorded for review, shared post-commit snapshot delta and webhook seam; EventBridge `rate(1 minute)` worker on Lambda and 5 s ticker (plus start-up run) locally, `umlaut worker schedules` CLI, Schedule page in panel and OpenAPI `PUT`/`DELETE` `/schedule`
+
 ## 6. Access and administration
 
 - [x] Persisted user accounts with a disabled state (with an admin screen)
@@ -176,7 +178,7 @@ Forms are in scope per ADR 0059. Lists use declared access patterns instead.
 - [x] Public forms declared in a file, validated, with an inbox, CSV export and e-mail notification (ADR 0059)
 - [ ] Webhook on a form submission
 
-- [x] Change-notification webhooks on public-change events only (ADR 0074 Accepted and built on `feat/change-webhooks`; owner-accepted 2026-12-28): config YAML with JSON Schema (`contracts/webhooks.schema.json`), HMAC `X-Umlaut-Signature` and monotonic `version`, SQS handoff before HTTP return and separate non-LWA worker Lambda with DLQ on AWS, bounded in-process worker pool locally, 100-row redacted history at `/admin/webhooks` (no URLs/bodies/secrets, no replay).
+- [x] Change-notification webhooks on public-change events only (ADR 0074): config YAML with JSON Schema (`contracts/webhooks.schema.json`), HMAC `X-Umlaut-Signature` and monotonic `version`, SQS handoff before HTTP return and separate non-LWA worker Lambda with DLQ on AWS, bounded in-process worker pool locally, 100-row redacted history at `/admin/webhooks` (no URLs/bodies/secrets, no replay).
 
 ## 9. Quality
 
@@ -192,5 +194,4 @@ Forms are in scope per ADR 0059. Lists use declared access patterns instead.
 These items are intentionally kept out of the active checklist until a concrete requirement
 triggers their own ADR:
 
-- Scheduled publication and expiry / scheduled revisions: Proposed ADR 0073 keeps ADR 0046's pinned-revision semantics and replaces the 5 s in-process loop on Lambda with an external EventBridge Scheduler cron + `due_at` query (owner decision gate tracked open work).
 - MCP server and AI assistant draft actions: revisit after rich text, the snapshot contract, and the AWS runtime stabilise.

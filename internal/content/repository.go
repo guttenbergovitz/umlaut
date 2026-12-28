@@ -50,6 +50,8 @@ type Revision struct {
 	CreatedAt    time.Time
 	// Author is who wrote this version; empty for writes made before it was recorded.
 	Author string
+	// Schedule is the schedule state at the time of this revision (ADR 0046, ADR 0073); nil when unset.
+	Schedule *Schedule
 }
 
 // Record is one stored item of a collection.
@@ -92,6 +94,9 @@ type Record struct {
 	// PublicPending is set on an API response when the change committed but its public snapshot copy
 	// still awaits confirmation (ADR 0070). It is never persisted.
 	PublicPending bool
+	// Schedule holds publication/expiry deadlines and the pinned draft revision (ADR 0046, ADR 0073).
+	// It is stored on the record (and copied into revisions) separately from user data fields.
+	Schedule *Schedule
 }
 
 // public is the record as a public reader sees it: its live version in place of the draft.

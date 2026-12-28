@@ -233,6 +233,7 @@ Resources:
             Action: sts:AssumeRole
       ManagedPolicyArns:
         - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+        - !Ref SnapshotWriterPolicyArn
       Policies:
         - PolicyName: webhook-worker
           PolicyDocument:
@@ -249,10 +250,13 @@ Resources:
                 Action:
                   - dynamodb:GetItem
                   - dynamodb:PutItem
-                  - dynamodb:Query
+                  - dynamodb:UpdateItem
                   - dynamodb:DeleteItem
+                  - dynamodb:Query
+                  - dynamodb:ConditionCheckItem
+                  - dynamodb:TransactWriteItems
                 Resource:
-                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${TablePrefix}_identity"
+                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${TablePrefix}_*"
 
   # Runs the non-HTTP worker binary directly through the custom runtime, WITHOUT the Lambda Web
   # Adapter layer, so SQS event source mappings never go through the HTTP bootstrap (ADR 0074).
@@ -272,6 +276,11 @@ Resources:
           UMLAUT_DYNAMODB_PREFIX: !Ref TablePrefix
           UMLAUT_WEBHOOKS_PATH: webhooks.yaml
           UMLAUT_WEBHOOK_HMAC_SECRET: !Ref WebhookHMACSecret
+          # Scheduled publication / expiry (ADR 0073): worker applies pinned revisions, updates public
+          # snapshot S3 objects via deltas and hands public-change webhooks to WebhookQueue before exiting.
+          UMLAUT_SNAPSHOT_BUCKET: !Ref SnapshotBucket
+          UMLAUT_WEBHOOK_QUEUE_URL: !Ref WebhookQueue
+          UMLAUT_SCHEMA_PATH: content-types.yaml
 
   WebhookEventSourceMapping:
     Type: AWS::Lambda::EventSourceMapping
@@ -282,6 +291,28 @@ Resources:
       Enabled: true
       FunctionResponseTypes:
         - ReportBatchItemFailures
+
+  # One recurring EventBridge cron (ADR 0073 Option A, rate(1 minute)): runs within one minute of the
+  # chosen UTC deadline, self-healing after downtime via the due_at index. Classic Events::Rule needs
+  # no scheduler execution role and no iam:PassRole from the runtime function.
+  ScheduleRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Apply umlaut scheduled publications and expiries (ADR 0073)
+      ScheduleExpression: rate(1 minute)
+      State: ENABLED
+      Targets:
+        - Id: umlaut-due-schedules
+          Arn: !GetAtt WorkerFunction.Arn
+          Input: '{"task":"schedules"}'
+
+  ScheduleInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt WorkerFunction.Arn
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt ScheduleRule.Arn
 
 Outputs:
   WebhookQueueUrl:

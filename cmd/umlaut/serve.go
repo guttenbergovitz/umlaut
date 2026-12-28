@@ -253,6 +253,16 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	if getenv("AWS_LAMBDA_FUNCTION_NAME") != "" {
 		root = behindFunctionURL(mux)
 	}
+	if getenv("AWS_LAMBDA_FUNCTION_NAME") == "" {
+		// Local single-process runner (ADR 0073): checks on start and every 5 s, drains on cleanup.
+		// On Lambda the frozen-instance loop is replaced by EventBridge rate(1 minute) -> WorkerFunction.
+		loop := startScheduleLoop(context.Background(), svc, localScheduleInterval)
+		previousCleanup := cleanup
+		cleanup = func() {
+			loop.Stop()
+			previousCleanup()
+		}
+	}
 	ok = true
 	return app{addr: *addr, handler: root, cleanup: cleanup, media: mediaSvc}, nil
 }

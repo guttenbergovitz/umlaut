@@ -265,6 +265,7 @@ func (s *Service) Unpublish(ctx context.Context, typ, id string) (Record, error)
 	rec.Live = nil
 	rec.LiveTranslations = nil
 	ver := s.nextPublicVersion()
+	clearScheduleDeadlines(&rec)
 	job := s.trackPublicVersion(typ, id, true, ver)
 	rec.PublicSync = job
 	if err := s.repo.Update(ctx, rec); err != nil {
@@ -349,6 +350,7 @@ func (s *Service) Publish(ctx context.Context, typ, id string) (Record, error) {
 	rec.Live = cloneData(rec.Data)
 	rec.LiveTranslations = cloneTranslations(rec.Translations)
 	ver := s.nextPublicVersion()
+	clearScheduleDeadlines(&rec)
 	job := s.trackPublicVersion(typ, id, false, ver)
 	rec.PublicSync = job
 	if err := s.repo.Update(ctx, rec); err != nil {
@@ -517,6 +519,7 @@ func (s *Service) Trash(ctx context.Context, typ, id string) (Record, error) {
 	rec.Claims = map[string]string{}
 	wasPublished := prevPublishedForTrash
 	ver := s.nextPublicVersion()
+	clearScheduleDeadlines(&rec)
 	job := s.trackPublicVersion(typ, id, true, ver)
 	rec.PublicSync = job
 	if err := s.repo.Update(ctx, rec); err != nil {

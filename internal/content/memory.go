@@ -17,6 +17,7 @@ type MemoryRepository struct {
 	revisions  map[string]map[string][]Revision        // type -> id -> revisions, oldest first
 	claims     map[string]map[string]map[string]string // type -> field -> value -> record ID
 	publicSync map[string]PublicSyncJob                // type+"\x1f"+id -> pending public job
+	schedules  map[string]ScheduleEntry                // type+"\x1f"+id -> due schedule index entry
 }
 
 // NewMemoryRepository returns an empty in-memory repository.
@@ -26,6 +27,7 @@ func NewMemoryRepository() *MemoryRepository {
 		revisions:  make(map[string]map[string][]Revision),
 		claims:     make(map[string]map[string]map[string]string),
 		publicSync: make(map[string]PublicSyncJob),
+		schedules:  make(map[string]ScheduleEntry),
 	}
 }
 
@@ -113,6 +115,7 @@ func (r *MemoryRepository) insert(ctx context.Context, rec Record, singleton boo
 		r.revisions[rec.Type] = make(map[string][]Revision)
 	}
 	r.records[rec.Type][rec.ID] = rec
+	r.syncScheduleEntry(rec)
 	r.appendRevision(rec, 1, rec.Published, Actor(ctx))
 	return cloneRecord(rec), nil
 }
@@ -140,6 +143,7 @@ func (r *MemoryRepository) Update(ctx context.Context, rec Record) error {
 	rec = cloneRecord(rec)
 	Stamp(ctx, &rec)
 	r.records[rec.Type][rec.ID] = rec
+	r.syncScheduleEntry(rec)
 	revs := r.revisions[rec.Type][rec.ID]
 	last := revs[len(revs)-1]
 	r.appendRevision(rec, last.Seq+1, Publishes(prev, rec), Actor(ctx))
@@ -152,7 +156,7 @@ func (r *MemoryRepository) appendRevision(rec Record, seq int, publication bool,
 	revs = append(revs, Revision{
 		Seq: seq, Published: rec.Published, Publication: publication,
 		Data: cloneData(rec.Data), Translations: cloneTranslations(rec.Translations), CreatedAt: time.Now().UTC(),
-		Author: author,
+		Author: author, Schedule: cloneSchedule(rec.Schedule),
 	})
 	r.revisions[rec.Type][rec.ID] = pruneRevisions(revs)
 }
@@ -272,6 +276,7 @@ func cloneRecord(rec Record) Record {
 	}
 	rec.Translations = cloneTranslations(rec.Translations)
 	rec.LiveTranslations = cloneTranslations(rec.LiveTranslations)
+	rec.Schedule = cloneSchedule(rec.Schedule)
 	return rec
 }
 
@@ -287,6 +292,7 @@ func (r *MemoryRepository) Delete(ctx context.Context, typ, id string) error {
 	}
 	delete(r.records[typ], id)
 	delete(r.revisions[typ], id)
+	delete(r.schedules, typ+"\x1f"+id)
 	r.releaseClaims(typ, id)
 	return nil
 }
@@ -351,4 +357,86 @@ func (r *MemoryRepository) PutPublicSync(ctx context.Context, job PublicSyncJob)
 		r.publicSync[key] = job
 	}
 	return nil
+}
+
+func (r *MemoryRepository) syncScheduleEntry(rec Record) {
+	key := rec.Type + "\x1f" + rec.ID
+	if due, ok := rec.Schedule.EarliestDue(); ok {
+		r.schedules[key] = ScheduleEntry{
+			Type: rec.Type, ID: rec.ID, DueAt: due, PublishAt: cloneTimePtr(rec.Schedule.PublishAt),
+			ExpireAt: cloneTimePtr(rec.Schedule.ExpireAt), PinnedSeq: rec.Schedule.PinnedSeq, Version: rec.Schedule.Version,
+		}
+		return
+	}
+	delete(r.schedules, key)
+}
+
+var _ ScheduleRepository = (*MemoryRepository)(nil)
+
+// DueSchedules implements ScheduleRepository without scanning records.
+func (r *MemoryRepository) DueSchedules(ctx context.Context, now time.Time, limit int) ([]ScheduleEntry, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if limit <= 0 {
+		limit = 50
+	}
+	var out []ScheduleEntry
+	for _, e := range r.schedules {
+		if !e.DueAt.After(now) {
+			out = append(out, e)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].DueAt.Equal(out[j].DueAt) {
+			return out[i].DueAt.Before(out[j].DueAt)
+		}
+		if out[i].Type != out[j].Type {
+			return out[i].Type < out[j].Type
+		}
+		return out[i].ID < out[j].ID
+	})
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+// DropScheduleEntry implements ScheduleRepository.
+func (r *MemoryRepository) DropScheduleEntry(ctx context.Context, typ, id string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.schedules, typ+"\x1f"+id)
+	return nil
+}
+
+// ApplyScheduleOutcome implements ScheduleRepository with an atomic version guard.
+func (r *MemoryRepository) ApplyScheduleOutcome(ctx context.Context, typ, id string, expectedVersion int64, o ScheduleOutcome) (Record, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return Record{}, false, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	cur, ok := r.records[typ][id]
+	if !ok || cur.Schedule == nil || cur.Schedule.Version != expectedVersion {
+		return Record{}, false, nil
+	}
+	next := cloneRecord(cur)
+	next.Claims = nil
+	o.ApplyToRecord(&next)
+	next.PublicSync = nil
+	Stamp(ctx, &next)
+	r.records[typ][id] = next
+	r.syncScheduleEntry(next)
+	if o.Job != nil {
+		r.publicSync[o.Job.Type+"\x1f"+o.Job.ID] = *o.Job
+	}
+	revs := r.revisions[typ][id]
+	r.appendRevision(next, revs[len(revs)-1].Seq+1, Publishes(cur, next), Actor(ctx))
+	return cloneRecord(next), true, nil
 }

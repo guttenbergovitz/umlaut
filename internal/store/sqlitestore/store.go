@@ -112,14 +112,14 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, err
 	}
-	for _, stmt := range []string{claimSchema, claimIndexSchema} {
+	for _, stmt := range []string{claimSchema, claimIndexSchema, scheduleTableSchema, scheduleIndexSchema} {
 		if _, err := db.ExecContext(context.Background(), stmt); err != nil {
 			_ = db.Close()
 			return nil, fmt.Errorf("create slug claims: %w", err)
 		}
 	}
 	// ADR 0056. No backfill: nothing wrote translations before these columns existed.
-	for _, table := range []string{"records.live_translations", "revisions.translations", "revisions.author", "records.updated_at", "records.updated_by", "records.review"} {
+	for _, table := range []string{"records.live_translations", "revisions.translations", "revisions.author", "records.updated_at", "records.updated_by", "records.review", "records.schedule", "revisions.schedule"} {
 		if err := addTextColumn(context.Background(), db, table); err != nil {
 			_ = db.Close()
 			return nil, err
@@ -183,6 +183,10 @@ func (s *Store) insert(ctx context.Context, rec content.Record, singleton bool) 
 	if err != nil {
 		return content.Record{}, err
 	}
+	scheduleStr, schErr := scheduleJSON(rec.Schedule)
+	if schErr != nil {
+		return content.Record{}, schErr
+	}
 	review, err := reviewJSON(rec.Review)
 	if err != nil {
 		return content.Record{}, err
@@ -201,16 +205,20 @@ func (s *Store) insert(ctx context.Context, rec content.Record, singleton bool) 
 			return content.Record{}, content.ErrSingletonExists
 		}
 	}
+	rec.ID = id
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO records (type, id, published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations, live_translations, updated_at, updated_by, review) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO records (type, id, published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations, live_translations, updated_at, updated_by, review, schedule) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		rec.Type, id, boolToInt(rec.Published), string(data), rec.CreatedBy, live,
-		nullTime(rec.FirstPublishedAt), nullTime(rec.LastPublishedAt), nullTime(rec.DeletedAt), translations, liveTr, nullTime(rec.UpdatedAt), rec.UpdatedBy, review); err != nil {
+		nullTime(rec.FirstPublishedAt), nullTime(rec.LastPublishedAt), nullTime(rec.DeletedAt), translations, liveTr, nullTime(rec.UpdatedAt), rec.UpdatedBy, review, scheduleStr); err != nil {
 		return content.Record{}, fmt.Errorf("insert record: %w", err)
 	}
 	if err := claimRows(ctx, tx, rec.Type, id, rec.Claims); err != nil {
 		return content.Record{}, err
 	}
-	if err := appendRevision(ctx, tx, rec.Type, id, 1, rec.Published, rec.Published, string(data), translations); err != nil {
+	if err := appendRevision(ctx, tx, rec.Type, id, 1, rec.Published, rec.Published, string(data), translations, scheduleStr); err != nil {
+		return content.Record{}, err
+	}
+	if err := syncScheduleTx(ctx, tx, rec); err != nil {
 		return content.Record{}, err
 	}
 	if rec.PublicSync != nil {
@@ -249,6 +257,10 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 	if err != nil {
 		return err
 	}
+	scheduleStr, schErr := scheduleJSON(rec.Schedule)
+	if schErr != nil {
+		return schErr
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin update: %w", err)
@@ -266,10 +278,10 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 	}
 	prev := content.Record{Published: wasLive != 0, LastPublishedAt: parseNullTime(lastPub)}
 	res, err := tx.ExecContext(ctx,
-		`UPDATE records SET published = ?, data = ?, live = ?, first_published_at = ?, last_published_at = ?, deleted_at = ?, translations = ?, live_translations = ?, updated_at = ?, updated_by = ?, review = ? WHERE type = ? AND id = ?`,
+		`UPDATE records SET published = ?, data = ?, live = ?, first_published_at = ?, last_published_at = ?, deleted_at = ?, translations = ?, live_translations = ?, updated_at = ?, updated_by = ?, review = ?, schedule = ? WHERE type = ? AND id = ?`,
 		boolToInt(rec.Published), string(data), live,
 		nullTime(rec.FirstPublishedAt), nullTime(rec.LastPublishedAt), nullTime(rec.DeletedAt),
-		translations, liveTr, nullTime(rec.UpdatedAt), rec.UpdatedBy, review, rec.Type, rec.ID)
+		translations, liveTr, nullTime(rec.UpdatedAt), rec.UpdatedBy, review, scheduleStr, rec.Type, rec.ID)
 	if err != nil {
 		return fmt.Errorf("update record: %w", err)
 	}
@@ -294,7 +306,10 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 		return fmt.Errorf("read latest revision: %w", err)
 	}
 	publication := content.Publishes(prev, rec)
-	if err := appendRevision(ctx, tx, rec.Type, rec.ID, last+1, rec.Published, publication, string(data), translations); err != nil {
+	if err := appendRevision(ctx, tx, rec.Type, rec.ID, last+1, rec.Published, publication, string(data), translations, scheduleStr); err != nil {
+		return err
+	}
+	if err := syncScheduleTx(ctx, tx, rec); err != nil {
 		return err
 	}
 	if rec.PublicSync != nil {
@@ -312,10 +327,10 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 func (s *Store) Get(ctx context.Context, typ, id string) (content.Record, error) {
 	var published int
 	var data, owner string
-	var live, firstPub, lastPub, deleted, translations, liveTr, updated, updatedBy, review sql.NullString
+	var live, firstPub, lastPub, deleted, translations, liveTr, updated, updatedBy, review, schedule sql.NullString
 	err := s.db.QueryRowContext(ctx,
-		`SELECT published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations, live_translations, updated_at, updated_by, review FROM records WHERE type = ? AND id = ?`, typ, id).
-		Scan(&published, &data, &owner, &live, &firstPub, &lastPub, &deleted, &translations, &liveTr, &updated, &updatedBy, &review)
+		`SELECT published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations, live_translations, updated_at, updated_by, review, schedule FROM records WHERE type = ? AND id = ?`, typ, id).
+		Scan(&published, &data, &owner, &live, &firstPub, &lastPub, &deleted, &translations, &liveTr, &updated, &updatedBy, &review, &schedule)
 	if errors.Is(err, sql.ErrNoRows) {
 		return content.Record{}, content.ErrNotFound
 	}
@@ -327,13 +342,16 @@ func (s *Store) Get(ctx context.Context, typ, id string) (content.Record, error)
 	if err == nil {
 		rec.Review, err = parseReview(review)
 	}
+	if err == nil {
+		rec.Schedule, err = parseScheduleJSON(schedule)
+	}
 	return rec, err
 }
 
 // List implements content.Repository.
 func (s *Store) List(ctx context.Context, typ string) ([]content.Record, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations, live_translations, updated_at, updated_by, review FROM records WHERE type = ? ORDER BY id`, typ)
+		`SELECT id, published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations, live_translations, updated_at, updated_by, review, schedule FROM records WHERE type = ? ORDER BY id`, typ)
 	if err != nil {
 		return nil, fmt.Errorf("list records: %w", err)
 	}
@@ -486,7 +504,7 @@ func (s *Store) Revisions(ctx context.Context, typ, id string) ([]content.Revisi
 		return nil, fmt.Errorf("check record: %w", err)
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT seq, published, publication, data, created_at, translations, author FROM revisions WHERE type = ? AND id = ? ORDER BY seq`, typ, id)
+		`SELECT seq, published, publication, data, created_at, translations, author, schedule FROM revisions WHERE type = ? AND id = ? ORDER BY seq`, typ, id)
 	if err != nil {
 		return nil, fmt.Errorf("list revisions: %w", err)
 	}
@@ -496,8 +514,8 @@ func (s *Store) Revisions(ctx context.Context, typ, id string) ([]content.Revisi
 		var rv content.Revision
 		var published, publication int
 		var data, created string
-		var tr, author sql.NullString
-		if err := rows.Scan(&rv.Seq, &published, &publication, &data, &created, &tr, &author); err != nil {
+		var tr, author, schedule sql.NullString
+		if err := rows.Scan(&rv.Seq, &published, &publication, &data, &created, &tr, &author, &schedule); err != nil {
 			return nil, fmt.Errorf("scan revision: %w", err)
 		}
 		var m map[string]any
@@ -515,6 +533,9 @@ func (s *Store) Revisions(ctx context.Context, typ, id string) ([]content.Revisi
 		}
 		rv.Published, rv.Publication, rv.Data, rv.CreatedAt = published != 0, publication != 0, m, at
 		rv.Author = author.String
+		if rv.Schedule, err = parseScheduleJSON(schedule); err != nil {
+			return nil, err
+		}
 		out = append(out, rv)
 	}
 	if err := rows.Err(); err != nil {
@@ -524,10 +545,10 @@ func (s *Store) Revisions(ctx context.Context, typ, id string) ([]content.Revisi
 }
 
 // appendRevision writes one revision and then applies the retention bound (ADR 0011).
-func appendRevision(ctx context.Context, tx *sql.Tx, typ, id string, seq int, published, publication bool, data string, translations sql.NullString) error {
+func appendRevision(ctx context.Context, tx *sql.Tx, typ, id string, seq int, published, publication bool, data string, translations, schedule sql.NullString) error {
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO revisions (type, id, seq, published, publication, data, created_at, translations, author) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		typ, id, seq, boolToInt(published), boolToInt(publication), data, time.Now().UTC().Format(time.RFC3339Nano), translations, content.Actor(ctx)); err != nil {
+		`INSERT INTO revisions (type, id, seq, published, publication, data, created_at, translations, author, schedule) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		typ, id, seq, boolToInt(published), boolToInt(publication), data, time.Now().UTC().Format(time.RFC3339Nano), translations, content.Actor(ctx), schedule); err != nil {
 		return fmt.Errorf("insert revision: %w", err)
 	}
 	return pruneRevisions(ctx, tx, typ, id)
@@ -648,6 +669,9 @@ func (s *Store) Delete(ctx context.Context, typ, id string) error {
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM slug_claims WHERE type = ? AND record_id = ?`, typ, id); err != nil {
 		return fmt.Errorf("release slug claims: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM schedules WHERE type = ? AND id = ?`, typ, id); err != nil {
+		return fmt.Errorf("delete schedule index row: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit delete: %w", err)

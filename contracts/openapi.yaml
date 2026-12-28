@@ -1277,7 +1277,7 @@ components:
         schedule_version:
           type: integer
           format: int64
-          description: Monotonic schedule generation; used to reject stale reschedule/cancel requests.
+          description: Monotonic small integer generation per schedule (1, 2, ...), safe as a JSON number; used to reject stale reschedule/cancel requests.
         failure:
           type: string
           description: Present only when a due publication failed validation, references or approval and awaits editor review.

@@ -245,7 +245,8 @@ use the `ChangeNotifier` seam). Fixed decisions before code:
     `--schema` and optional `--snapshot-dir`/`--snapshot-s3` and `--webhooks`) for CI/cron/manual ops use.
 - **Panel UI and docs:** editor record page gains a Schedule section (UTC RFC 3339 inputs for `publish_at`
   and `expire_at`, pinned revision label, `schedule_version` hidden field, current deadlines, and a
-  visible `Failure` review message; POST `/admin/{type}/{id}/schedule` and POST
-  `/admin/{type}/{id}/schedule/cancel` guarded by CSRF and `ActionPublish` right, with audit events). API
+  visible `Failure` review message; POST `/admin/records/{id}/schedule` and POST
+  `/admin/records/{id}/schedule/cancel` (record page links to `/admin/records/{id}/schedule` and follows
+  the existing `/admin/records/{id}/usage` pattern so `ServeMux` patterns never overlap `/admin/inbox/...`) guarded by CSRF and `ActionPublish` right, with audit events). API
   docs state the 1-minute granularity on AWS vs 5 seconds locally. Playwright checks desktop walkthrough and
   390 px layout (no horizontal overflow).
