@@ -1,6 +1,6 @@
 # 0040 Explicit publish, partial updates and field visibility
 
-- Status: Accepted
+- Status: Superseded in part by 0076
 - Date: 2026-12-22
 
 ## Context

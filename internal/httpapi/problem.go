@@ -19,14 +19,15 @@ type problemKind struct {
 // kindByStatus maps an HTTP status to its problem type. A status not listed here is an internal
 // error, so no response goes out without a type.
 var kindByStatus = map[int]problemKind{
-	http.StatusBadRequest:          {"invalid-request", "Invalid request"},
-	http.StatusUnauthorized:        {"unauthorised", "Unauthorised"},
-	http.StatusForbidden:           {"forbidden", "Forbidden"},
-	http.StatusNotFound:            {"not-found", "Not found"},
-	http.StatusConflict:            {"conflict", "Conflict"},
-	http.StatusPreconditionFailed:  {"precondition-failed", "Precondition failed"},
-	http.StatusTooManyRequests:     {"rate-limited", "Too many requests"},
-	http.StatusInternalServerError: {"internal-error", "Internal error"},
+	http.StatusBadRequest:           {"invalid-request", "Invalid request"},
+	http.StatusUnauthorized:         {"unauthorised", "Unauthorised"},
+	http.StatusForbidden:            {"forbidden", "Forbidden"},
+	http.StatusNotFound:             {"not-found", "Not found"},
+	http.StatusConflict:             {"conflict", "Conflict"},
+	http.StatusPreconditionFailed:   {"precondition-failed", "Precondition failed"},
+	http.StatusUnsupportedMediaType: {"invalid-request", "Invalid request"},
+	http.StatusTooManyRequests:      {"rate-limited", "Too many requests"},
+	http.StatusInternalServerError:  {"internal-error", "Internal error"},
 }
 
 var (
