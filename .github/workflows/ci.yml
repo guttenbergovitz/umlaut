@@ -80,13 +80,14 @@ jobs:
         ports:
           - 4566:4566
         env:
-          SERVICES: s3,dynamodb
+          SERVICES: s3,dynamodb,sqs
           AWS_DEFAULT_REGION: us-east-1
           # Community S3 and DynamoDB need no account token.
           LOCALSTACK_AUTH_TOKEN: ""
     env:
       UMLAUT_DYNAMODB_ENDPOINT: http://127.0.0.1:4566
       UMLAUT_S3_ENDPOINT: http://127.0.0.1:4566
+      UMLAUT_SQS_ENDPOINT: http://127.0.0.1:4566
       AWS_DEFAULT_REGION: us-east-1
       AWS_REGION: us-east-1
       AWS_ACCESS_KEY_ID: test
@@ -118,12 +119,13 @@ jobs:
             ./internal/store/dynamostore/... \
             ./internal/media/s3store/... \
             ./internal/snapshot/... \
+            ./internal/webhook/... \
             ./examples/static-site/... 2>&1 | tee "$log"
-          if grep -E -- '--- SKIP: (TestDynamo|TestStore_|TestSite_FromPublishToS3|TestSnapshot_S3Sink)' "$log"; then
+          if grep -E -- '--- SKIP: (TestDynamo|TestStore_|TestSite_FromPublishToS3|TestSnapshot_S3Sink|TestSQS_)' "$log"; then
             echo "AWS backend suites were skipped despite LocalStack being configured" >&2
             exit 1
           fi
-          for want in TestDynamoContract TestDynamoIdentityContract TestStore_PutThenGetReturnsTheBytes TestSite_FromPublishToS3; do
+          for want in TestDynamoContract TestDynamoIdentityContract TestStore_PutThenGetReturnsTheBytes TestSite_FromPublishToS3 TestSQS_DispatcherToConsumerRoundTripOnLocalStack; do
             grep -Eq -- "--- PASS: ${want}( |\$)" "$log" || { echo "Missing PASS for ${want}" >&2; exit 1; }
           done
 

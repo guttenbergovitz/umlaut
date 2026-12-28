@@ -33,6 +33,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/store/dynamostore"
 	"github.com/guttenbergovitz/umlaut/internal/store/sqlitestore"
 	"github.com/guttenbergovitz/umlaut/internal/webauth"
+	"github.com/guttenbergovitz/umlaut/internal/webhook"
 )
 
 // app is what serve runs: the listen address, the whole handler, a cleanup for the database, and the
@@ -73,6 +74,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	snapshotS3 := fs.String("snapshot-s3", "", "write the public copy to this S3 bucket (AWS settings from the environment)")
 	skipSync := fs.Bool("skip-startup-sync", false, "do not rewrite the public copy and slug claims on start; for hosts that start often, such as Lambda")
 	formsPath := fs.String("forms", getenv("UMLAUT_FORMS_PATH"), "path to the forms YAML; empty serves no forms")
+	webhooksPath := fs.String("webhooks", getenv("UMLAUT_WEBHOOKS_PATH"), "path to the webhooks YAML; empty emits no change notifications")
 	if err := fs.Parse(args); err != nil {
 		return app{}, err
 	}
@@ -98,6 +100,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	var rateLimits identity.RateLimitStore // nil: each handler limits in process
 	var writeLock content.Locker
 	formStore := forms.NewMemoryStore()
+	var webhookHistory webhook.HistoryStore = webhook.NewMemoryHistory()
 	cleanup := func() {}
 	ok := false
 	defer func() {
@@ -123,6 +126,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		repo = store
 		idRepo = store.Identity()
 		formStore = store.Forms()
+		webhookHistory = store.WebhookHistory()
 	} else if *dynamoPrefix != "" {
 		cStore, iStore, dynErr := openDynamoDB(context.Background(), *dynamoPrefix, model, *dynamoEnsure)
 		if dynErr != nil {
@@ -131,6 +135,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		repo = cStore
 		idRepo = iStore
 		formStore = iStore.Forms()
+		webhookHistory = iStore.WebhookHistory()
 		oidcFlowStore = dynamostore.NewFlowStore(iStore)
 		rateLimits = dynamostore.NewRateLimitStore(iStore, webauth.MaxFailures, webauth.FailureWindow, nil)
 		writeLock = dynamostore.NewWriteLock(iStore)
@@ -179,7 +184,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	if err != nil {
 		return app{}, err
 	}
-	adminOpts := []admin.Option{admin.WithMedia(mediaSvc), admin.WithPreview(previewSecret), admin.WithPreviewURL(previewURL), admin.WithRateLimits(rateLimits)}
+	adminOpts := []admin.Option{admin.WithMedia(mediaSvc), admin.WithPreview(previewSecret), admin.WithPreviewURL(previewURL), admin.WithRateLimits(rateLimits), admin.WithWebhooks(webhookHistory)}
 	if ssoOn {
 		var oidcOpts []oidc.Option
 		if oidcFlowStore != nil {
@@ -190,6 +195,24 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	mailer, err := newMailer(getenv)
 	if err != nil {
 		return app{}, err
+	}
+	if *webhooksPath != "" {
+		whSet, werr := loadWebhookSet(*webhooksPath, getenv)
+		if werr != nil {
+			return app{}, werr
+		}
+		notifier, stopNotifier, nerr := newWebhookNotifier(context.Background(), whSet, webhookHistory, getenv)
+		if nerr != nil {
+			return app{}, nerr
+		}
+		svc.SetChangeNotifier(notifier)
+		previousCleanup := cleanup
+		cleanup = func() {
+			if stopErr := stopNotifier(); stopErr != nil {
+				_ = stopErr
+			}
+			previousCleanup()
+		}
 	}
 	// Reset needs a mail server and the panel's public address (ADR 0048).
 	if base := getenv("UMLAUT_PUBLIC_BASE_URL"); mailer != nil && base != "" {

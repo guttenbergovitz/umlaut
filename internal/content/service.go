@@ -41,6 +41,8 @@ type Service struct {
 	locker Locker
 	// publisher receives the public copy after a publish, unpublish or delete; nil writes none.
 	publisher Publisher
+	// notifier receives public-change signals outside the write lock; nil disables them (ADR 0074).
+	notifier ChangeNotifier
 	// syncMu serialises delta deliveries and their dirty-marker cleanup outside writeMu (ADR 0070).
 	syncMu sync.Mutex
 	// versionMu guards lastPublicVer, a strictly increasing per-process public change version.
@@ -258,10 +260,12 @@ func (s *Service) Unpublish(ctx context.Context, typ, id string) (Record, error)
 	if err != nil {
 		return Record{}, err
 	}
+	wasPublished := rec.Published
 	rec.Published = false
 	rec.Live = nil
 	rec.LiveTranslations = nil
-	job := s.trackPublic(typ, id, true)
+	ver := s.nextPublicVersion()
+	job := s.trackPublicVersion(typ, id, true, ver)
 	rec.PublicSync = job
 	if err := s.repo.Update(ctx, rec); err != nil {
 		return Record{}, err
@@ -269,7 +273,11 @@ func (s *Service) Unpublish(ctx context.Context, typ, id string) (Record, error)
 	rec.PublicSync = nil
 	committed = true
 	unlock()
-	return s.afterPublicRecord(ctx, typ, rec, job)
+	out, pubErr := s.afterPublicRecord(ctx, typ, rec, job)
+	if wasPublished {
+		s.emitChange(ctx, PublicChange{Event: ChangeUnpublished, Type: typ, ID: id, Version: changeVersionString(ver), At: s.now().UTC()})
+	}
+	return out, pubErr
 }
 
 // checkData reports every field that is undefined or does not match the collection.
@@ -340,7 +348,8 @@ func (s *Service) Publish(ctx context.Context, typ, id string) (Record, error) {
 	rec.Published = true
 	rec.Live = cloneData(rec.Data)
 	rec.LiveTranslations = cloneTranslations(rec.Translations)
-	job := s.trackPublic(typ, id, false)
+	ver := s.nextPublicVersion()
+	job := s.trackPublicVersion(typ, id, false, ver)
 	rec.PublicSync = job
 	if err := s.repo.Update(ctx, rec); err != nil {
 		return Record{}, err
@@ -348,7 +357,9 @@ func (s *Service) Publish(ctx context.Context, typ, id string) (Record, error) {
 	rec.PublicSync = nil
 	committed = true
 	unlock()
-	return s.afterPublicRecord(ctx, typ, rec, job)
+	out, pubErr := s.afterPublicRecord(ctx, typ, rec, job)
+	s.emitChange(ctx, PublicChange{Event: ChangePublished, Type: typ, ID: id, Version: changeVersionString(ver), At: ts})
+	return out, pubErr
 }
 
 func (s *Service) collection(typ string) (schema.Collection, error) {
@@ -448,7 +459,8 @@ func (s *Service) Delete(ctx context.Context, typ, id string) error {
 			unlock()
 		}
 	}()
-	if _, err := s.repo.Get(ctx, typ, id); err != nil {
+	prev, err := s.repo.Get(ctx, typ, id)
+	if err != nil {
 		return err
 	}
 	if err := s.checkDeleteBlockers(ctx, typ, id); err != nil {
@@ -457,10 +469,15 @@ func (s *Service) Delete(ctx context.Context, typ, id string) error {
 	if err := s.repo.Delete(ctx, typ, id); err != nil {
 		return err
 	}
-	job := s.trackPublic(typ, id, true)
+	ver := s.nextPublicVersion()
+	job := s.trackPublicVersion(typ, id, true, ver)
 	committed = true
 	unlock()
-	return s.afterPublicDelete(ctx, typ, job)
+	delErr := s.afterPublicDelete(ctx, typ, job)
+	if prev.Published {
+		s.emitChange(ctx, PublicChange{Event: ChangeRemoved, Type: typ, ID: id, Version: changeVersionString(ver), At: s.now().UTC(), Reason: "deleted"})
+	}
+	return delErr
 }
 
 // Trash moves a record to Trash (soft delete): it unpublishes the record, clears its live copy,
@@ -491,13 +508,16 @@ func (s *Service) Trash(ctx context.Context, typ, id string) (Record, error) {
 		return Record{}, err
 	}
 	ts := s.now().UTC()
+	prevPublishedForTrash := rec.Published
 	rec.Published = false
 	rec.Live = nil
 	rec.LiveTranslations = nil
 	rec.DeletedAt = &ts
 	// Empty non-nil map releases all slug claims in the same transaction as the update.
 	rec.Claims = map[string]string{}
-	job := s.trackPublic(typ, id, true)
+	wasPublished := prevPublishedForTrash
+	ver := s.nextPublicVersion()
+	job := s.trackPublicVersion(typ, id, true, ver)
 	rec.PublicSync = job
 	if err := s.repo.Update(ctx, rec); err != nil {
 		return Record{}, err
@@ -506,7 +526,11 @@ func (s *Service) Trash(ctx context.Context, typ, id string) (Record, error) {
 	rec.PublicSync = nil
 	committed = true
 	unlock()
-	return s.afterPublicRecord(ctx, typ, rec, job)
+	out, pubErr := s.afterPublicRecord(ctx, typ, rec, job)
+	if wasPublished {
+		s.emitChange(ctx, PublicChange{Event: ChangeRemoved, Type: typ, ID: id, Version: changeVersionString(ver), At: ts, Reason: "trashed"})
+	}
+	return out, pubErr
 }
 
 // RestoreFromTrash restores a trashed record as a draft and re-claims its slugs.

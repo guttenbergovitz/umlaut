@@ -20,6 +20,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 	"github.com/guttenbergovitz/umlaut/internal/ui"
 	"github.com/guttenbergovitz/umlaut/internal/webauth"
+	"github.com/guttenbergovitz/umlaut/internal/webhook"
 )
 
 // Accounts is what the panel needs from the identity service. It is declared here, where it is
@@ -154,8 +155,9 @@ type handler struct {
 	// previewURL is the site address for types without their own preview_url (ADR 0058).
 	previewURL string
 	// forms and submissions are set when the installation serves forms (ADR 0059).
-	forms       *forms.Set
-	submissions forms.Store
+	forms          *forms.Set
+	submissions    forms.Store
+	webhookHistory webhook.HistoryStore
 }
 
 // WithRateLimits replaces the in-process sign-in limit with a shared one (ADR 0054). Nil keeps
@@ -196,6 +198,7 @@ func New(accounts Accounts, data Content, trusted []netip.Addr, opts ...Option) 
 	mux.HandleFunc("POST /admin/logout", h.requireSession(h.logout))
 	mux.HandleFunc("GET /admin/{$}", h.requireSession(h.home))
 	mux.HandleFunc("GET /admin/audit", h.requireSession(h.auditPage))
+	mux.HandleFunc("GET /admin/webhooks", h.requireSession(h.webhooksPage))
 	mux.HandleFunc("GET /admin/schema", h.requireSession(h.schemaPage))
 	mux.HandleFunc("GET /admin/search", h.requireSession(h.paletteSearch))
 	mux.HandleFunc("GET /admin/video-lookup", h.requireSession(h.videoLookup))

@@ -176,6 +176,8 @@ Forms are in scope per ADR 0059. Lists use declared access patterns instead.
 - [x] Public forms declared in a file, validated, with an inbox, CSV export and e-mail notification (ADR 0059)
 - [ ] Webhook on a form submission
 
+- [x] Change-notification webhooks on public-change events only (ADR 0074 Accepted and built on `feat/change-webhooks`; owner-accepted 2026-12-28): config YAML with JSON Schema (`contracts/webhooks.schema.json`), HMAC `X-Umlaut-Signature` and monotonic `version`, SQS handoff before HTTP return and separate non-LWA worker Lambda with DLQ on AWS, bounded in-process worker pool locally, 100-row redacted history at `/admin/webhooks` (no URLs/bodies/secrets, no replay).
+
 ## 9. Quality
 
 - [x] Shared contract tests for every storage backend (memory, SQLite, and DynamoDB against LocalStack in the CI `localstack` job), for content, identity and forms
@@ -190,6 +192,5 @@ Forms are in scope per ADR 0059. Lists use declared access patterns instead.
 These items are intentionally kept out of the active checklist until a concrete requirement
 triggers their own ADR:
 
-- Webhooks on content events: Proposed ADR 0074 keeps config endpoints from ADR 0035, emits only on public-change events and hands off durably to SQS before Lambda returns (owner decision gate tracked open work).
 - Scheduled publication and expiry / scheduled revisions: Proposed ADR 0073 keeps ADR 0046's pinned-revision semantics and replaces the 5 s in-process loop on Lambda with an external EventBridge Scheduler cron + `due_at` query (owner decision gate tracked open work).
 - MCP server and AI assistant draft actions: revisit after rich text, the snapshot contract, and the AWS runtime stabilise.
