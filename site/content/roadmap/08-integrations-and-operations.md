@@ -2,7 +2,6 @@
 title: "Integrations and operations"
 description: "9 of 17 done."
 weight: 80
-stage: "5"
 ---
 
 <!-- Generated from documentation/product/parity.md by scripts/roadmap.sh. Edit the source instead. -->

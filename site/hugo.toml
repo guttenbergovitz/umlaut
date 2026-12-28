@@ -1,6 +1,6 @@
 baseURL = "https://guttenbergovitz.github.io/umlaut/"
 title = "umlaut"
-languageCode = "en-GB"
+locale = "en-GB"
 defaultContentLanguage = "en"
 enableRobotsTXT = true
 copyright = "MIT licence. Krzysztof Krzyś."
@@ -23,21 +23,26 @@ copyright = "MIT licence. Krzysztof Krzyś."
   weight = 10
 
 [[menus.main]]
-  name = "Guide"
-  pageRef = "/guide"
+  name = "User guide"
+  pageRef = "/user-guide"
   weight = 20
+
+[[menus.main]]
+  name = "Developer guide"
+  pageRef = "/developer-guide"
+  weight = 30
 
 [[menus.main]]
   name = "Reference"
   pageRef = "/reference"
-  weight = 30
+  weight = 40
 
 [[menus.main]]
   name = "Roadmap"
   pageRef = "/roadmap"
-  weight = 35
+  weight = 50
 
 [[menus.main]]
-  name = "Developers"
+  name = "Project"
   pageRef = "/developer"
-  weight = 40
+  weight = 60

@@ -2,7 +2,6 @@
 title: "Rich content"
 description: "11 of 12 done."
 weight: 20
-stage: "4"
 ---
 
 <!-- Generated from documentation/product/parity.md by scripts/roadmap.sh. Edit the source instead. -->

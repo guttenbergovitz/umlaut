@@ -11,11 +11,23 @@ weight: 40
 | Architecture test | `internal/architecture` | the import rules between layers (ADR 0017) |
 | Browser tests | `e2e/tests` | the admin flows in a real browser, against the real server |
 
-Run everything with `task check`. It runs formatting, vet, the linter, the tests with the race detector and
-the vulnerability check.
+Run `task check` for formatting, `go vet`, the pinned linter, tests with the race detector and the vulnerability
+scan. **`task check` does not run LocalStack-dependent tests (they skip without endpoint env vars) and does not
+run Playwright browser tests yet.**
 
 Browser tests need Node and the packages in `e2e/`: `cd e2e && npx playwright test`. The server they start
-uses a scratch media folder under `e2e/test-results`.
+uses an in-memory store and a scratch media folder under `e2e/test-results`.
+
+To run DynamoDB and S3 suites against LocalStack (start it with `task dev:up` first):
+
+```sh
+task dev:test-dynamo   # sets UMLAUT_DYNAMODB_ENDPOINT and runs Dynamo tests
+task dev:test-s3       # runs S3 media store and snapshot tests
+```
+
+For documentation site changes: `task docs:generate` regenerates roadmap, endpoint, ADR list and architecture
+pages, and `task docs:build` builds Hugo at the version pinned in `.hugo-version` (enforced by a precondition).
+CI has a separate `docs` job for the Hugo build and checking generated files are in sync.
 
 Tests follow the order of ADR 0003: write the failing test first, see it fail, then write the code.
 

@@ -1,5 +1,6 @@
 <aside class="docs-sidebar" data-docs-sidebar aria-label="Documentation navigation">
   {{- range .Site.Sections.ByWeight }}
+  {{- if not (strings.HasSuffix .RelPermalink "/guide/") }}
   <div class="docs-nav__group">
     <a class="docs-nav__heading" href="{{ .RelPermalink }}">{{ .Title }}</a>
     <ul class="docs-nav__list">
@@ -8,5 +9,6 @@
       {{- end }}
     </ul>
   </div>
+  {{- end }}
   {{- end }}
 </aside>

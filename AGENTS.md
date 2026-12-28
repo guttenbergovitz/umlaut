@@ -50,7 +50,48 @@ cp -rf source dest          # NOT: cp -r source dest
 ## Direction
 
 What to build next, in which order and how to check it: `documentation/product/roadmap.md`. Read it before
-picking a task.
+picking a task, and inspect `bd show <id>` (notes and dependencies) plus `CHANGELOG.md` before trusting a
+bead's prose — several older beads describe already-shipped features.
+
+Scope context every agent needs:
+
+- Direction is **AWS-first serverless with a static public plane** (ADR 0051, ADR 0052, ADR 0053). Public
+  visitors are meant to hit only static files on S3 + CloudFront — never CMS code or DynamoDB. Full parity
+  with the reference CMS (`seder`) is **not** a goal (ADR 0051 superseded ADR 0009; `y57`/`tdt` are legacy
+  container epics). Pick concrete tasks, not container epics, from `bd ready`.
+- ADR 0053 exclusions for tables, embeds and forms were later partially reopened by ADR 0062 (tables,
+  video/map embeds), ADR 0065 (`video` field) and ADR 0059 (forms), and approval shipped in ADR 0067. Do not
+  trust stale "not planned" prose in old notes over current `parity.md` and `CHANGELOG.md`. `location`/
+  geocoding remains out of scope without a concrete customer need and a new ADR.
+- **Proposed ADRs 0069–0072 are NOT accepted yet.** They cover public media on S3/CloudFront (0069),
+  incremental snapshot sync outside the write lock (0070), DynamoDB schema gate and CLI provisioning
+  (0071), and Lambda WAF/secrets/OIDC/forms boundary/SES mail (0072). Their implementation beads are
+  blocked by `umlaut-6ow` (owner decision). Do not write implementation code for them until their status
+  in `documentation/adr/` is `Accepted`. **Only the human owner may accept an ADR and close `umlaut-6ow`** —
+  an agent must never flip a Proposed ADR to Accepted or self-close an owner-gate bead (`umlaut-6ow`,
+  `umlaut-ic8.1`) on its own initiative.
+- **Change webhooks (`umlaut-tdt.29`) and scheduled publication (`umlaut-tdt.18`) are owner-prioritised**
+  frequent requests (open P1), not deferred. Their implementation is still gated on owner acceptance of
+  **Proposed ADR 0074** (change webhooks: config endpoints, public-change events only, HMAC, SQS handoff
+  before Lambda returns) and **Proposed ADR 0073** (scheduled publication: pinned reviewed revision,
+  EventBridge `rate(1 minute)` external trigger instead of ADR 0046's 5 s loop on Lambda) via separate
+  owner gate **`umlaut-8xt`**. Same rule: only the human owner accepts them and closes `umlaut-8xt`.
+  Scheduled publication and change webhooks share the post-commit public-change hook with snapshot sync.
+- **External SSGs own consumer pages, umlaut owns the delivery contract (owner decision 2026-12-28).**
+  Astro/Hugo/Eleventy projects own HTML templates, CSS, URL structure and builds — umlaut never builds
+  consumer themes or page renderers. **Proposed ADR 0075** (`umlaut-hra` owner gate, implementation
+  `umlaut-8wq` blocked on it) proposes snapshot JSON Schemas + golden fixtures in `contracts/snapshot/`,
+  `snapshot_version` in `manifest.json` and a parallel `html` map of rendered rich-text HTML via
+  `richtext.RenderHTML` alongside unchanged `data`. Only the human owner accepts ADR 0075 and closes
+  `umlaut-hra`.
+- Milestone `umlaut-ic8` ("First real static site on AWS end to end") is the current proof target; its
+  deployment tasks (`umlaut-a6m`, `umlaut-jw8`, `umlaut-34n`) are blocked on owner AWS account + budget
+  consent (`umlaut-ic8.1`). Do not claim them or start billable AWS resources without owner consent.
+- Dated review evidence (file:line findings): `documentation/research/0002-architecture-and-roadmap-review-2026-12-28.md`.
+  Do not edit a past review note after the fact; write a new numbered note or update live docs (`roadmap.md`,
+  `parity.md`, beads). Do not put "Stage N" numbers into bead notes — reference milestone/epic IDs.
+- Persistent `bd prime` memories exist for direction (`direction-aws-first`) and gate coverage
+  (`quality-gates-scope`); `bd prime` prints them at session start.
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:full hash:9c890b20 -->
 ## Issue Tracking with bd (beads)
@@ -209,13 +250,27 @@ bd prime                # Refresh Beads context
 ## Project guidance (umlaut)
 
 Go module `github.com/guttenbergovitz/umlaut`, toolchain pinned by the `go` line in `go.mod`.
-The product scope is not written down yet; do not invent one. Record open questions as beads.
+Product scope is defined by ADR 0051 (AWS-first serverless, static public plane), ADR 0052 (declared access
+patterns) and ADR 0053 (scope trim), as amended by later **Accepted** ADRs (e.g. 0059, 0062, 0065, 0067).
+Live summaries are `documentation/product/roadmap.md` and `parity.md`. Do not invent scope beyond those;
+record open questions as beads and put structural proposals in `Proposed` ADRs for the owner to accept.
 
 ### Quality gates
 
 Run `task check` before saying a change is done. It runs formatting (`gofmt`), `go vet`,
-`go test -race`, and `govulncheck` (pinned version). A failing gate is a failing change;
-report the output instead of working around it.
+`golangci-lint` (pinned version), `go test -race`, and `govulncheck` (pinned version). A failing gate is a
+failing change; report the output instead of working around it.
+
+`task check` covers memory and SQLite only. Until beads `umlaut-86v` and `umlaut-15p` are closed:
+
+- DynamoDB and S3 tests skip without LocalStack. For changes touching `dynamostore`, `s3store`, snapshot
+  S3 sink, slug claims or repositories, start LocalStack with `task dev:up` and run
+  `UMLAUT_DYNAMODB_ENDPOINT=http://127.0.0.1:4566 go test -race ./internal/store/dynamostore/...` and
+  `task dev:test-s3` (LocalStack tests must not skip silently).
+- Browser tests in `e2e/` are Playwright specs and are not run by `task check`. Run them explicitly when
+  touching `internal/admin` or `internal/ui` flows, and report honestly if Playwright was not run.
+
+Never claim an unexecuted check passed.
 
 ### Git
 
@@ -225,7 +280,17 @@ report the output instead of working around it.
 - Semantic commit subjects (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`).
 - Do not add attribution lines, AI tool names or co-author trailers to commits or pull requests.
 - Merge with `--no-ff`, delete the branch, and push only when the user asks.
-- No remote is configured yet. Do not create a remote or push without asking.
+- Remote `origin` (`https://github.com/guttenbergovitz/umlaut.git`) exists. Never push branches or tags,
+  merge to `main` or publish a release without an explicit owner request.
+- **Beads stay local only.** Never run `bd dolt push`, `bd dolt remote add` or push `refs/dolt/*` to a git
+  remote: `origin` is a public GitHub repo and the issue database history (notes, past edits, owner emails)
+  must not be published. `bd` writes are already persisted locally in `.beads/dolt` (ignored by git). The
+  generic `bd dolt push/pull` sync text in the managed Beads boilerplate below describes optional tooling
+  capability, not this project's practice — do not act on it.
+- Release flow: merge `develop` to `main` with `--no-ff`, tag the release on `main`, **and merge `main` back
+  into `develop`** before starting further work. Tags on `main` otherwise are not ancestors of `develop` and
+  `git describe` (used by `Taskfile.yml` `VERSION`) reports an old tag like `v0.8.0` on `develop` builds
+  (`umlaut-2tx`).
 
 ### Process
 
@@ -240,6 +305,18 @@ report the output instead of working around it.
   `documentation/adr/README.md`.
 - Describe the current state in `documentation/architecture/` and `documentation/reference/`.
   Describe why in `documentation/adr/`. Do not write progress reports there; use beads.
+- Contract-first also means Accepted ADRs and `contracts/` must not contradict shipped code. If they do,
+  either implement the contract first or amend the ADR through a new Accepted ADR — never silently leave
+  both disagreeing.
+- When a change ships a feature or alters scope, update `documentation/product/parity.md` (and
+  `documentation/product/roadmap.md` if order changes) **in the same change**, run `task docs:generate`
+  to regenerate `site/content/roadmap/`, `site/data/progress.yaml`, the endpoint table (`api-endpoints.md`),
+  the ADR lists (`documentation/adr/README.md` and `decisions.md`) and `architecture.md` (from
+  `overview.md`), and update the bead. Do not edit generated `site/` files or the README ADR table by hand
+  (`scripts/docsgen` tests cover the generator). Run `task docs:build` (requires Hugo at `.hugo-version`)
+  for site changes. Do not leave `parity.md` several releases behind the changelog.
+- Track work in beads (`bd`), not markdown TODO files. Do not close a bead whose acceptance criteria are
+  not met (narrow stale scope explicitly with owner or leave it open with notes explaining what shipped).
 
 ### Tooling
 

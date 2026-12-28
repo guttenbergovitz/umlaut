@@ -1,45 +1,114 @@
 ---
 title: "Architecture"
-description: "How umlaut separates its layers, packages, and runtime planes — enforced by automated tests."
+description: "Layers, packages, request paths, storage and import rules — how umlaut is built today."
 weight: 10
 ---
 
-umlaut is a single Go module structured in clean layers. Architectural boundaries are not left to convention:
-an automated test (`internal/architecture/layers_test.go`) fails the build if a package imports a layer it
-should not know about
-([ADR 0017](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0017-admin-panel-architecture.md)).
+<!-- Copied from documentation/architecture/overview.md by task docs:generate. Edit the source instead. -->
+
+umlaut is one Go module that builds one executable, `bin/umlaut`. The packages are arranged in layers. A
+test enforces the import rules between them, so a change that breaks a layer fails the build (ADR 0017).
+
+## Layers and import rules
+
+| Layer | Packages | May import | Must not import |
+| --- | --- | --- | --- |
+| Domain | `internal/schema`, `internal/content`, `internal/identity`, `internal/store/...` | each other, shared helpers | `internal/admin`, `internal/ui`, `internal/httpapi` |
+| Presentation | `internal/admin`, `internal/httpapi` | the domain, through services | `internal/store` directly (admin) |
+| UI kit | `internal/ui` | nothing from the domain or presentation | the domain, `internal/admin`, `internal/httpapi` |
+| Delivery | `internal/media`, `internal/webauth` | the domain services and shared helpers | the presentation layer |
+
+The rules live in `internal/architecture/layers.go`. Add a rule there when a new layer appears.
+Today the test enforces the table's `ui`, `content`, `identity`, `schema`, `store` and `admin` rules;
+`forms`, `media`, `snapshot`, `richtext`, `embed`, `oidc` and `smtpmail` are not covered by the
+forbidden-import test yet (tracked as open follow-up work in beads).
 
 ## Packages
 
 | Package | Responsibility |
 | --- | --- |
-| `cmd/umlaut` | CLI entry point (`serve`, `admin reset-password`, `admin set-email`, `--version`); wires services together and owns configuration |
-| `internal/schema` | YAML content model parsing, strict validation, field types, access patterns, and breaking-change diffing |
-| `internal/content` | Record lifecycle: validation, draft/live separation, publishing, revisions, relations, taxonomies, singletons, slug claims, and snapshot publishing |
-| `internal/store/sqlitestore` | Default durable store behind the repository contract, using SQLite with expression indexes for declared access patterns (ADR 0007, 0052) |
-| `internal/store/dynamostore` | DynamoDB backend for records, singletons, revisions, identity and form submissions, verified against LocalStack via the shared contract tests (ADR 0051, 0052) |
-| `internal/identity` | Users, roles, permissions, field rules, sessions, personal API tokens, audit log, Argon2id password hashing, and TOTP two-factor authentication (ADR 0012, 0048) |
-| `internal/oidc` | OpenID Connect client supporting authorisation code flow with PKCE (S256), single-use state and nonce, and verified ID tokens (ADR 0047) |
-| `internal/httpapi` | Versioned REST API under `/api/v1`, RFC 9457 problem details, `ETag` / `If-Match` concurrency checks, and bearer-token rate limiting (ADR 0021, 0023, 0040) |
-| `internal/admin` | Server-rendered admin panel: pages, forms, inline drawers, media workspace, account security, and SSO routes (ADR 0017, 0019) |
-| `internal/ui` | Self-contained `templ` component kit, stylesheets, scripts, and generated icons with zero domain imports (see [the UI kit](../ui-kit/)) |
-| `internal/forms` | Public form definitions, their endpoints and the submission store contract (ADR 0044, 0059) |
-| `internal/smtpmail` | Plain text mail over SMTP, TLS only across a network |
-| `internal/media` | Media uploads, original file handling, preset configuration, single-flight derivative generation via `gorklet`, and public media routes (ADR 0026–0029) |
-| `internal/media/s3store` | S3-backed store for original media files, verified against LocalStack |
-| `internal/snapshot` | Static snapshot publisher (`content.Publisher`) writing JSON objects, per-type indexes, and `manifest.json` to a directory or S3 bucket (ADR 0050, 0051) |
-| `internal/webauth` | Shared sign-in utilities for the API and panel: trusted proxy IP handling, cookie/CSRF names, and failure rate limits |
-| `internal/architecture` | Test-only guard enforcing the import rules between layers |
+| `cmd/umlaut` | the command: `serve`, `admin reset-password`, `--version`. It builds the application and nothing else |
+| `internal/schema` | the content model: parsing the YAML contract and validating a record against it |
+| `internal/content` | records: create, update, draft, publish, unpublish, discard, trash, approval, revisions, lists, options |
+| `internal/richtext` | structured rich-text tree: validation, rendering and node types (text, images, tables, video and map embeds) |
+| `internal/embed` | provider URL parsing for YouTube/Vimeo videos and map embeds (no provider HTML stored) |
+| `internal/forms` | YAML-declared public forms, validation with the content validator, submission handler/store contract, SMTP notification (ADR 0059) |
+| `internal/smtpmail` | SMTP mail sender used for form notifications and password reset |
+| `internal/store/sqlitestore` | the local durable store (SQLite), behind the repository interface (ADR 0007, 0008) |
+| `internal/store/dynamostore` | DynamoDB store for records, slug claims, singletons, revisions, identity and form submissions, plus shared OIDC flow/rate-limit state and the installation write lock, tested against LocalStack (ADR 0051, 0052, 0054) |
+| `internal/identity` | users, roles, grants, field rules, sessions, API tokens, audit; password hashing with Argon2id; TOTP second factor (ADR 0048) |
+| `internal/oidc` | OpenID Connect single sign-on client with PKCE, state, nonce and verified ID tokens (ADR 0047) |
+| `internal/httpapi` | the REST API under `/api/v1` and its problem responses (ADR 0021, 0023) |
+| `internal/admin` | the admin panel: pages, forms, the drawer and the media views (ADR 0017, 0019) |
+| `internal/ui` | the component kit, the stylesheets and the admin script (ADR 0016, 0018) |
+| `internal/media` | uploads, the original store, derivatives and their presets (ADR 0027, 0029, 0049) |
+| `internal/media/s3store` | S3 backend for original media files, tested against LocalStack |
+| `internal/snapshot` | public snapshot writer (directory or S3 sink) for static site generation (ADR 0050, 0051) |
+| `internal/webauth` | sign-in pieces shared by the API and the panel: client address, cookie and CSRF names, failure limit |
+| `internal/architecture` | the layer rules, used by tests only |
 
-## Design principles that keep it simple
+## The server
 
-- **Contract-first.** Changes to the YAML content model or the `/api/v1` surface start in `contracts/`
-  before implementation ([ADR 0002](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0002-contract-first.md)).
-- **Shared repository contract suites.** Every storage backend (`memory`, `sqlitestore`, and `dynamostore`
-  on LocalStack) is verified against the same `contracttest` suites for both content and identity.
-- **No hidden scans, no embedded cache layer.** Reads go strictly through declared access patterns
-  ([ADR 0052](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0052-declared-access-patterns.md)),
-  and umlaut deliberately avoids embedding `bbolt` in front of DynamoDB
-  ([ADR 0053](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0053-scope-trim-and-no-embedded-bbolt-cache.md)).
-- **Static public plane.** `examples/static-site` demonstrates building complete HTML pages solely from the
-  published snapshot objects — no running CMS required.
+`umlaut serve` builds the application from its flags and environment, then mounts three handlers on one
+mux:
+
+- `/api/v1/` — the REST API (`internal/httpapi`);
+- `/api/v1/forms/` — public form definitions and anonymous form submissions when `--forms` is set (`internal/forms`);
+- `/admin/` — the admin panel (`internal/admin`), with the media routes when media is configured;
+- `/media/` — media library originals and derivatives served by the server (`internal/media`);
+- `/healthz` — liveness response with the binary version (no store round-trip).
+
+`UMLAUT_CATALOGUE=1` adds the development component catalogue at `/dev/catalogue`.
+
+## Request paths
+
+- **Public read:** `/api/v1/{type}/{id}` or `/media/...` → service → store. Published records only.
+- **API write:** bearer token → `identity` permission check → `content` validation against the schema →
+  store, in one transaction with revision bookkeeping (ADR 0011).
+- **Admin edit:** session cookie and CSRF token → `identity` → `content` → store, then a rendered page
+  from `internal/ui` components.
+- **Media upload:** the admin form → `media.Upload` → original stored → publication record created. If the
+  store fails, the record is rolled back.
+- **Derivative:** `/media/{id}/{preset}.{ext}` → the deriver checks a disk cache, otherwise makes the
+  variant with gorklet, one build per key at a time, with bounded concurrency (ADR 0026, 0027).
+
+## Storage
+
+Records go through a repository interface. Without flags they are kept in memory; `--db` selects SQLite
+(ADR 0007) and `--dynamodb-prefix` selects DynamoDB (`internal/store/dynamostore`). A record holds its draft
+and its published `live` copy, translations included (ADR 0050, 0056); revisions keep history (ADR 0011).
+
+On DynamoDB content writes take one leased installation-wide write lock item (ADR 0054). Slug claims on
+DynamoDB are written before the record update with best-effort compensation on failure rather than one
+transaction (an open bug tracked in beads). The breaking-change schema gate (`gateModel`) runs on SQLite today only;
+extending it to DynamoDB is proposed in ADR 0071.
+
+Media originals are files under `UMLAUT_MEDIA_PATH` (`originals/`) or in S3 (`UMLAUT_MEDIA_S3_BUCKET`).
+Derivative images are generated by the server on request and cached under `UMLAUT_MEDIA_PATH/cache` (or
+`/tmp/media/cache` on Lambda). The public snapshot writer (`internal/snapshot`, enabled with
+`--snapshot-dir` or `--snapshot-s3`) writes JSON, Markdown, index, `manifest.json` and `llms.txt` objects
+only; it rewrites the whole type synchronously during publish/unpublish/trash/delete under the service
+lock, and does not write media objects. Media on the public static plane and incremental sync are proposed
+in ADRs 0069 and 0070.
+
+## Security boundaries
+
+- Sign-in and sessions are in `webauth` and `identity`. Every form carries a CSRF token (ADR 0013).
+- Roles grant actions per type with a scope (none, own, all), and field rules hide or lock fields (ADR 0012).
+- Passwords and tokens are never written to the audit log or to content exports.
+- Hidden fields do not leave the application boundary on public reads (ADR 0040).
+
+## Testing layers
+
+- Unit and package tests next to the code; behaviour-named tests (ADR 0003).
+- Contract tests: the REST routes are checked against `contracts/openapi.yaml`, and responses against it
+  (ADR 0021).
+- Architecture test: the layer rules above.
+- Browser tests in `e2e/`, run by Playwright against the real server.
+- `task check` runs formatting, vet, the linter with the pinned version, tests with the race detector and
+  the vulnerability check.
+
+## Decisions
+
+The reasons for each part are in `documentation/adr/`. Start with ADR 0002 (contract first), 0003 (test
+first) and 0017 (admin architecture).
