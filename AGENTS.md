@@ -261,14 +261,18 @@ Run `task check` before saying a change is done. It runs formatting (`gofmt`), `
 `golangci-lint` (pinned version), `go test -race`, and `govulncheck` (pinned version). A failing gate is a
 failing change; report the output instead of working around it.
 
-`task check` covers memory and SQLite only. Until beads `umlaut-86v` and `umlaut-15p` are closed:
+`task check` covers memory and SQLite only. CI runs additional jobs alongside `check`/`docs`:
+`localstack` (DynamoDB/S3 suites against LocalStack, failing on skipped tests) and `playwright` (Chromium
+browser flows on SQLite). None of them runs inside `task check`.
 
-- DynamoDB and S3 tests skip without LocalStack. For changes touching `dynamostore`, `s3store`, snapshot
-  S3 sink, slug claims or repositories, start LocalStack with `task dev:up` and run
-  `UMLAUT_DYNAMODB_ENDPOINT=http://127.0.0.1:4566 go test -race ./internal/store/dynamostore/...` and
-  `task dev:test-s3` (LocalStack tests must not skip silently).
-- Browser tests in `e2e/` are Playwright specs and are not run by `task check`. Run them explicitly when
-  touching `internal/admin` or `internal/ui` flows, and report honestly if Playwright was not run.
+For local runs touching `dynamostore`, `s3store` or slug claims, start LocalStack with `task dev:up` and run:
+
+```sh
+UMLAUT_DYNAMODB_ENDPOINT=http://127.0.0.1:4566 go test -race ./internal/store/dynamostore/...
+task dev:test-s3
+```
+Browser tests: run `task test:e2e` (or `cd e2e && npx playwright test`) when touching `internal/admin` or
+`internal/ui` flows and report honestly if Playwright was not run.
 
 Never claim an unexecuted check passed.
 

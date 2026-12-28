@@ -53,35 +53,26 @@ The dated evidence behind the current order is the 2026-12-28 review:
 
 ### Immediate — Integrity, contract alignment and CI gates (start here; no owner ADR or AWS account needed)
 
-Take in order, one item per branch from `develop`. Items 1–5 are the current priority queue.
+Take in order, one item per branch from `develop`.
 
-1. **`umlaut-ap5` (P1 bug)** — pin expected draft revision on panel Publish, Discard and Restore
-   (save is already pinned). Test first. Pair with `umlaut-15p` browser test so both users are covered.
-2. **`umlaut-3ip` (P1 bug)** — make slug-claim writes + record update one DynamoDB transaction instead
+1. **`umlaut-3ip` (P1 bug)** — make slug-claim writes + record update one DynamoDB transaction instead
    of write-then-best-effort-rollback, and close or explicitly ADR-scope ADR 0039 locale/trash scopes.
    Run shared contract tests locally against LocalStack (`task dev:up`, `task dev:test-dynamo`).
-3. **`umlaut-8qe` (P1 bug, found in docs audit 2026-12-28)** — a stale `If-Match` write gets HTTP 412
+2. **`umlaut-8qe` (P1 bug, found in docs audit 2026-12-28)** — a stale `If-Match` write gets HTTP 412
    with problem `type: urn:umlaut:problem:internal-error` and `title: "Internal error"` because
    `kindByStatus` in `problem.go` lacks 412. Clients matching on `type` (as ADR 0023 instructs) cannot
    tell a concurrency conflict from a server crash. Test first, contract check, pick proper slug.
-4. **`umlaut-in7` (P1 security bug, found in docs audit 2026-12-28)** — session cookies lack `Secure`
+3. **`umlaut-in7` (P1 security bug, found in docs audit 2026-12-28)** — session cookies lack `Secure`
    when umlaut runs behind a TLS-terminating reverse proxy on plain HTTP (`Secure: r.TLS != nil` in
    `webauth.go`). Test first, honour trusted proxy proto or explicit https public URL config.
-5. **`umlaut-32q` (P1 bug / contract divergence)** — ADR 0040 (Accepted) promises JSON Merge Patch and
+4. **`umlaut-32q` (P1 bug / contract divergence)** — ADR 0040 (Accepted) promises JSON Merge Patch and
    no full replacement, but REST only has full-replacement `PUT`. Either specify and implement partial
    updates contract-first in `contracts/openapi.yaml` (own commit before code), or write a short ADR
    amending ADR 0040 and have the owner accept it. Also settle `Location` on create (docs omitted it;
    code returns `ETag` and JSON only). Do not leave an Accepted ADR contradicting code.
-6. **`umlaut-86v` (P1 task)** — run DynamoDB (content, identity, forms, lock/rate-limit) and S3/snapshot
+5. **`umlaut-86v` (P1 task)** — run DynamoDB (content, identity, forms, lock/rate-limit) and S3/snapshot
    suites against LocalStack in GitHub Actions. Today they skip silently in `task check` and CI.
-7. **`umlaut-15p` (P1 task)** — run Playwright in CI against SQLite (`--db`), replace stale
-   "no text search" assertions with ADR 0063 behaviour, and cover the five core risk scenarios (two
-   editors conflict, editor-role page building on published record, approval flow, translations,
-   390 px viewport).
-8. **`umlaut-2tx` (P3 git hygiene)** — merge `main` back into `develop` once the owner approves git
-   mutations, so release tags are ancestors of `develop` and `git describe` on `develop` stops
-   reporting `v0.8.0`. Release flow rule is in `AGENTS.md`.
-9. **Smaller ready items (P2/P3, between larger items):** `umlaut-w2f` (public slug lookup route per
+6. **Smaller ready items (P2/P3, between larger items):** `umlaut-w2f` (public slug lookup route per
    ADR 0038, or amend ADR 0038 first; P2), `umlaut-92u` (extend architecture import rules to remaining
    packages; P2), `umlaut-9bj` (ADR/owner decision on REST hard `DELETE` vs panel Trash and missing REST
    trash endpoints; P2 — site docs already warn `DELETE` is permanent), `umlaut-qf1` (optional structured
@@ -89,6 +80,7 @@ Take in order, one item per branch from `develop`. Items 1–5 are the current p
    test) needs a real IdP and fits naturally in the AWS-first milestone. Legacy residuals `tdt.21`,
    `tdt.32`, `tdt.33` are narrowed in beads to verification/confirmation of already-built features —
    confirm with owner and close or finish their small remaining criterion, do not rebuild them.
+
 
 ### Editor priorities — Change webhooks and scheduled publication (need Accepted ADRs 0074 and 0073)
 
@@ -244,9 +236,8 @@ plane serves static files built from the snapshot, ADR 0051).
    to `contracts/` goes in its own commit before the code. A new runtime dependency is justified in its
    ADR.
 3. Write the failing test first (behaviour-named `Test<Subject>_<Behaviour>`). `task check` must pass.
-   `task check` does **not** yet cover LocalStack DynamoDB/S3 tests or Playwright e2e (until `umlaut-86v`
-   and `umlaut-15p` land): run the relevant suites explicitly for those areas and state plainly what
-   you did and did not run.
+   CI runs `localstack` and `playwright` jobs alongside `task check` (and `task check` itself covers
+   memory/SQLite). Run relevant suites locally too when touching those areas and report what you ran.
 4. For anything an editor sees, check it in a browser as the real role (including `editor`, not only
    admin), at desktop width and at 390 px, on a model with sections, on a new record and on an already
    published record. Automated Playwright coverage is part of that (Immediate section, item 5); manual walk-through
