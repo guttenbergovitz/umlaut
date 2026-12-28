@@ -73,7 +73,11 @@ func (h *handler) discardRecord(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, typ, err)
 		return
 	}
-	_, err = h.data.Discard(r.Context(), typ, id)
+	_, err = h.data.Discard(expectFormRevision(r.Context(), r.PostForm), typ, id)
+	if stale(err) {
+		http.Redirect(w, r, "/admin/"+typ+"/"+id+"?held=stale", http.StatusSeeOther)
+		return
+	}
 	if errors.Is(err, content.ErrNoPublishedRevision) {
 		h.page(w, r, http.StatusConflict, typ, typ, ui.Alert(ui.AlertProps{Message: "This record has no published version to return to."}))
 		return

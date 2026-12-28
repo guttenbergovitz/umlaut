@@ -55,10 +55,15 @@ func (h *handler) setPublished(w http.ResponseWriter, r *http.Request, publish b
 			return
 		}
 	}
+	ctx := expectFormRevision(r.Context(), r.PostForm)
 	if publish {
-		_, err = h.data.Publish(r.Context(), typ, id)
+		_, err = h.data.Publish(ctx, typ, id)
 	} else {
-		_, err = h.data.Unpublish(r.Context(), typ, id)
+		_, err = h.data.Unpublish(ctx, typ, id)
+	}
+	if stale(err) {
+		http.Redirect(w, r, "/admin/"+typ+"/"+id+"?held=stale", http.StatusSeeOther)
+		return
 	}
 	if err != nil {
 		h.fail(w, r, typ, fmt.Errorf("publish %s/%s: %w", typ, id, err))
