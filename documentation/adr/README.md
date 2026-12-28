@@ -91,7 +91,7 @@ Routine implementation choices do not need one.
 | 0067 | Approval before publication | Accepted |
 | 0068 | Sidebar icons per collection | Accepted |
 | 0069 | Public media on the static snapshot plane | Proposed |
-| 0070 | Incremental snapshot synchronisation | Proposed |
+| 0070 | Incremental snapshot synchronisation | Accepted |
 | 0071 | DynamoDB schema gate and explicit provisioning | Proposed |
 | 0072 | Lambda edge protection, secrets, public forms and mail transport | Proposed |
 | 0073 | Scheduled publication and expiry execution | Proposed |

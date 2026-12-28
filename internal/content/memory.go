@@ -11,19 +11,21 @@ import (
 
 // MemoryRepository keeps records in process memory. Data is lost on restart (ADR 0005).
 type MemoryRepository struct {
-	mu        sync.RWMutex
-	next      int
-	records   map[string]map[string]Record            // type -> id -> record
-	revisions map[string]map[string][]Revision        // type -> id -> revisions, oldest first
-	claims    map[string]map[string]map[string]string // type -> field -> value -> record ID
+	mu         sync.RWMutex
+	next       int
+	records    map[string]map[string]Record            // type -> id -> record
+	revisions  map[string]map[string][]Revision        // type -> id -> revisions, oldest first
+	claims     map[string]map[string]map[string]string // type -> field -> value -> record ID
+	publicSync map[string]PublicSyncJob                // type+"\x1f"+id -> pending public job
 }
 
 // NewMemoryRepository returns an empty in-memory repository.
 func NewMemoryRepository() *MemoryRepository {
 	return &MemoryRepository{
-		records:   make(map[string]map[string]Record),
-		revisions: make(map[string]map[string][]Revision),
-		claims:    make(map[string]map[string]map[string]string),
+		records:    make(map[string]map[string]Record),
+		revisions:  make(map[string]map[string][]Revision),
+		claims:     make(map[string]map[string]map[string]string),
+		publicSync: make(map[string]PublicSyncJob),
 	}
 }
 
@@ -102,6 +104,8 @@ func (r *MemoryRepository) insert(ctx context.Context, rec Record, singleton boo
 	rec.ID = fmt.Sprintf("%08d", r.next)
 	r.setClaims(rec.Type, rec.ID, rec.Claims)
 	rec.Claims = nil
+	r.setPublicJob(rec.PublicSync)
+	rec.PublicSync = nil
 	rec = cloneRecord(rec)
 	Stamp(ctx, &rec)
 	if r.records[rec.Type] == nil {
@@ -131,6 +135,8 @@ func (r *MemoryRepository) Update(ctx context.Context, rec Record) error {
 		r.setClaims(rec.Type, rec.ID, rec.Claims)
 	}
 	rec.Claims = nil
+	r.setPublicJob(rec.PublicSync)
+	rec.PublicSync = nil
 	rec = cloneRecord(rec)
 	Stamp(ctx, &rec)
 	r.records[rec.Type][rec.ID] = rec
@@ -282,5 +288,67 @@ func (r *MemoryRepository) Delete(ctx context.Context, typ, id string) error {
 	delete(r.records[typ], id)
 	delete(r.revisions[typ], id)
 	r.releaseClaims(typ, id)
+	return nil
+}
+
+var _ PublicSyncRepository = (*MemoryRepository)(nil)
+
+func (r *MemoryRepository) setPublicJob(job *PublicSyncJob) {
+	if job == nil {
+		return
+	}
+	r.publicSync[job.Type+"\x1f"+job.ID] = *job
+}
+
+// PendingPublicSync implements PublicSyncRepository.
+func (r *MemoryRepository) PendingPublicSync(ctx context.Context, limit int) ([]PublicSyncJob, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make([]PublicSyncJob, 0, len(r.publicSync))
+	for _, j := range r.publicSync {
+		out = append(out, j)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Type != out[j].Type {
+			return out[i].Type < out[j].Type
+		}
+		return out[i].ID < out[j].ID
+	})
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+// ClearPublicSync implements PublicSyncRepository.
+func (r *MemoryRepository) ClearPublicSync(ctx context.Context, jobs []PublicSyncJob) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, j := range jobs {
+		key := j.Type + "\x1f" + j.ID
+		if cur, ok := r.publicSync[key]; ok && cur.Version <= j.Version {
+			delete(r.publicSync, key)
+		}
+	}
+	return nil
+}
+
+// PutPublicSync implements PublicSyncRepository.
+func (r *MemoryRepository) PutPublicSync(ctx context.Context, job PublicSyncJob) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	key := job.Type + "\x1f" + job.ID
+	if cur, ok := r.publicSync[key]; !ok || cur.Version <= job.Version {
+		r.publicSync[key] = job
+	}
 	return nil
 }

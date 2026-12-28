@@ -63,11 +63,16 @@ Scope context every agent needs:
   video/map embeds), ADR 0065 (`video` field) and ADR 0059 (forms), and approval shipped in ADR 0067. Do not
   trust stale "not planned" prose in old notes over current `parity.md` and `CHANGELOG.md`. `location`/
   geocoding remains out of scope without a concrete customer need and a new ADR.
-- **Proposed ADRs 0069–0072 are NOT accepted yet.** They cover public media on S3/CloudFront (0069),
-  incremental snapshot sync outside the write lock (0070), DynamoDB schema gate and CLI provisioning
-  (0071), and Lambda WAF/secrets/OIDC/forms boundary/SES mail (0072). Their implementation beads are
-  blocked by `umlaut-6ow` (owner decision). Do not write implementation code for them until their status
-  in `documentation/adr/` is `Accepted`. **Only the human owner may accept an ADR and close `umlaut-6ow`** —
+- **ADR 0070 (incremental snapshot sync) and ADR 0075 (snapshot contract + `html` map) are Accepted
+  and implemented** (ADRs 0075 and 0070 accepted by the owner on 2026-12-28; `umlaut-hra`, `umlaut-8wq`,
+  `umlaut-ic8.3` closed). Publish/unpublish/trash/delete deliver per-record deltas after releasing the
+  content write lock, with durable `public_sync_jobs` markers and `public_copy_pending` in API responses;
+  `SyncPublic` and `Service.ReconcilePublic` reconcile.
+- **Proposed ADRs 0069, 0071 and 0072 are NOT accepted yet.** They cover public media on S3/CloudFront
+  (0069), DynamoDB schema gate and CLI provisioning (0071), and Lambda WAF/secrets/OIDC/forms boundary/SES
+  mail (0072). Their implementation beads (`umlaut-ic8.2`, `umlaut-ic8.4`, `umlaut-ic8.5`) are blocked by
+  `umlaut-6ow` (owner decision). Do not write implementation code for them until their status in
+  `documentation/adr/` is `Accepted`. **Only the human owner may accept an ADR and close `umlaut-6ow`** —
   an agent must never flip a Proposed ADR to Accepted or self-close an owner-gate bead (`umlaut-6ow`,
   `umlaut-ic8.1`) on its own initiative.
 - **Change webhooks (`umlaut-tdt.29`) and scheduled publication (`umlaut-tdt.18`) are owner-prioritised**
@@ -79,11 +84,10 @@ Scope context every agent needs:
   Scheduled publication and change webhooks share the post-commit public-change hook with snapshot sync.
 - **External SSGs own consumer pages, umlaut owns the delivery contract (owner decision 2026-12-28).**
   Astro/Hugo/Eleventy projects own HTML templates, CSS, URL structure and builds — umlaut never builds
-  consumer themes or page renderers. **Proposed ADR 0075** (`umlaut-hra` owner gate, implementation
-  `umlaut-8wq` blocked on it) proposes snapshot JSON Schemas + golden fixtures in `contracts/snapshot/`,
-  `snapshot_version` in `manifest.json` and a parallel `html` map of rendered rich-text HTML via
-  `richtext.RenderHTML` alongside unchanged `data`. Only the human owner accepts ADR 0075 and closes
-  `umlaut-hra`.
+  consumer themes or page renderers. The snapshot delivery contract (ADR 0075) is fixed by JSON Schemas +
+  golden fixtures in `contracts/snapshot/`, `snapshot_version` in `manifest.json` and the `html` map of
+  rendered rich-text HTML via `richtext.RenderHTML` alongside unchanged `data` (see
+  `documentation/reference/snapshot.md`). Changes to that format are contract-first and versioned.
 - Milestone `umlaut-ic8` ("First real static site on AWS end to end") is the current proof target; its
   deployment tasks (`umlaut-a6m`, `umlaut-jw8`, `umlaut-34n`) are blocked on owner AWS account + budget
   consent (`umlaut-ic8.1`). Do not claim them or start billable AWS resources without owner consent.
