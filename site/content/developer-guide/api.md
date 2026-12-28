@@ -1,55 +1,69 @@
 ---
 title: "API"
-description: "Read and write records over the versioned REST API."
+description: "Read and write records over the versioned REST API: envelopes, ETags, access patterns and errors."
 weight: 60
 aliases:
   - "/guide/api/"
 ---
 
-The API is how your build and your apps read published content, and how integrations write drafts. It is versioned and has a contract, so a client can be built against the OpenAPI file instead of guessed at.
+The REST API lives under `/api/v1` and is contract-tested against [`contracts/openapi.yaml`](https://github.com/guttenbergovitz/umlaut/blob/main/contracts/openapi.yaml) (OpenAPI 3.1, JSON Schema 2020-12).
 
-**Use this when** a static build, an app or a script reads or writes content.
-**Not here** you need GraphQL or full-text search today. Neither is built.
-
-The API is at `/api/v1`. Its contract is [`contracts/openapi.yaml`](https://github.com/guttenbergovitz/umlaut/blob/main/contracts/openapi.yaml), OpenAPI 3.1, and a test fails when a route and the contract differ.
+- For the **complete list of every route** (records, lifecycle, translations, preview, forms, sessions, tokens, users, roles and audit) see the generated [API endpoints reference](../../reference/api-endpoints/).
+- For error envelopes and URNs see [API errors](../../reference/api-errors/).
 
 ## Authentication
 
-- **Reads** of published records need no token. A public read shows the version published last; an edit
-  changes the draft until the record is published again.
-- **Hidden fields** are left out of every response that carries a record: reads, writes, publish, restore and the revision history. A role sees only what its field rules allow.
-- **Versions.** A record's answer carries its draft revision as an `ETag`, such as `"3"`. A write can send it back as `If-Match`: if the draft has moved on, the write is refused with `412` and nothing changes. Without `If-Match` a write applies to the current draft.
-- **Failed tokens** are limited per client address, like failed sign-ins: after repeated wrong bearer tokens an address gets `429` with `Retry-After`, even for a right token, until the window passes.
-- **Writes** need `Authorization: Bearer <token>`. The administrator token comes from `UMLAUT_ADMIN_TOKEN`; tokens created on the Account page work too, within their role.
+- **Public reads** of published records (`GET /api/v1/{type}`, `GET /api/v1/{type}/{id}`, `GET /api/v1/{type}/singleton`, `GET /api/v1/{type}/options`) need **no token** and return only the last published `live` copy with hidden role fields removed. Unpublished or trashed records answer `404` to anonymous callers.
+- **Writes and draft reads** need `Authorization: Bearer <token>` — either `UMLAUT_ADMIN_TOKEN` (static full-access token; unset disables static-token REST writes) or a personal API token issued from the **Account** page / `POST /api/v1/auth/token`, which acts within its user's role and permissions.
+- **Hidden fields** are omitted from record responses (reads, writes, publish, restore and revision lists) according to the caller's field rules. Role-protected fields cannot be overwritten by `PUT`: their stored values are kept.
+- **Browser sessions:** `POST /api/v1/admin/session` with login and password returns a CSRF token and sets an HttpOnly cookie; mutating session calls send `X-CSRF-Token`. The admin panel uses this session path (it does not use `UMLAUT_ADMIN_TOKEN`).
+- **Token rate limit:** repeated wrong bearer tokens from one client address yield `429` with `Retry-After`. Sign-in and form submissions have their own limits.
 
-## Records
+## Record envelope and writes
 
-| Method and path | Does |
-| --- | --- |
-| `GET /api/v1/{type}?pattern=…` | lists records through a declared access pattern, cursor-paged |
-| `POST /api/v1/{type}` | creates a draft; `201` with `Location` |
-| `GET /api/v1/{type}/{id}` | reads a record |
-| `GET /api/v1/{type}/schema` | JSON Schema 2020-12 of the type's data |
-| `PUT /api/v1/{type}/{id}` | replaces the draft's fields |
-| `DELETE /api/v1/{type}/{id}` | deletes; `204` |
-| `POST /api/v1/{type}/{id}/publish` | publishes the draft |
-| `POST /api/v1/{type}/{id}/unpublish` | hides the record |
-| `POST /api/v1/{type}/{id}/discard` | drops the draft |
-| `GET /api/v1/{type}/{id}/revisions` | lists revisions |
-| `POST /api/v1/{type}/{id}/revisions/{seq}/restore` | restores a revision |
-| `GET /api/v1/{type}/options` | picker choices for relations |
+A record JSON response looks like (verified against a running server):
 
-Singletons have `GET /api/v1/{type}/singleton`. Users, roles, tokens and the audit log have their own paths under `/api/v1`; see the contract for each.
+```json
+{
+  "id": "bb965d4148a4b83331098377ca865eb5",
+  "type": "articles",
+  "published": false,
+  "data": { "title": "Hello", "stars": 3 }
+}
+```
+
+**Request bodies for `POST` and `PUT` contain the fields directly at the top level — do not wrap them in `"data"`:**
+`POST /api/v1/articles` with body `{"title":"Hello"}` creates `{"id":…,"type":"articles","published":false,"data":{"title":"Hello"}}` (defaults such as `stars` applied when omitted).
+
+- **`POST /api/v1/{type}`** creates a draft and answers `201` with the record JSON and an `ETag` header. It does **not** currently set a `Location` header.
+- **`PUT /api/v1/{type}/{id}`** **replaces the draft's field map in full.** Fields you omit are dropped from the draft (except fields locked by your role's field rules, whose stored values are kept). To change one field safely, read the current draft, modify `data`, and send all its fields back. JSON Merge Patch partial updates are not implemented yet.
+- **`DELETE /api/v1/{type}/{id}`** is **permanent** (`svc.Delete`, answers `204` or `409` if another record references it). It does **not** move the record to Trash. Soft delete, restore and purge (**Trash**) are available in the browser panel only; v1 has no REST trash endpoints.
+
+## Versions and optimistic concurrency (`ETag` / `If-Match`)
+
+Every record response carries an HTTP `ETag` header such as `"3"` — the current draft revision sequence number (the number is in the HTTP header, not a JSON field). Send that value back in `If-Match` on `PUT`, publish, unpublish, discard or translation writes to pin the draft you read:
+
+- If the draft is still at that revision, the write proceeds under the write lock and the response carries a new `ETag`.
+- If someone else saved in the meantime, the server answers **HTTP `412` with nothing changed**. Without `If-Match` a write applies to the current draft unconditionally.
+
+> **Known 412 problem-body quirk:** today `412` responses carry `type: "urn:umlaut:problem:internal-error"` and `title: "Internal error"` even though HTTP status is `412` (a missing entry in the status-to-URN map). Until that is fixed, **match concurrency conflicts on HTTP `status === 412`**, not on problem `type` or `title`. See [API errors](../../reference/api-errors/).
+
+## Lists, access patterns and paging
+
+- A list reads through a declared `pattern` (`GET /api/v1/articles?pattern=by_status&status=draft`). Every collection has the implicit pattern `all` (ordered by ID).
+- A list without `pattern` (when the caller omits it and no default is implied), an undeclared pattern, a parameter not named by the pattern, or free `sort`, `filter[…]` or `q` query parameters are refused with `400` — pass `pattern=all` or a declared pattern explicitly. The public API has **no text search** (`parity` ADR 0052; title search exists in the browser panel and relation pickers, done client-side from option labels/IDs — ADR 0063).
+- Lists are cursor-paged with `limit` and `cursor` query parameters (after `pattern=`). Default page size is 20, max 100 (bounded per collection by `list` in the model). Follow the returned cursor while the response reports another page (`has_next`, ADR 0041; check `contracts/openapi.yaml` for exact response property names).
+- Add `?locale=pl` on single-record reads to get a translation with fallback (`Content-Language` response header names the language actually served). A `?locale=` list omits records unavailable in that language, so a page can have fewer items than `limit` — page with the cursor until the end if you need all of them.
+
+## Other resource groups
+
+- **Translations:** `GET` and `PUT` `/api/v1/{type}/{id}/translations/{locale}` read/write draft overlays; publishing the record publishes all locales together. `mode: document` cannot be written yet.
+- **Preview:** `POST /api/v1/{type}/{id}/preview-token` mints a one-hour signed token (requires read rights and `UMLAUT_PREVIEW_SECRET`); `GET /api/v1/{type}/{id}/preview?token=…` reads the draft with only that token (no login) as public readers see it. See [Build a site with umlaut](../building-a-site/).
+- **Users, roles, tokens and audit:** paths under `/api/v1/users`, `/api/v1/roles`, `/api/v1/tokens` and `/api/v1/audit` (audit requires `users.manage` permission). Exact bodies are in `contracts/openapi.yaml`.
+- **Public forms:** `GET /api/v1/forms/{key}` and `POST /api/v1/forms/{key}/submissions` — served only when forms are configured; see [Forms](../forms/).
 
 ## Conventions
 
-- Timestamps are RFC 3339 in UTC.
-- Every list is cursor-paged. Offset paging is not offered (see [ADR 0021](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0021-api-standards.md)).
-- A list reads through an access pattern (`pattern=`). Each collection has the implicit pattern `all`, in ID order; the content model declares more. A pattern sets the order and names the filter fields, which are query parameters (`?pattern=by_status&status=live`). A list with no pattern, an undeclared one, a field the pattern does not name, or a free `sort`, `filter[…]` or `q` is refused with `400` (see [ADR 0052](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0052-declared-access-patterns.md)).
-- A page holds 20 records by default and at most 100 (`limit`, set per collection in the content model).
-- `400` means an invalid record or query, `401` and `403` are for authentication and permission, and `409` is a conflict.
-- Errors are [RFC 9457 problem details](../../reference/api-errors/).
-
-## Versions
-
-The version is in the path. A breaking change needs a new version, and a deprecated one is announced before it goes (see [ADR 0022](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0022-api-versioning-and-deprecation.md)).
+- Timestamps are RFC 3339 in UTC. IDs are generated hex strings.
+- Error responses use RFC 9457 `application/problem+json`; field validation errors include `errors` entries `{field, message}` (see [API errors](../../reference/api-errors/)).
+- The version is in the path (`/api/v1`). Breaking changes require a new version; deprecations are announced before removal (ADR 0022, response headers signal deprecated routes where configured).

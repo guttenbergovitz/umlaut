@@ -9,15 +9,21 @@ weight: 10
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `--schema` | required | the content model file |
-| `--addr` | set in the command | address to listen on, e.g. `127.0.0.1:3000` |
-| `--db` | none | SQLite file; without it records are in memory |
-| `--accept-schema-change` | off | start even when the model has breaking changes |
+| `--addr` | `127.0.0.1:3000` | address to listen on |
+| `--db` | none | SQLite file; without it (and without `--dynamodb-prefix`) records are in memory |
+| `--accept-schema-change` | off | start even when the model has breaking changes (currently enforced on SQLite `--db` only; see below) |
 | `--forms` | `UMLAUT_FORMS_PATH` | forms definition file; without it there are no forms |
-| `--snapshot-dir` | none | write the public copy to this folder |
-| `--snapshot-s3` | none | write the public copy to this S3 bucket; not with `--snapshot-dir` |
+| `--snapshot-dir` | none | write the public snapshot to this folder (cannot be combined with `--snapshot-s3`) |
+| `--snapshot-s3` | none | write the public snapshot to this S3 bucket; not with `--snapshot-dir` |
 | `--dynamodb-prefix` | none | keep records in DynamoDB tables with this prefix; not with `--db` |
-| `--dynamodb-ensure-tables` | off | create missing DynamoDB tables on start |
-| `--skip-startup-sync` | off | do not rewrite the public copy and slug claims on start |
+| `--dynamodb-ensure-tables` | off | create missing DynamoDB tables on start (for local/dev convenience) |
+| `--skip-startup-sync` | off | skip rewriting public snapshot objects and slug claims on start (used on Lambda) |
+
+> **Schema gate scope:** breaking-change checks (`schema.Diff` against the last applied model) run only with `--db` (SQLite) today. In-memory mode and `--dynamodb-prefix` do not store or compare an applied model baseline; `--accept-schema-change` only bypasses the SQLite gate.
+
+## Lambda runtime behavior
+
+When environment variable `AWS_LAMBDA_FUNCTION_NAME` is set (as on AWS Lambda), `serve` applies a Function URL middleware that restores client IP from the Lambda request context (deleting spoofable `X-Forwarded-For`/`X-Real-Ip` headers) and marks requests as HTTPS so session cookies are `Secure`. On non-Lambda reverse proxies see [Deploying umlaut](../../getting-started/deploying/) for TLS and cookie behavior.
 
 ## Environment variables
 
@@ -51,13 +57,13 @@ weight: 10
 
 Passwords and tokens belong in the environment or a secret store, not in the command line history.
 
-## `umlaut admin reset-password`
+## `umlaut admin reset-password` (SQLite only)
 
-Reads the new password from standard input. See [accounts and roles](../../user-guide/accounts/).
+Reads the new password from standard input: `umlaut admin reset-password --db umlaut.db --login root --password-stdin`. Works only against SQLite `--db` files (not DynamoDB); ends the account's sessions and API tokens. See [accounts and roles](../../user-guide/accounts/).
 
-## `umlaut admin set-email`
+## `umlaut admin set-email` (SQLite only)
 
-Sets an account's address: `umlaut admin set-email --db <file> --login <login> --email <address>`.
+Sets an account's address: `umlaut admin set-email --db <file> --login <login> --email <address>`. Works only with SQLite `--db`; on DynamoDB set the address on the user's page in the admin panel.
 
 ## `umlaut --version`
 

@@ -1,17 +1,17 @@
 ---
 title: "Content model"
-description: "Define collections and fields in YAML."
+description: "Define collections, fields, blocks, relations and access patterns in YAML."
 weight: 10
 aliases:
   - "/guide/content-model/"
 ---
 
-Your content types live in one YAML file. You review it like code, the server checks every record against it, and a change that would break stored data stops the server at start. Define each type once; your build turns the records into pages.
+Your content types live in one YAML file. You review it like code, the server validates every record against it, and on SQLite a breaking change stops the server at start. Define each type once; your external static site generator turns published records into pages.
 
 **Use this when** you want a content model you can read, review and version.
 **Not here** you want to design the model in a browser. The model is a file.
 
-The content model is a YAML file passed with `--schema`. Each collection has a name, its fields and optional flags. The format is fixed by [ADR 0004](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0004-content-types-in-yaml.md); a complete example is in `contracts/content-types.example.yaml`.
+Pass the file with `--schema`. A complete working example is in [`contracts/content-types.example.yaml`](https://github.com/guttenbergovitz/umlaut/blob/main/contracts/content-types.example.yaml); the Docker demo model (`docker/demo/content-types.yaml`) exercises nearly every feature.
 
 ```yaml
 collections:
@@ -38,31 +38,60 @@ collections:
 
 ## Field types
 
-| Type | Holds |
-| --- | --- |
-| `text` | a line of text; `max_length` limits it |
-| `textarea` | several lines of text; `max_length` limits it |
-| `number` | a number |
-| `integer` | a whole number |
-| `email` | one email address; `max_length` limits it |
-| `url` | an absolute `http` or `https` address; `max_length` limits it |
-| `boolean` | yes or no |
-| `select` | one of `options`; with `multiple: true`, a list of distinct ones |
-| `date` | a calendar date |
-| `datetime` | a date and time, in RFC 3339 and UTC |
-| `slug` | a URL name; `max_length` limits it |
-| `relation` | a record of the collection named in `to` (see [relations](../../user-guide/relations/)) |
-| `group` | a set of fields kept together |
-| `blocks` | an ordered list of typed entries |
+Every field type umlaut accepts:
 
-Any field can be `required: true`. A `repeatable: true` field holds a list of values of its type; `max_items` caps
-its length. A relation with `multiple: true` holds a list of records, and `filter` limits the choices (ADR 0024).
+| Type | Holds | Main options |
+| --- | --- | --- |
+| `text` | a line of text | `max_length`, `required` |
+| `textarea` | several lines of text | `max_length`, `required` |
+| `number` | a number | `min`, `max` |
+| `integer` | a whole number | `min`, `max` |
+| `boolean` | yes or no | `default` |
+| `email` | one e-mail address | `max_length` |
+| `url` | an absolute `http` or `https` URL | `max_length` |
+| `select` | one option from `options` (or several with `multiple: true`) | `options` (strings or `{value, label}`), `multiple`, `max_items` |
+| `date` | a calendar date (`YYYY-MM-DD`) | |
+| `datetime` | date and time (RFC 3339, UTC) | |
+| `slug` | a URL slug, unique per type (default locale) | `from` (source text field to auto-generate from), `max_length` |
+| `richtext` | structured rich-text document (paragraphs, headings 2–4, lists, quote, link, images, tables, video and map embeds) | see [rich-text JSON](../../reference/field-types/) and [building a site](../building-a-site/) |
+| `table` | one table value (a single-table rich-text document) | `cells` (`text`, `link`), `header` (`none`/`row`/`column`/`both`), `max_rows`, `max_columns`, `caption` |
+| `video` | one YouTube or Vimeo video `{provider, id, hash?, title, thumbnail}` | |
+| `image` | media library image ID | `multiple` (list of IDs), `max_items`, `accept` |
+| `file` | media library file ID | `multiple`, `max_items`, `accept` |
+| `relation` | a record of collection `to` (record ID) | `multiple` (list of IDs), `filter` (equality filter on target fields, ADR 0024) |
+| `group` | named set of `fields` — one object by default, or a list with `repeatable: true` | `fields`, `repeatable`, `max_items` |
+| `blocks` | ordered list of typed block entries (`"type"` plus that block's fields flat on the object) | `repeatable: true` (**required** for `blocks`), `blocks` (map of block name → `{label, fields}`), `max_items` |
+
+Universal and cross-type options:
+
+- `required: true` marks a field required on write.
+- `repeatable: true` turns most field types into a list (`blocks` always needs it; `group` becomes a list of objects; relations and media fields use `multiple: true` for lists of IDs instead). `max_items` caps list length.
+- `default` fills a new record's omitted value on create (supported on `text`, `textarea`, `number`, `integer`, `email`, `url`, `boolean`, `date`, `datetime` and `select`, top-level non-repeatable). Clearing it in the panel leaves it empty; defaults never touch existing records.
+- Inside a `group` or `blocks` entry you may use scalar types, `select`, `richtext`, `video` and `image`, `file` and `relation` (ADR 0060). A group or block cannot nest another `group` or `blocks`, or hold a `slug`; the key `"type"` is reserved on block entries. See [field types reference](../../reference/field-types/) for limits on nested fields.
+
+## Collection options
+
+| Key | Meaning |
+| --- | --- |
+| `name` | human-readable plural title shown in the sidebar and lists (defaults from the collection key) |
+| `label` | how one record is named in pickers and links: a field name (e.g. `name`) or a pattern like `"{title} — {year}"` using `{field}` placeholders (labelable fields: text-like, number, date, datetime, select) |
+| `icon` | sidebar icon name from the panel's icon set; unknown names are ignored (ADR 0068) |
+| `singleton: true` | at most one record (e.g. site settings); no trash; REST `GET /api/v1/{type}/singleton` |
+| `workflow: approval` | drafts can be published only after someone else with the `approve` right approves the saved revision (ADR 0067; see [admin panel](../../user-guide/admin-panel/)) |
+| `seo: true` | adds optional `seo_title`, `seo_description`, `seo_canonical` and `seo_noindex` fields, folded under **Search engines** in the panel |
+| `taxonomy: true`, `hierarchical: true` | a vocabulary of terms; `hierarchical` adds a `parent` field and refuses loops |
+| `localisation` | `mode` (`shared`, `fields`, `document`), `fallback` and `public_fallback` — see [localisation](../../user-guide/localisation/) |
+| `preview_url` | absolute URL with `{token}` (and optional `{type}`, `{id}`, `{locale}`) opened by **Preview draft** (ADR 0058) |
+| `access_patterns`, `list` | declared list reads and page limits — below |
 
 ## Editor layout
 
-The record editor shows fields in the order the file writes them. `placement: sidebar` on a field moves it
-beside the form, which suits settings such as a date, a category or an author. The fields of `seo: true`
-fold into a **Search engines** section.
+Fields appear in the order written in YAML. Top-level layout options change only the panel — never stored data or the API:
+
+- `label` and `help` set the caption and hint text; `hidden: true` hides a field from the form while keeping its stored value on save.
+- `placement: sidebar` puts a field in the right-hand column beside the form.
+- `tab: Name` places a field on a named editor tab (ADR 0061). Fields without `tab` sit on the first tab; tabs with validation errors show an error count.
+- `section: Name` groups neighbouring fields with the same `section` name into a collapsible box (ADR 0066).
 
 ```yaml
       published_on: {type: date, label: Publication date, placement: sidebar}
@@ -70,28 +99,17 @@ fold into a **Search engines** section.
 
 ## Taxonomies
 
-`taxonomy: true` makes a collection a vocabulary of terms that other records refer to through a `relation`
-field. A term is an ordinary record, so it can have any fields, translations and SEO.
-
-With `hierarchical: true` the terms form a tree. A `parent` field is added by itself, loops are refused, and
-the panel names a term by its path, such as `Sport › News`.
+`taxonomy: true` makes a collection a vocabulary of terms that other records reference with a `relation` field. A term is a normal record with fields, translations and SEO. With `hierarchical: true` terms form a tree (`parent` field added automatically, loops refused), and the panel displays paths like `Sport › News`.
 
 ```yaml
-categories:
-  taxonomy: true
-  hierarchical: true
-  label: name
-  fields:
-    name: {type: text, required: true}
-    cover: {type: image}
-articles:
-  fields:
-    categories: {type: relation, to: categories, multiple: true}
+  categories:
+    taxonomy: true
+    hierarchical: true
+    label: name
+    fields:
+      name: {type: text, required: true}
+      cover: {type: image}
 ```
-
-## Singletons
-
-`singleton: true` gives a collection one record, which the panel edits directly. Use it for site settings.
 
 ## Preview in your site
 
@@ -101,36 +119,37 @@ collections:
     preview_url: "https://site.example/preview?token={token}&type={type}&id={id}&locale={locale}"
 ```
 
-With `UMLAUT_PREVIEW_SECRET` set, **Preview draft** in the panel opens this address with a token valid for
-an hour (ADR 0058). `UMLAUT_PREVIEW_URL` is the fallback for types without one. The address must be absolute,
-must contain `{token}`, and may use `{type}`, `{id}` and `{locale}` outside the host.
+With `UMLAUT_PREVIEW_SECRET` set (at least 32 bytes), **Preview draft** in the panel opens that URL with a token valid for **one hour**. `UMLAUT_PREVIEW_URL` is the fallback for types without `preview_url`. The address must be absolute and contain `{token}`; `{type}`, `{id}` and `{locale}` are allowed in path or query, not in the host.
 
-Your preview route reads the draft from
-`GET /api/v1/{type}/{id}/preview?token=…&locale=…` and renders it. Call it from the server side of the
-site: the API sends no CORS headers. Files that are still drafts are not served to the public, so a new
-picture shows only after it is published.
+Your preview route calls `GET /api/v1/{type}/{id}/preview?token=…&locale=…` **from the server side** (the API sends no CORS headers) and renders the draft with your own components. The preview token is the only credential on that read route; hidden fields are removed. Unpublished media files are not served on public `/media/` URLs, so an unpublishing draft image only shows to editors through authenticated preview routes.
 
 ## Access patterns
 
-A list reads through a pattern, and a pattern is declared in the model (ADR 0052). `access_patterns` gives up to three; each names one or more fields to filter by equality (`equal`) or one field to order by (`sort`, with `direction: asc` or `desc`). The `equal` fields can be any field type except a textarea, group or blocks; `sort` takes a text, number, boolean, select, date, datetime or slug field. A pattern cannot be named `all`, which every collection has already.
+Public and admin list reads go through declared access patterns (ADR 0052), not free `filter` or `sort` parameters.
+
+`access_patterns` declares up to three named patterns per collection (each with `name`, plus `equal: [field, …]` for equality filters and/or `sort: field` with `direction: asc|desc`):
 
 ```yaml
-collections:
-  articles:
-    fields:
-      status: {type: select, options: [draft, live]}
-      published_at: {type: datetime}
     access_patterns:
       - {name: by_status, equal: [status]}
-      - {name: latest, sort: published_at, direction: desc}
+      - {name: latest, sort: publish_on, direction: desc}
     list:
       page_size: 20
       max_page_size: 100
-      show: [status, published_at]
+      show: [status, publish_on]
 ```
 
-A collection with no pattern still lists through `all`. `list` sets the page size (20 by default, at most 100) and the fields shown in a list row. A singleton declares no patterns.
+- `equal` fields can be any scalar type except `textarea`, `group` or `blocks`. `sort` takes `text`, `number`, `integer`, `boolean`, `select`, `date`, `datetime` or `slug`.
+- `list.page_size` defaults to 20 (max allowed is 100; `list.max_page_size` caps what callers may pass as `limit` within that ceiling — see ADR 0052). `list.show` sets columns shown in the panel's list.
+- Every collection also has the implicit `all` pattern (ordered by ID). A pattern cannot be named `all`, and a singleton declares none.
 
 ## Changing the model
 
-A change that would break stored records stops the server at start. Breaking changes include: removing a collection or a field; changing a field's type; a new required field; a tighter length limit or item cap; changing a relation's target, filter or `multiple`; changing `repeatable`; making a collection a singleton; removing a block type; and a new required field inside a group or block. Pass `--accept-schema-change` to start anyway (see [ADR 0010](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0010-schema-change-gate.md)).
+Breaking changes are diffed against the previously applied model at start:
+
+- removing a collection or field; changing a field's type;
+- adding a new required field (at top level or inside a group/block);
+- tightening `max_length` or `max_items`; changing relation `to`, `filter` or `multiple`; changing `repeatable`;
+- turning a collection into a singleton; removing a block type.
+
+**Backend scope today:** this startup schema gate runs only on **SQLite (`--db`)**. It does not run on in-memory mode or on DynamoDB (`--dynamodb-prefix`) today — on DynamoDB `--accept-schema-change` currently has no effect. Extending the gate to DynamoDB is [Proposed ADR 0071](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0071-dynamodb-schema-gate-and-provisioning.md). On SQLite, pass `--accept-schema-change` to start anyway after checking data impact (ADR 0010).

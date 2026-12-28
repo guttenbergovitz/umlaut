@@ -1,8 +1,7 @@
 ---
 title: "Content model"
-description: "26 of 31 done."
+description: "27 of 32 done."
 weight: 10
-stage: "1"
 ---
 
 <!-- Generated from documentation/product/parity.md by scripts/roadmap.sh. Edit the source instead. -->
@@ -24,7 +23,7 @@ stage: "1"
 - [x] Record labels: collection label as a field or {field} pattern, then title, name, ID
 - [x] Reference pickers and list labels over an options route (up to 50 matches, by label or ID)
 - [x] Field labels, help text and editor visibility
-- [ ] Field placement and derived defaults
+- [x] Field defaults and placement via editor tabs and named collapsible sections (v0.41, ADR 0061, ADR 0066)
 - [x] Labels and written field order inside blocks and groups
 - [x] Images, files and relations inside blocks and groups
 - [x] Block editing: add by type, collapse, duplicate and reorder
@@ -34,7 +33,8 @@ stage: "1"
 - [x] Integer, e-mail, URL and multiple-select fields
 - [x] Slug generation from a source field (ASCII words; suffix -2, -3 on collision; explicit slugs kept)
 - [x] Slug uniqueness, enforced by storage
-- [x] Schema change gate for breaking changes
+- [x] Schema change gate for breaking changes on SQLite (ADR 0010)
+- [ ] Schema change gate for breaking changes on DynamoDB (ADR 0010, ADR 0071)
 - [ ] Schema split across several files
 - [ ] Reusable content components
 - [ ] Integration data fields and configuration constants

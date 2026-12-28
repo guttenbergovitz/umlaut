@@ -11,8 +11,10 @@ acceptance criteria before work starts.
 Not planned (ADR 0051, ADR 0052, ADR 0053): GraphQL, full-text search over records and
 translations, arbitrary filtering/sorting of records, PostgreSQL and MariaDB backends, legacy public
 HTML routes (`/{type}/{id}`), complex multi-file data migrators with lease-fenced locks, full-store
-`verify` suites, embedded `bbolt` caching, and niche fields (`location` with geocoding, Mastodon
-oEmbed, complex tables, video embeds). Lists use declared access patterns instead.
+`verify` suites, embedded `bbolt` caching, and geocoding `location` fields without a concrete customer
+requirement (ADR 0053, ADR 0062). Tables in rich text, the `table` field, video and map embeds and the
+`video` field were later brought back in scope by ADR 0062 and ADR 0065 and are delivered below.
+Forms are in scope per ADR 0059. Lists use declared access patterns instead.
 
 ## 1. Content model
 
@@ -32,7 +34,7 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Record labels: collection label as a field or {field} pattern, then title, name, ID
 - [x] Reference pickers and list labels over an options route (up to 50 matches, by label or ID)
 - [x] Field labels, help text and editor visibility
-- [ ] Field placement and derived defaults
+- [x] Field defaults and placement via editor tabs and named collapsible sections (v0.41, ADR 0061, ADR 0066)
 - [x] Labels and written field order inside blocks and groups
 - [x] Images, files and relations inside blocks and groups
 - [x] Block editing: add by type, collapse, duplicate and reorder
@@ -42,7 +44,8 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Integer, e-mail, URL and multiple-select fields
 - [x] Slug generation from a source field (ASCII words; suffix -2, -3 on collision; explicit slugs kept)
 - [x] Slug uniqueness, enforced by storage
-- [x] Schema change gate for breaking changes
+- [x] Schema change gate for breaking changes on SQLite (ADR 0010)
+- [ ] Schema change gate for breaking changes on DynamoDB (ADR 0010, ADR 0071)
 - [ ] Schema split across several files
 - [ ] Reusable content components
 - [ ] Integration data fields and configuration constants
@@ -119,9 +122,9 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Custom roles, created without code changes
 - [x] Permissions per role, per content type: create, read, update, delete, publish (none and all)
 - [x] Own scope: records keep their creator; lists, reads and changes are limited to them
-- [ ] Record-level scope per action: none, own records, all records
+- [ ] Record-level scope per action: none, own records, all records (tracked open work, needs ADR)
 - [x] Field-level permissions: editable, read-only, hidden
-- [ ] Collection-level permissions
+- [ ] Collection-level permissions (clarify scope against per-type grants above)
 - [x] Admin sessions in cookies with CSRF protection
 - [x] Personal API tokens, revocable, stored as hashes (REST checks each route)
 - [x] Argon2id password hashes with parameters stored per hash
@@ -145,10 +148,10 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 - [x] Errors in the problem-detail format (RFC 9457) with field paths
 - [ ] Sane API defaults and RFC 3339 timestamps everywhere
 - [x] Declared access patterns for list reads, replacing free filter and sort (ADR 0052)
-- [ ] Explicit publish contract; partial updates; field visibility rules
+- [ ] JSON Merge Patch partial updates (ADR 0040/0049; `PUT` is full replacement today, `If-Match` publish and field visibility rules exist)
 - [ ] Public content queries with a shared typed interface
 - [ ] Query public content by inverse reference
-- [ ] Lookup by slug
+- [ ] Public lookup by slug: `GET /api/v1/{type}/by-slug/{slug}` (ADR 0038; slug uniqueness and claims exist)
 - [x] Static `llms.txt` and Markdown output generated with the public snapshot
 
 ## 8. Integrations and operations
@@ -175,11 +178,11 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 
 ## 9. Quality
 
-- [x] Shared contract tests for every storage backend in use (memory, SQLite), for records and identity
+- [x] Shared contract tests for every storage backend (memory, SQLite, and DynamoDB against LocalStack — LocalStack suites run outside CI today), for content, identity and forms
 - [x] Race detector in the gate
 - [ ] Shuffled test order in the gate (the task exists; not yet part of `check`)
 - [x] Vulnerability scan in the gate
-- [ ] Browser tests for the main editorial flows
+- [ ] Browser tests for the main editorial flows in CI (partial Playwright specs exist locally, some encoding pre-v0.39 search assumptions)
 - [ ] Fuzzing for parsers and input handling
 
 ## Conditional (ADR 0053 — require a separate ADR before implementation)
@@ -187,6 +190,6 @@ oEmbed, complex tables, video embeds). Lists use declared access patterns instea
 These items are intentionally kept out of the active checklist until a concrete requirement
 triggers their own ADR:
 
-- Webhooks on content events: publish to EventBridge/SQS rather than running a SQL outbox worker loop.
-- Scheduled publication and expiry / scheduled revisions: drive via EventBridge Scheduler rather than a background loop in the editor process.
+- Webhooks on content events: Proposed ADR 0074 keeps config endpoints from ADR 0035, emits only on public-change events and hands off durably to SQS before Lambda returns (owner decision gate tracked open work).
+- Scheduled publication and expiry / scheduled revisions: Proposed ADR 0073 keeps ADR 0046's pinned-revision semantics and replaces the 5 s in-process loop on Lambda with an external EventBridge Scheduler cron + `due_at` query (owner decision gate tracked open work).
 - MCP server and AI assistant draft actions: revisit after rich text, the snapshot contract, and the AWS runtime stabilise.

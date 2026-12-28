@@ -1,6 +1,6 @@
 ---
 title: "Relations"
-description: "Link records to other records with a picker that finds them by ID, and filter the choices."
+description: "Link records to other records with a picker that finds them by title, and filter the choices."
 weight: 30
 aliases:
   - "/guide/relations/"

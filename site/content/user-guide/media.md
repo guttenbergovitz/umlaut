@@ -40,12 +40,14 @@ A change to the focal point or the crop reaches the public image when the image 
 
 ## Where files are served
 
-| URL | What it is |
+| URL (on the running umlaut server) | What it is |
 | --- | --- |
-| `/media/{id}/original.{ext}` | the uploaded file, as stored |
-| `/media/{id}/{preset}.{ext}` | a derivative made from a preset |
+| `/media/{id}/original.{ext}` | the uploaded file, as stored (`Cache-Control: public, max-age=3600`) |
+| `/media/{id}/{preset}.{ext}` | a derivative made from a preset (`Cache-Control: public, max-age=3600`) |
 
-Public URLs answer for published records only. Editors see drafts through the panel.
+**Today these URLs are served by umlaut itself** (even on the AWS Lambda deployment), from local disk or S3 originals with derivatives cached locally. They answer anonymously for **published** media records only; unpublished media answers `404`. Editors see draft previews through authenticated panel routes.
+
+This matters when hosting your public HTML statically: point public image URLs at umlaut's `/media/...` URLs (cached 1 hour, but hitting the CMS) **or** copy media files into your static hosting during your site build, using metadata in `media/<id>.json` / the API (`mime`, `width`, `height`, `alt`, `filename`). Publishing media directly onto public S3/CloudFront is proposed in ADR 0069 — see [Build a site with umlaut](../../developer-guide/building-a-site/) for exact JSON shapes and URL-building helpers.
 
 ## Presets
 

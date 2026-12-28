@@ -2,7 +2,6 @@
 title: "Access and administration"
 description: "18 of 22 done."
 weight: 60
-stage: "1"
 ---
 
 <!-- Generated from documentation/product/parity.md by scripts/roadmap.sh. Edit the source instead. -->
@@ -13,9 +12,9 @@ stage: "1"
 - [x] Custom roles, created without code changes
 - [x] Permissions per role, per content type: create, read, update, delete, publish (none and all)
 - [x] Own scope: records keep their creator; lists, reads and changes are limited to them
-- [ ] Record-level scope per action: none, own records, all records
+- [ ] Record-level scope per action: none, own records, all records (tracked open work, needs ADR)
 - [x] Field-level permissions: editable, read-only, hidden
-- [ ] Collection-level permissions
+- [ ] Collection-level permissions (clarify scope against per-type grants above)
 - [x] Admin sessions in cookies with CSRF protection
 - [x] Personal API tokens, revocable, stored as hashes (REST checks each route)
 - [x] Argon2id password hashes with parameters stored per hash

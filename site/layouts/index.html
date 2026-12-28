@@ -6,35 +6,38 @@
       <p class="eyebrow">Headless CMS · Go · SQLite or AWS · pre-1.0</p>
       {{ partial "signet.html" . }}
       <h1>Many small sites, no server on the public path.</h1>
-      <p class="docs-lead">Most small sites need content that editors can change, a way to publish it, and pages that stay up without anyone patching a plugin at 3am. umlaut gives you that: define content in YAML, edit it in an admin panel, and publish a static copy that is cheap to serve.</p>
+      <p class="docs-lead">You model content in a reviewed YAML file. Editors build pages in blocks and sections, ask for approval, and publish. Your static site generator (Astro, Hugo, Eleventy, or any other) turns published output into HTML and serves it from a CDN. Visitors read static files, not your CMS.</p>
       <p class="ui-cluster u-gap-small">
         <a class="button button-primary" href="{{ "getting-started/introduction/" | relURL }}">Why umlaut</a>
         <a class="button button-secondary" href="{{ "getting-started/is-it-for-you/" | relURL }}">Is it for you?</a>
         <a class="button button-secondary" href="{{ "getting-started/quick-start/" | relURL }}">Quick start</a>
-        <a class="button button-secondary" href="{{ "roadmap/" | relURL }}">Roadmap</a>
+        <a class="button button-secondary" href="{{ "developer-guide/building-a-site/" | relURL }}">Build a site</a>
       </p>
 
       <h2>Why it is built this way</h2>
       <div class="docs-card-grid docs-card-grid--two">
-        <div class="docs-card"><h3>Cheap to serve</h3><p>The public site is files. Editing needs a server only while someone edits. The AWS design uses pay-per-request storage. The bill is not measured yet.</p></div>
-        <div class="docs-card"><h3>Simple to deploy</h3><p>One Go binary. SQLite in a single file on your own server. On AWS, the same binary with DynamoDB and S3, which is in progress.</p></div>
-        <div class="docs-card"><h3>Content as a reviewed file</h3><p>The content model is YAML, reviewed and versioned like code. Breaking changes stop the server at start.</p></div>
-        <div class="docs-card"><h3>Pairs with static site generators</h3><p>Build pages with Hugo, Eleventy, Astro or any tool that reads files. <code>examples/static-site</code> shows the shape.</p></div>
+        <div class="docs-card"><h3>Static public plane</h3><p>Publishing writes JSON and Markdown snapshot objects to a directory or S3 bucket. Your generator builds HTML from them, or reads the REST API during its CI build. Real AWS bills and latency are not measured yet.</p></div>
+        <div class="docs-card"><h3>One binary locally, serverless on AWS</h3><p>One Go binary with SQLite in a single file locally. On AWS, the same binary targets DynamoDB, S3 and Lambda — tested against LocalStack and verified against shared contract suites; never yet deployed to a real AWS account.</p></div>
+        <div class="docs-card"><h3>Content model as a reviewed file</h3><p>Collections and fields live in YAML, reviewed like code. On SQLite, breaking schema changes stop the server at start unless explicitly accepted.</p></div>
+        <div class="docs-card"><h3>Honest boundaries</h3><p>umlaut owns the model, the panel, permissions, media library and published data contract. Your framework project owns components, CSS, URL structure, builds and hosting of HTML.</p></div>
       </div>
 
       <h2>What it does</h2>
       <div class="docs-card-grid docs-card-grid--two">
-        <a class="docs-card" href="{{ "developer-guide/content-model/" | relURL }}"><h3>Content model in YAML</h3><p>Collections, typed fields, repeatable fields, typed blocks, relations, singletons. Checked strictly on every write.</p><span class="docs-card__cta">Read →</span></a>
-        <a class="docs-card" href="{{ "user-guide/admin-panel/" | relURL }}"><h3>Admin panel</h3><p>Lists through declared access patterns, bulk actions, drafts, publish, unpublish and revisions with restore.</p><span class="docs-card__cta">Read →</span></a>
-        <a class="docs-card" href="{{ "developer-guide/api/" | relURL }}"><h3>REST API</h3><p>Versioned under <code>/api/v1</code>, described by an OpenAPI 3.1 contract. Errors are RFC 9457 problem details.</p><span class="docs-card__cta">Read →</span></a>
-        <a class="docs-card" href="{{ "user-guide/media/" | relURL }}"><h3>Media</h3><p>Uploads with focal point and a non-destructive crop. Derivatives come from named presets at stable URLs.</p><span class="docs-card__cta">Read →</span></a>
-        <a class="docs-card" href="{{ "user-guide/accounts/" | relURL }}"><h3>Accounts and roles</h3><p>Roles grant actions per type, with own or all scope. Field rules hide or lock fields. API tokens and an audit log.</p><span class="docs-card__cta">Read →</span></a>
-        <a class="docs-card" href="{{ "user-guide/relations/" | relURL }}"><h3>Relations</h3><p>Records link to other records. The picker finds them by ID and offers the first 50 choices. Deletion is refused while a record is referenced.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "developer-guide/content-model/" | relURL }}"><h3>Content model in YAML</h3><p>Collections, typed fields, single groups and repeatable groups, typed blocks, relations, taxonomies and singletons. Strictly validated on every write.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "user-guide/admin-panel/" | relURL }}"><h3>Page building &amp; editorial workflow</h3><p>Blocks added by type, folded, duplicated and reordered; tabs and named sections; drafts separate from live; revisions with diff and restore; conflict-checked saves; approval before publication.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "user-guide/localisation/" | relURL }}"><h3>Localisation</h3><p>Locales and fallback chains in the model, per-type translation policy, translations edited in the panel and over the API, published together with the record.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "developer-guide/building-a-site/" | relURL }}"><h3>Handoff to your static site</h3><p>Published snapshots in a directory or S3, or REST reads during build. Preview drafts inside your own site with signed one-hour URLs.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "user-guide/media/" | relURL }}"><h3>Media library</h3><p>Uploads with focal point and non-destructive crop, preset derivatives, inline upload from a record. Served by umlaut today; publishing media onto public S3 is proposed.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "user-guide/accounts/" | relURL }}"><h3>Accounts, roles and security</h3><p>Built-in and custom roles, per-type scopes, field-level rules, Argon2id passwords, TOTP, OpenID Connect SSO, personal API tokens and an audit log.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "user-guide/relations/" | relURL }}"><h3>Relations &amp; find by title</h3><p>Records link to other records; pickers, lists and the command palette find records by any part of their title. Deletion is refused while a record is referenced.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "developer-guide/forms/" | relURL }}"><h3>Public forms</h3><p>Forms declared in YAML, validated with the content validator, rate-limited and protected by a honeypot, with an inbox, CSV export and e-mail notification.</p><span class="docs-card__cta">Read →</span></a>
       </div>
 
       <h2>A content model and a request</h2>
       <pre><code>collections:
   articles:
+    name: Articles
     fields:
       title:
         type: text
@@ -44,30 +47,29 @@
         type: relation
         to: authors</code></pre>
       <pre><code>curl -X POST localhost:3000/api/v1/articles \
-  -H "Authorization: Bearer $UMLAUT_ADMIN_TOKEN" \
-  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $UMLAUT_ADMIN_TOKEN" -H 'Content-Type: application/json' \
   -d '{"title":"Hello"}'</code></pre>
 
       <h2>Standards it follows</h2>
       <ul>
-        <li><strong>OpenAPI 3.1</strong> contract, checked by tests against every route and response.</li>
-        <li><strong>RFC 9457</strong> problem details for errors, with the field path of each failure.</li>
-        <li><strong>RFC 3339</strong> timestamps in UTC; cursor paging for every list.</li>
-        <li><strong>Argon2id</strong> password hashing and bearer tokens shown once.</li>
+        <li><strong>OpenAPI 3.1</strong> contract: routes and responses are validated against <code>contracts/openapi.yaml</code> in tests.</li>
+        <li><strong>RFC 9457</strong> problem details for errors (<code>application/problem+json</code>), with per-field messages on validation failures.</li>
+        <li><strong>RFC 3339</strong> timestamps in UTC; cursor paging for lists.</li>
+        <li><strong>Argon2id</strong> password hashes and personal API tokens stored only as hashes.</li>
       </ul>
-      <p>Planned, not built yet: <code>Link</code> paging headers and JSON Merge Patch for partial updates. Records already carry an <code>ETag</code> that <code>If-Match</code> checks, and each type has a JSON Schema route.</p>
+      <p>Updates today are full replacement with <code>PUT</code> (send <code>If-Match</code> to pin a draft revision). JSON Merge Patch partial updates decided in ADR 0040 are not implemented yet. Records carry an <code>ETag</code> and each type has a JSON Schema route.</p>
 
       <h2>Where it stands</h2>
-      <p>{{ with .Site.Data.progress }}{{ .done }} of {{ .total }} features in the parity list are done ({{ .percent }}%).{{ end }}
-      The work is ordered in stages, without dates. The <a href="{{ "roadmap/" | relURL }}">roadmap</a> shows each stage,
-      and the <a href="{{ "roadmap/status/" | relURL }}">status table</a> shows every area.</p>
+      <p>{{ with hugo.Data.progress }}{{ .done }} of {{ .total }} items in the feature checklist are done ({{ .percent }}%).{{ end }}
+      That checklist tracks scope, not the order of work: what comes next — write-safety fixes, change webhooks and scheduled publication, public-plane architecture, and the first real AWS deployment — is set in the
+      <a href="{{ "roadmap/" | relURL }}">roadmap</a>. The <a href="{{ "roadmap/status/" | relURL }}">status table</a> summarises each area.</p>
 
       <h2>Start here</h2>
       <div class="docs-card-grid docs-card-grid--two">
-        <a class="docs-card" href="{{ "getting-started/install/" | relURL }}"><h3>Install</h3><p>Build the binary from source.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "getting-started/quick-start/" | relURL }}"><h3>Quick start</h3><p>Run locally and publish your first record into a static snapshot.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "developer-guide/building-a-site/" | relURL }}"><h3>Build a site with umlaut</h3><p>Snapshot format, JSON shapes of blocks and rich text, media URLs and preview for Astro, Hugo or any SSG.</p><span class="docs-card__cta">Read →</span></a>
+        <a class="docs-card" href="{{ "getting-started/deploying/" | relURL }}"><h3>Deploying umlaut</h3><p>Self-hosting with SQLite and the state of the AWS Lambda/S3 templates.</p><span class="docs-card__cta">Read →</span></a>
         <a class="docs-card" href="{{ "reference/configuration/" | relURL }}"><h3>Configuration</h3><p>Every flag and environment variable.</p><span class="docs-card__cta">Read →</span></a>
-        <a class="docs-card" href="{{ "reference/api-endpoints/" | relURL }}"><h3>API endpoints</h3><p>Every route, its method and purpose.</p><span class="docs-card__cta">Read →</span></a>
-        <a class="docs-card" href="{{ "developer/architecture/" | relURL }}"><h3>Architecture</h3><p>Layers, packages, request paths and the import rules.</p><span class="docs-card__cta">Read →</span></a>
       </div>
     </article>
   </main>
