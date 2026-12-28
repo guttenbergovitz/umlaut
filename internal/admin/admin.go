@@ -310,7 +310,7 @@ func (h *handler) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = h.limiter.Clear(r.Context(), userKey) // an error only leaves the count in place
-	webauth.SetSessionCookie(w, r, started.Token)
+	webauth.SetSessionCookie(w, r, started.Token, h.trusted...)
 	http.Redirect(w, r, "/admin/", http.StatusSeeOther)
 }
 

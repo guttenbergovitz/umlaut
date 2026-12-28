@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"strings"
@@ -212,5 +213,40 @@ func TestAssets_ServeStylesScriptsAndIcon(t *testing.T) {
 	rec := e.do(t, "GET", "/admin/assets/admin.css", nil, nil)
 	if !strings.Contains(rec.Body.String(), "--bg:") {
 		t.Fatal("admin.css lacks the colour tokens")
+	}
+}
+
+func TestSignIn_CookieSecureFlagHonoursConfiguredProxies(t *testing.T) {
+	e := newEnv(t)
+	proxy := netip.MustParseAddr("10.0.0.1")
+	h := admin.New(e.ids, e.svc, []netip.Addr{proxy})
+	for _, tc := range []struct {
+		name    string
+		remote  string
+		wantSec bool
+	}{
+		{"trusted proxy https", "10.0.0.1:7000", true},
+		{"untrusted client spoof", "203.0.113.30:7000", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequestWithContext(t.Context(), "POST", "/admin/login", strings.NewReader(url.Values{"login": {"root"}, "password": {password}}.Encode()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req.RemoteAddr = tc.remote
+			req.Header.Set("X-Forwarded-Proto", "https")
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != http.StatusSeeOther {
+				t.Fatalf("sign in = %d, want 303 (%s)", rec.Code, rec.Body.String())
+			}
+			var c *http.Cookie
+			for _, got := range rec.Result().Cookies() {
+				if got.Name == webauth.SessionCookie {
+					c = got
+				}
+			}
+			if c == nil || c.Secure != tc.wantSec {
+				t.Fatalf("session cookie = %+v, want Secure=%v", c, tc.wantSec)
+			}
+		})
 	}
 }

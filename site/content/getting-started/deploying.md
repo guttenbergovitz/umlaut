@@ -30,8 +30,8 @@ bin/umlaut serve \
 
 ### HTTPS, cookies and proxies — read before going live
 
-- Session cookies are `HttpOnly` and `SameSite=Strict`. **`Secure` is currently set only when umlaut itself terminates TLS** (`r.TLS != nil`). Behind an nginx or Caddy reverse proxy that terminates HTTPS and forwards over plain HTTP, cookies would lack `Secure` today. Until that fix lands, use TLS pass-through to umlaut or give umlaut the TLS certificate directly (`serve` currently serves plain HTTP, so terminate TLS directly only via a proxy that passes HTTPS through at TCP level, such as SNI routing).
-- Set `UMLAUT_TRUSTED_PROXIES` to your proxy's IP addresses so sign-in and form rate limits count the visitor's real address rather than the proxy's address.
+- Session cookies are `HttpOnly`, `SameSite=Strict` and `Secure` when umlaut receives the request over TLS directly **or** from an address in `UMLAUT_TRUSTED_PROXIES` that forwards `X-Forwarded-Proto: https` (the rightmost entry in the header). `X-Forwarded-Proto` from any address **not** listed in `UMLAUT_TRUSTED_PROXIES` is ignored.
+- Behind an nginx, Caddy or load-balancer HTTPS proxy: set `UMLAUT_TRUSTED_PROXIES` to your proxy's IP addresses and configure the proxy to pass `X-Forwarded-Proto https` (and `X-Forwarded-For`). Then sign-in and form rate limits count the visitor's real address rather than the proxy's address, and cookies are marked `Secure` on HTTPS requests. Always run the proxy with HTTPS redirection so browsers send cookies over TLS.
 
 ### Schema changes, backups and admin CLI on SQLite
 

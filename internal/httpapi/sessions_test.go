@@ -1,11 +1,14 @@
 package httpapi
 
 import (
-	"github.com/guttenbergovitz/umlaut/internal/webauth"
+	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
+
+	"github.com/guttenbergovitz/umlaut/internal/webauth"
 )
 
 // doSession sends a request with the session cookie and an optional CSRF header.
@@ -110,5 +113,41 @@ func TestSessions_SignInFailuresShareTheRateLimit(t *testing.T) {
 	}
 	if rec := do(t, h, "POST", "/api/v1/admin/session", `{"login":"root","password":"`+accessPassword+`"}`, ""); rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("locked session start = %d, want 429", rec.Code)
+	}
+}
+
+func TestSessions_CookieSecureFlagHonoursConfiguredProxies(t *testing.T) {
+	proxy := netip.MustParseAddr("10.0.0.1")
+	cases := []struct {
+		name    string
+		remote  string
+		proto   string
+		wantSec bool
+	}{
+		{"trusted proxy https", "10.0.0.1:9000", "https", true},
+		{"untrusted client spoof", "203.0.113.20:9000", "https", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h, _, _ := newAccessServerWith(t, TrustedProxies(proxy))
+			req := httptest.NewRequestWithContext(context.Background(), "POST", "/api/v1/admin/session", strings.NewReader(`{"login":"root","password":"`+accessPassword+`"}`))
+			req.Header.Set("Content-Type", "application/json")
+			req.RemoteAddr = tc.remote
+			req.Header.Set("X-Forwarded-Proto", tc.proto)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != http.StatusCreated {
+				t.Fatalf("start session = %d, want 201 (%s)", rec.Code, rec.Body.String())
+			}
+			var c *http.Cookie
+			for _, got := range rec.Result().Cookies() {
+				if got.Name == webauth.SessionCookie {
+					c = got
+				}
+			}
+			if c == nil || c.Secure != tc.wantSec {
+				t.Fatalf("session cookie = %+v, want Secure=%v", c, tc.wantSec)
+			}
+		})
 	}
 }

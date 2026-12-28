@@ -34,17 +34,37 @@ func SignInKeys(r *http.Request, trusted []netip.Addr, login string) (ipKey, use
 }
 
 // SetSessionCookie stores the session token. It is HttpOnly and SameSite=Strict, and Secure
-// when the request arrived over TLS.
-func SetSessionCookie(w http.ResponseWriter, r *http.Request, token string) {
+// when the request arrived over TLS directly or from a peer in trusted that forwards an
+// https X-Forwarded-Proto entry. Untrusted X-Forwarded-Proto headers are ignored.
+func SetSessionCookie(w http.ResponseWriter, r *http.Request, token string, trusted ...netip.Addr) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     SessionCookie,
 		Value:    token,
 		Path:     "/",
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
-		Secure:   r.TLS != nil,
+		Secure:   r.TLS != nil || forwardedHTTPS(r, trusted),
 		MaxAge:   int(identity.SessionTTL / time.Second),
 	})
+}
+
+func forwardedHTTPS(r *http.Request, trusted []netip.Addr) bool {
+	if len(trusted) == 0 {
+		return false
+	}
+	peer := r.RemoteAddr
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		peer = host
+	}
+	p, err := netip.ParseAddr(peer)
+	if err != nil || !containsAddr(trusted, p) {
+		return false
+	}
+	raw := strings.Join(r.Header.Values("X-Forwarded-Proto"), ",")
+	if i := strings.LastIndexByte(raw, ','); i >= 0 {
+		raw = raw[i+1:]
+	}
+	return strings.EqualFold(strings.TrimSpace(raw), "https")
 }
 
 // ClearSessionCookie removes the session cookie.

@@ -13,7 +13,7 @@ Several people edit, but not all of them should publish, or see every field. Thi
 
 ## Users and sessions
 
-Users sign in to the panel with a login and password. Sessions carry a CSRF token; every form checks it. Repeated failed sign-ins are rate limited per client address. Behind a proxy, list its addresses in `UMLAUT_TRUSTED_PROXIES` so the forwarded client address counts.
+Users sign in to the panel with a login and password. Sessions use an HttpOnly, SameSite=Strict cookie (marked `Secure` on TLS, or on HTTPS requests forwarded by proxies listed in `UMLAUT_TRUSTED_PROXIES`) and carry a CSRF token; every form checks it. Repeated failed sign-ins are rate limited per client address. Behind a proxy, list its addresses in `UMLAUT_TRUSTED_PROXIES` so both the forwarded client address and forwarded `https` protocol are trusted.
 
 The first administrator comes from `UMLAUT_ADMIN_USERNAME` and `UMLAUT_ADMIN_PASSWORD`, and is created once.
 
