@@ -28,6 +28,7 @@ templ revisionsBody(v revisionsView) {
 					if v.CanRestore && len(row.Changes) > 0 {
 						<form method="post" action={ templ.SafeURL(v.RestoreAction) } class="restore-form">
 							<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+							<input type="hidden" name="revision" value={ v.Revision }/>
 							<input type="hidden" name="seq" value={ strconv.Itoa(row.Seq) }/>
 							@ui.Button(ui.ButtonProps{Label: "Restore", Variant: ui.ButtonSecondary, Submit: true})
 						</form>

@@ -203,11 +203,13 @@ templ publicationForms(v editorView) {
 	if v.CanPublish {
 		<form id={ v.formID("publish-form") } method="post" action={ templ.SafeURL(v.PublishAction) } class="publish-form">
 			<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+			<input type="hidden" name="revision" value={ v.Revision }/>
 		</form>
 	}
 	if v.Republish != "" {
 		<form id={ v.formID("republish-form") } method="post" action={ templ.SafeURL(v.Republish) } class="publish-form">
 			<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+			<input type="hidden" name="revision" value={ v.Revision }/>
 		</form>
 	}
 	if v.Review != nil {
@@ -219,6 +221,7 @@ templ publicationForms(v editorView) {
 	if v.CanDiscard {
 		<form id={ v.formID("discard-form") } method="post" action={ templ.SafeURL(v.DiscardAction) } class="discard-form">
 			<input type="hidden" name="csrf_token" value={ v.CSRF }/>
+			<input type="hidden" name="revision" value={ v.Revision }/>
 		</form>
 	}
 	if v.CanDelete {
