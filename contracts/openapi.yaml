@@ -208,7 +208,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ValidationError'
         '412':
-          description: The draft changed since the revision in If-Match. Nothing was written.
+          description: The draft changed since the revision in If-Match. Nothing was written. Problem type is urn:umlaut:problem:precondition-failed.
           content:
             application/problem+json:
               schema:
@@ -303,7 +303,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Record'
         '412':
-          description: The draft changed since the revision in If-Match. Nothing was written.
+          description: The draft changed since the revision in If-Match. Nothing was written. Problem type is urn:umlaut:problem:precondition-failed.
           content:
             application/problem+json:
               schema:
@@ -397,7 +397,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '412':
-          description: The draft changed since the revision in If-Match. Nothing was written.
+          description: The draft changed since the revision in If-Match. Nothing was written. Problem type is urn:umlaut:problem:precondition-failed.
           content:
             application/problem+json:
               schema:
@@ -421,7 +421,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Record'
         '412':
-          description: The draft changed since the revision in If-Match. Nothing was written.
+          description: The draft changed since the revision in If-Match. Nothing was written. Problem type is urn:umlaut:problem:precondition-failed.
           content:
             application/problem+json:
               schema:
@@ -451,7 +451,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Record'
         '412':
-          description: The draft changed since the revision in If-Match. Nothing was written.
+          description: The draft changed since the revision in If-Match. Nothing was written. Problem type is urn:umlaut:problem:precondition-failed.
           content:
             application/problem+json:
               schema:
@@ -510,7 +510,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Record'
         '412':
-          description: The draft changed since the revision in If-Match. Nothing was written.
+          description: The draft changed since the revision in If-Match. Nothing was written. Problem type is urn:umlaut:problem:precondition-failed.
           content:
             application/problem+json:
               schema:

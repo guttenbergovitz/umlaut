@@ -45,6 +45,14 @@ Content type: `application/problem+json`. Validation failures stay `400` in v1, 
 (ADR 0021). During the migration window responses also carry the older `error` and `fields`
 members. The OpenAPI document describes them as deprecated.
 
+Stable `type` URNs under `urn:umlaut:problem:`:
+- `invalid-request` (400) and `invalid-query` (400, query pattern/params)
+- `invalid-record` (400, `errors` array of `{field, message}`)
+- `unauthorised` (401), `forbidden` (403), `not-found` (404)
+- `conflict` (409, state conflicts and write lock busy)
+- `precondition-failed` (412, failed `If-Match` check — nothing written)
+- `rate-limited` (429, `Retry-After` header) and `internal-error` (500)
+
 ## Changelog
 
 ### v1 (current)
