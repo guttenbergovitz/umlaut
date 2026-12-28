@@ -70,3 +70,98 @@ jobs:
 
       - name: Fail if generated site files or ADR index were not committed up to date
         run: git diff --exit-code -- documentation/adr/README.md site/content site/data
+
+  localstack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      localstack:
+        image: localstack/localstack:4
+        ports:
+          - 4566:4566
+        env:
+          SERVICES: s3,dynamodb
+          AWS_DEFAULT_REGION: us-east-1
+          # Community S3 and DynamoDB need no account token.
+          LOCALSTACK_AUTH_TOKEN: ""
+    env:
+      UMLAUT_DYNAMODB_ENDPOINT: http://127.0.0.1:4566
+      UMLAUT_S3_ENDPOINT: http://127.0.0.1:4566
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Wait for LocalStack readiness
+        run: |
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:4566/_localstack/health >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "LocalStack did not become ready" >&2
+          exit 1
+
+      - name: Run DynamoDB and S3 suites without silent skips
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/aws-suites.log"
+          go test -race -count=1 -v \
+            ./internal/store/dynamostore/... \
+            ./internal/media/s3store/... \
+            ./internal/snapshot/... \
+            ./examples/static-site/... 2>&1 | tee "$log"
+          if grep -E -- '--- SKIP: (TestDynamo|TestStore_|TestSite_FromPublishToS3|TestSnapshot_S3Sink)' "$log"; then
+            echo "AWS backend suites were skipped despite LocalStack being configured" >&2
+            exit 1
+          fi
+          for want in TestDynamoContract TestDynamoIdentityContract TestStore_PutThenGetReturnsTheBytes TestSite_FromPublishToS3; do
+            grep -Eq -- "--- PASS: ${want}( |\$)" "$log" || { echo "Missing PASS for ${want}" >&2; exit 1; }
+          done
+
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Install Playwright packages and Chromium
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Build server binary
+        run: go build -trimpath -o /tmp/umlaut-e2e ./cmd/umlaut
+
+      - name: Run browser tests against SQLite
+        working-directory: e2e
+        run: npx playwright test --project=chromium
+
+      - name: Upload Playwright report and traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 7

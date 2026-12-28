@@ -178,11 +178,11 @@ Forms are in scope per ADR 0059. Lists use declared access patterns instead.
 
 ## 9. Quality
 
-- [x] Shared contract tests for every storage backend (memory, SQLite, and DynamoDB against LocalStack — LocalStack suites run outside CI today), for content, identity and forms
+- [x] Shared contract tests for every storage backend (memory, SQLite, and DynamoDB against LocalStack in the CI `localstack` job), for content, identity and forms
 - [x] Race detector in the gate
 - [ ] Shuffled test order in the gate (the task exists; not yet part of `check`)
 - [x] Vulnerability scan in the gate
-- [ ] Browser tests for the main editorial flows in CI (partial Playwright specs exist locally, some encoding pre-v0.39 search assumptions)
+- [x] Browser tests for the main editorial flows in CI against SQLite (Playwright `playwright` job: auth, CRUD/publish/trash, title search, relations/drawers, media, concurrent-editor conflict, approval, editor block page with image and relation, translations, 390 px layout)
 - [ ] Fuzzing for parsers and input handling
 
 ## Conditional (ADR 0053 — require a separate ADR before implementation)

@@ -44,9 +44,7 @@ A record JSON response looks like (verified against a running server):
 Every record response carries an HTTP `ETag` header such as `"3"` — the current draft revision sequence number (the number is in the HTTP header, not a JSON field). Send that value back in `If-Match` on `PUT`, publish, unpublish, discard or translation writes to pin the draft you read:
 
 - If the draft is still at that revision, the write proceeds under the write lock and the response carries a new `ETag`.
-- If someone else saved in the meantime, the server answers **HTTP `412` with nothing changed**. Without `If-Match` a write applies to the current draft unconditionally.
-
-> **Known 412 problem-body quirk:** today `412` responses carry `type: "urn:umlaut:problem:internal-error"` and `title: "Internal error"` even though HTTP status is `412` (a missing entry in the status-to-URN map). Until that is fixed, **match concurrency conflicts on HTTP `status === 412`**, not on problem `type` or `title`. See [API errors](../../reference/api-errors/).
+- If someone else saved in the meantime, the server answers **HTTP `412` with `type: "urn:umlaut:problem:precondition-failed"` and nothing changed**. Without `If-Match` a write applies to the current draft unconditionally.
 
 ## Lists, access patterns and paging
 

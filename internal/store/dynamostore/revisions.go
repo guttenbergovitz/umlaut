@@ -237,19 +237,7 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 			return err
 		}
 		table := str(s.table(rec.Type))
-		// The claims are written first, because a claim another record holds must refuse the update before the
-		// record changes. This is not one transaction with the record: if the record write fails, the previous
-		// claims are restored on a best-effort basis.
-		var prev map[string]string
-		if rec.Claims != nil {
-			if prev, err = s.recordClaims(ctx, rec.Type, rec.ID); err != nil {
-				return err
-			}
-			if err = s.SetSlugClaims(ctx, rec.Type, rec.ID, rec.Claims); err != nil {
-				return err
-			}
-		}
-		_, err = s.api.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: []types.TransactWriteItem{
+		txItems := []types.TransactWriteItem{
 			{Put: &types.Put{
 				TableName:                 table,
 				Item:                      it,
@@ -257,14 +245,36 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 				ExpressionAttributeValues: map[string]types.AttributeValue{":was": boolAV(old.Published)},
 			}},
 			{Put: &types.Put{TableName: table, Item: rev, ConditionExpression: str("attribute_not_exists(id)")}},
-		}})
-		if err != nil && rec.Claims != nil {
-			_ = s.SetSlugClaims(ctx, rec.Type, rec.ID, prev)
 		}
-		if transactionFailed(err, 0) {
-			continue
+		putField := map[int]string{}
+		if rec.Claims != nil {
+			var prev map[string]string
+			prev, err = s.recordClaims(ctx, rec.Type, rec.ID)
+			if err != nil {
+				return err
+			}
+			claimItems, claimPutField, claimErr := claimWrites(table, rec.Type, rec.ID, prev, rec.Claims)
+			if claimErr != nil {
+				return claimErr
+			}
+			offset := len(txItems)
+			txItems = append(txItems, claimItems...)
+			for i, field := range claimPutField {
+				putField[offset+i] = field
+			}
 		}
+		if len(txItems) > 100 {
+			return fmt.Errorf("update record %s: too many items for one DynamoDB transaction (%d)", rec.ID, len(txItems))
+		}
+		_, err = s.api.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: txItems})
 		if err != nil {
+			at := failedIndex(err)
+			if f, ok := putField[at]; ok {
+				return &content.SlugClaimedError{Field: f}
+			}
+			if at >= 0 {
+				continue
+			}
 			return fmt.Errorf("update record %s: %w", rec.ID, err)
 		}
 		return s.prune(ctx, rec.Type, rec.ID)

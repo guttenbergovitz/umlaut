@@ -48,11 +48,10 @@ Nested error paths note: clients mapping errors onto nested block form controls 
 | 403 | `forbidden` | authenticated but lacking permission on the type, record or field |
 | 404 | `not-found` | unknown record, unknown collection, unpublished/trashed draft read publicly, or disabled preview |
 | 409 | `conflict` | state conflict: referenced-record delete blocker, singleton already exists, not approved for publish, no published revision to discard, write lock busy (`ErrBusy`) |
+| 412 | `precondition-failed` | failed `If-Match` draft check: someone else saved since the revision you read; nothing was written (ADR 0040) |
 | 429 | `rate-limited` | sign-in or bearer token failure limit, or form submission limit exceeded (`Retry-After` header) |
 | 500 | `internal-error` | unexpected server or storage failure |
 
-### Special case: HTTP `412` (failed `If-Match` precondition)
+### Handling HTTP `412` (`precondition-failed`)
 
-A stale `If-Match` header (optimistic concurrency check, ADR 0040) is refused with **HTTP status `412`** and `Content-Type: application/problem+json`. However, there is currently a bug in the status-to-URN map: that response body carries `"status": 412` together with `"type": "urn:umlaut:problem:internal-error"` and `"title": "Internal error"`.
-
-Until this is fixed, handle `412` by checking the HTTP status code (`response.status === 412`) and showing your concurrency UI ("someone else saved this record — reload or review changes"), rather than matching `type` for `internal-error`. This also applies if any other non-table status above (e.g. a 413/415 raised outside the forms handler) falls back to `internal-error`.
+When `If-Match` fails, match on `type: "urn:umlaut:problem:precondition-failed"` (and `status: 412`), show your concurrency UI ("someone else saved this record — review changes or reload") and re-fetch the current draft to get its fresh `ETag`. Nothing was changed by the refused write.

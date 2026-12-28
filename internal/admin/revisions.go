@@ -17,6 +17,7 @@ import (
 type revisionsView struct {
 	Heading       string
 	CSRF          string
+	Revision      string
 	RestoreAction string
 	Rows          []revisionRow
 	CanRestore    bool
@@ -63,6 +64,7 @@ func (h *handler) revisionsPage(w http.ResponseWriter, r *http.Request) {
 	v := revisionsView{
 		Heading:       "Revisions of " + label(t.coll, rec, t.rules),
 		CSRF:          s.csrf,
+		Revision:      h.draftRevision(ctx, typ, id),
 		RestoreAction: "/admin/" + typ + "/" + id + "/restore",
 		CanRestore:    canRestore,
 		RecordHref:    "/admin/" + typ + "/" + id,
@@ -126,7 +128,11 @@ func (h *handler) restoreRevision(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, typ, errNoRecord)
 		return
 	}
-	_, err = h.data.Update(r.Context(), typ, id, restoreValues(t.rules, rec.Data, rv.Data))
+	_, err = h.data.Update(expectFormRevision(r.Context(), r.PostForm), typ, id, restoreValues(t.rules, rec.Data, rv.Data))
+	if stale(err) {
+		http.Redirect(w, r, "/admin/"+typ+"/"+id+"?held=stale", http.StatusSeeOther)
+		return
+	}
 	var verr *content.ValidationError
 	if errors.As(err, &verr) {
 		h.page(w, r, http.StatusUnprocessableEntity, typ, typ, ui.Alert(ui.AlertProps{Message: "This version no longer fits the content model and cannot be restored."}))

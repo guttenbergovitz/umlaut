@@ -44,6 +44,12 @@ tasks:
     cmds:
       - go test -race -count=1 ./...
 
+  test:e2e:
+    desc: Run Playwright browser tests against a fresh SQLite store and Chromium (installed via playwright install)
+    dir: e2e
+    cmds:
+      - npx playwright test --project=chromium
+
   test:shuffle:
     desc: Run tests in random order to find order dependence; the seed is printed for replay
     cmds:

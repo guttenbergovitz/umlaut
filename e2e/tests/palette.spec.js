@@ -8,13 +8,12 @@ test('the command palette finds a record and never reports itself unavailable', 
   await page.locator('input[name="title"]').fill(title);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/articles\/[^/]+$/);
-  const id = new URL(page.url()).pathname.split('/').pop();
 
   await page.locator('[data-command-open]').first().click();
   const palette = page.locator('#command-palette');
   await expect(palette).toBeVisible();
-  // The palette finds a record by its ID; it does not search record text (ADR 0052).
-  await palette.locator('[data-command-input]').fill(id);
+  // ADR 0063: the palette finds records by part of their title as well as by ID.
+  await palette.locator('[data-command-input]').fill(title.slice(-10));
   await expect(palette.getByText(title)).toBeVisible();
   await expect(palette.getByText('Search unavailable.')).toHaveCount(0);
 });

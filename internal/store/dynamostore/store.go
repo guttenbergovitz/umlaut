@@ -457,44 +457,56 @@ func recordClaimsKey(typ, id string) string {
 	return typ + "\x1f" + id
 }
 
-// SetSlugClaims replaces the claims of one record. A claim is one item keyed by type, field and value; a
-// conditional put takes it only when it is free or already held by this record. The spike is not atomic:
-// a conflict undoes the claims it took in this call, and a failure in between can leave some behind.
+// SetSlugClaims replaces the claims of one record in one DynamoDB transaction: claim items that
+// change, their releases and the summary item either all commit or none do. A claim another record
+// holds returns a SlugClaimedError without changing anything.
 func (s *Store) SetSlugClaims(ctx context.Context, typ, id string, claims map[string]string) error {
 	prev, err := s.recordClaims(ctx, typ, id)
 	if err != nil {
 		return err
 	}
-	// Check every new claim before anything is released, so a refused set changes nothing.
-	for _, field := range slices.Sorted(maps.Keys(claims)) {
-		out, err := s.api.GetItem(ctx, &dynamodb.GetItemInput{
-			TableName: str(s.table(typ)),
-			Key: map[string]types.AttributeValue{
-				"pk": sval("claim"), "id": sval(claimKey(typ, field, claims[field])),
-			},
-		})
-		if err != nil {
-			return fmt.Errorf("check claim %s: %w", field, err)
-		}
-		if out.Item != nil && attrS(out.Item, "rid") != id {
-			return &content.SlugClaimedError{Field: field}
-		}
+	items, putField, err := claimWrites(str(s.table(typ)), typ, id, prev, claims)
+	if err != nil {
+		return err
 	}
-	for field, value := range prev {
-		if claims[field] != value {
-			if err := s.releaseClaim(ctx, typ, id, field, value); err != nil {
-				return err
-			}
+	if _, err := s.api.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: items}); err != nil {
+		if f, ok := putField[failedIndex(err)]; ok {
+			return &content.SlugClaimedError{Field: f}
 		}
+		return fmt.Errorf("set slug claims of %s: %w", id, err)
 	}
-	var taken []string
-	for _, field := range slices.Sorted(maps.Keys(claims)) {
-		value := claims[field]
+	return nil
+}
+
+// claimWrites builds the claim item puts/deletes and summary write for moving a record's claims from
+// prev to next. Item keys within one operation set are distinct, as TransactWriteItems requires.
+// putField maps transaction indices of new/changed claim puts to their field name.
+func claimWrites(table *string, typ, id string, prev, next map[string]string) ([]types.TransactWriteItem, map[int]string, error) {
+	if len(prev)+len(next) > 100 {
+		return nil, nil, fmt.Errorf("too many slug claims for one DynamoDB transaction")
+	}
+	var items []types.TransactWriteItem
+	putField := map[int]string{}
+	for _, field := range slices.Sorted(maps.Keys(prev)) {
+		value := prev[field]
+		if next[field] == value {
+			continue
+		}
+		items = append(items, types.TransactWriteItem{Delete: &types.Delete{
+			TableName:                 table,
+			Key:                       map[string]types.AttributeValue{"pk": sval("claim"), "id": sval(claimKey(typ, field, value))},
+			ConditionExpression:       str("rid = :me"),
+			ExpressionAttributeValues: map[string]types.AttributeValue{":me": sval(id)},
+		}})
+	}
+	for _, field := range slices.Sorted(maps.Keys(next)) {
+		value := next[field]
 		if prev[field] == value {
 			continue
 		}
-		_, err := s.api.PutItem(ctx, &dynamodb.PutItemInput{
-			TableName: str(s.table(typ)),
+		putField[len(items)] = field
+		items = append(items, types.TransactWriteItem{Put: &types.Put{
+			TableName: table,
 			Item: map[string]types.AttributeValue{
 				"pk":  sval("claim"),
 				"id":  sval(claimKey(typ, field, value)),
@@ -502,20 +514,31 @@ func (s *Store) SetSlugClaims(ctx context.Context, typ, id string, claims map[st
 			},
 			ConditionExpression:       str("attribute_not_exists(id) OR rid = :me"),
 			ExpressionAttributeValues: map[string]types.AttributeValue{":me": sval(id)},
-		})
-		var failed *types.ConditionalCheckFailedException
-		if errors.As(err, &failed) {
-			for _, f := range taken {
-				_ = s.releaseClaim(ctx, typ, id, f, claims[f])
-			}
-			return &content.SlugClaimedError{Field: field}
-		}
-		if err != nil {
-			return fmt.Errorf("claim %s: %w", field, err)
-		}
-		taken = append(taken, field)
+		}})
 	}
-	return s.writeRecordClaims(ctx, typ, id, claims)
+	summary, err := summaryWrite(table, typ, id, next)
+	if err != nil {
+		return nil, nil, err
+	}
+	items = append(items, summary)
+	return items, putField, nil
+}
+
+func summaryWrite(table *string, typ, id string, claims map[string]string) (types.TransactWriteItem, error) {
+	key := map[string]types.AttributeValue{"pk": sval("claims"), "id": sval(recordClaimsKey(typ, id))}
+	if len(claims) == 0 {
+		return types.TransactWriteItem{Delete: &types.Delete{TableName: table, Key: key}}, nil
+	}
+	body, err := json.Marshal(claims)
+	if err != nil {
+		return types.TransactWriteItem{}, fmt.Errorf("encode claims of %s: %w", id, err)
+	}
+	return types.TransactWriteItem{Put: &types.Put{
+		TableName: table,
+		Item: map[string]types.AttributeValue{
+			"pk": key["pk"], "id": key["id"], "claims": sval(string(body)),
+		},
+	}}, nil
 }
 
 // releaseClaim deletes one claim, if this record still holds it.
@@ -550,25 +573,6 @@ func (s *Store) recordClaims(ctx context.Context, typ, id string) (map[string]st
 		return nil, fmt.Errorf("decode claims of %s: %w", id, err)
 	}
 	return claims, nil
-}
-
-func (s *Store) writeRecordClaims(ctx context.Context, typ, id string, claims map[string]string) error {
-	body, err := json.Marshal(claims)
-	if err != nil {
-		return fmt.Errorf("encode claims of %s: %w", id, err)
-	}
-	_, err = s.api.PutItem(ctx, &dynamodb.PutItemInput{
-		TableName: str(s.table(typ)),
-		Item: map[string]types.AttributeValue{
-			"pk":     sval("claims"),
-			"id":     sval(recordClaimsKey(typ, id)),
-			"claims": sval(string(body)),
-		},
-	})
-	if err != nil {
-		return fmt.Errorf("write claims of %s: %w", id, err)
-	}
-	return nil
 }
 
 // decode reads a stored item back into a record.

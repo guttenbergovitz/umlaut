@@ -78,9 +78,9 @@ Records go through a repository interface. Without flags they are kept in memory
 (ADR 0007) and `--dynamodb-prefix` selects DynamoDB (`internal/store/dynamostore`). A record holds its draft
 and its published `live` copy, translations included (ADR 0050, 0056); revisions keep history (ADR 0011).
 
-On DynamoDB content writes take one leased installation-wide write lock item (ADR 0054). Slug claims on
-DynamoDB are written before the record update with best-effort compensation on failure rather than one
-transaction (an open bug tracked in beads). The breaking-change schema gate (`gateModel`) runs on SQLite today only;
+On DynamoDB content writes take one leased installation-wide write lock item (ADR 0054), and slug claim
+changes commit in the same `TransactWriteItems` as the record update (`SetSlugClaims` is one transaction too).
+Slugs are shared across locales and trashed records release their claims. The breaking-change schema gate (`gateModel`) runs on SQLite today only;
 extending it to DynamoDB is proposed in ADR 0071.
 
 Media originals are files under `UMLAUT_MEDIA_PATH` (`originals/`) or in S3 (`UMLAUT_MEDIA_S3_BUCKET`).

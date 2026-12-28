@@ -23,6 +23,8 @@ Sign in at `/admin/login`. The panel lists the collections in the content model.
 
 A record has a draft and a published state. Saving keeps your changes as the draft. Visitors keep seeing the version published last until you publish again. **Publish** makes the draft public; **Unpublish** hides it; **Discard** drops the draft and returns to the published version.
 
+If someone else saves after you opened the record, **Save**, **Publish**, **Unpublish**, **Discard** and **Restore** (from the Revisions page) refuse to apply over their newer draft. On a refused **Save**, what you typed stays in the form and saving again from that form intentionally replaces the newer draft. A refused Publish, Unpublish, Discard or Restore takes you back to the current record with a notice to read it again.
+
 A page built from sections shows one line per section, with its type and first words; select it to open it.
 **Add …** puts a new section of that type at the end. **↑** and **↓** in a section's line move it, open or not.
 **Duplicate** and **Remove** are inside the open section. None of this is stored until you save.
