@@ -9,10 +9,12 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/guttenbergovitz/umlaut/internal/content"
+	"github.com/guttenbergovitz/umlaut/internal/richtext"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
 )
 
@@ -25,6 +27,9 @@ type Sink interface {
 	// List returns the keys that start with prefix, in any order.
 	List(ctx context.Context, prefix string) ([]string, error)
 }
+
+// SnapshotVersion is the integer format version written to manifest.json (ADR 0075).
+const SnapshotVersion = 1
 
 const (
 	indexName   = "index.json"
@@ -67,9 +72,9 @@ func (p *Publisher) Sync(ctx context.Context, typ string, live []content.Record)
 	keep := make(map[string]bool, len(recs)+1)
 	ids := make([]string, 0, len(recs))
 	for _, rec := range recs {
-		body, err := json.Marshal(map[string]any{"id": rec.ID, "type": typ, "data": rec.Data})
+		body, err := p.recordBody(typ, rec, rec.Data, "")
 		if err != nil {
-			return fmt.Errorf("encode %s/%s: %w", typ, rec.ID, err)
+			return err
 		}
 		key := typ + "/" + rec.ID + ".json"
 		if err := p.sink.Put(ctx, key, body); err != nil {
@@ -123,8 +128,9 @@ func (p *Publisher) writeManifest(ctx context.Context) error {
 	}
 	slices.Sort(types)
 	body, err := json.Marshal(map[string]any{
-		"generated_at": p.now().UTC().Format(time.RFC3339),
-		"types":        types,
+		"snapshot_version": SnapshotVersion,
+		"generated_at":     p.now().UTC().Format(time.RFC3339),
+		"types":            types,
 	})
 	if err != nil {
 		return fmt.Errorf("encode manifest: %w", err)
@@ -151,9 +157,9 @@ func (p *Publisher) syncLocales(ctx context.Context, typ string, rec content.Rec
 		if !ok {
 			continue
 		}
-		body, err := json.Marshal(map[string]any{"id": rec.ID, "type": typ, "locale": loc, "data": resolved.Data})
+		body, err := p.recordBody(typ, rec, resolved.Data, loc)
 		if err != nil {
-			return fmt.Errorf("encode %s/%s/%s: %w", typ, loc, rec.ID, err)
+			return err
 		}
 		key := typ + "/" + loc + "/" + rec.ID + ".json"
 		if err := p.sink.Put(ctx, key, body); err != nil {
@@ -204,4 +210,82 @@ func formatMarkdown(typ string, rec content.Record) []byte {
 		fmt.Fprintf(&b, "**%s:** %v\n\n", k, rec.Data[k])
 	}
 	return []byte(b.String())
+}
+
+// recordBody encodes one snapshot JSON object: id, type, data, optional locale and optional html map.
+func (p *Publisher) recordBody(typ string, rec content.Record, data map[string]any, locale string) ([]byte, error) {
+	obj := map[string]any{"id": rec.ID, "type": typ, "data": data}
+	if locale != "" {
+		obj["locale"] = locale
+	}
+	htmlMap := map[string]string{}
+	if p.model != nil {
+		if coll, ok := p.model.Collections[typ]; ok {
+			if err := collectRichTextHTML(coll.Fields, coll.FieldNames(), data, "", htmlMap); err != nil {
+				return nil, fmt.Errorf("render rich text of %s/%s: %w", typ, rec.ID, err)
+			}
+		}
+	}
+	if len(htmlMap) > 0 {
+		obj["html"] = htmlMap
+	}
+	body, err := json.Marshal(obj)
+	if err != nil {
+		return nil, fmt.Errorf("encode %s/%s: %w", typ, rec.ID, err)
+	}
+	return body, nil
+}
+
+func collectRichTextHTML(fields map[string]schema.Field, names []string, data map[string]any, prefix string, out map[string]string) error {
+	for _, name := range names {
+		f, ok := fields[name]
+		if !ok {
+			continue
+		}
+		switch f.Type {
+		case schema.RichText:
+			v, exists := data[name]
+			if !exists || v == nil {
+				continue
+			}
+			rendered, err := richtext.RenderHTML(v)
+			if err != nil {
+				return err
+			}
+			out[prefix+name] = rendered
+		case schema.Group:
+			subFields, subNames := f.Fields, f.FieldNames()
+			if f.Repeatable {
+				list, _ := data[name].([]any)
+				for i, item := range list {
+					if m, ok := item.(map[string]any); ok {
+						if err := collectRichTextHTML(subFields, subNames, m, prefix+name+"."+strconv.Itoa(i)+".", out); err != nil {
+							return err
+						}
+					}
+				}
+			} else if m, ok := data[name].(map[string]any); ok {
+				if err := collectRichTextHTML(subFields, subNames, m, prefix+name+".", out); err != nil {
+					return err
+				}
+			}
+		case schema.Blocks:
+			list, _ := data[name].([]any)
+			for i, item := range list {
+				m, ok := item.(map[string]any)
+				if !ok {
+					continue
+				}
+				kind, _ := m["type"].(string)
+				bdef, exists := f.Blocks[kind]
+				if !exists {
+					continue
+				}
+				if err := collectRichTextHTML(bdef.Fields, bdef.FieldNames(), m, prefix+name+"."+strconv.Itoa(i)+".", out); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
 }

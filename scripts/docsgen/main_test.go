@@ -144,3 +144,23 @@ func TestRenderArchitecture_CopiesOverviewWithoutBeadIDs(t *testing.T) {
 		t.Errorf("architecture page leaks internal bead IDs: %s", beadIDPattern.FindAllString(out, -1))
 	}
 }
+
+func TestRenderSnapshotReference_CopiesReferenceDoc(t *testing.T) {
+	root := repoRoot(t)
+	out, err := renderSnapshotReference(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(out, "---\ntitle: \"Snapshot format\"") {
+		t.Errorf("snapshot reference page missing front matter: %.80s", out)
+	}
+	if strings.Contains(out, "# Snapshot format\n") {
+		t.Error("snapshot reference page should not duplicate H1 rendered by Hugo")
+	}
+	if !strings.Contains(out, "snapshot_version") || !strings.Contains(out, "`html`") {
+		t.Error("snapshot reference page missing snapshot_version or html map description")
+	}
+	if beadIDPattern.MatchString(out) {
+		t.Errorf("snapshot reference page leaks internal bead IDs: %s", beadIDPattern.FindAllString(out, -1))
+	}
+}
