@@ -85,7 +85,7 @@ func (h *handler) startSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.clearFailures(r, userKey)
-	webauth.SetSessionCookie(w, r, started.Token)
+	webauth.SetSessionCookie(w, r, started.Token, h.trusted...)
 	writeJSON(w, http.StatusCreated, map[string]any{"login": started.User.Login, "role": started.User.Role, "csrf_token": started.CSRF})
 }
 

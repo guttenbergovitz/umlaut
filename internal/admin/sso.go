@@ -80,7 +80,7 @@ func (h *handler) ssoCallback(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not start a session", http.StatusInternalServerError)
 		return
 	}
-	webauth.SetSessionCookie(w, r, started.Token)
+	webauth.SetSessionCookie(w, r, started.Token, h.trusted...)
 	http.Redirect(w, r, "/admin/", http.StatusSeeOther)
 }
 

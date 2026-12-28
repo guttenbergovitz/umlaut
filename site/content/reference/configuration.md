@@ -32,7 +32,7 @@ When environment variable `AWS_LAMBDA_FUNCTION_NAME` is set (as on AWS Lambda), 
 | `UMLAUT_ADMIN_USERNAME` | login of the first administrator, created once |
 | `UMLAUT_ADMIN_PASSWORD` | password of the first administrator |
 | `UMLAUT_ADMIN_TOKEN` | bearer token for REST writes; at least 32 characters, or the server refuses to start; without it writes are disabled |
-| `UMLAUT_TRUSTED_PROXIES` | proxy addresses whose forwarded client address is trusted |
+| `UMLAUT_TRUSTED_PROXIES` | proxy addresses whose forwarded client address is trusted for rate limits and whose forwarded `https` protocol marks session cookies `Secure` |
 | `UMLAUT_TOTP_KEY` | base64 key, 32 bytes once decoded, that seals second-factor secrets; without it a second factor cannot be set up |
 | `UMLAUT_PREVIEW_SECRET` | key, at least 32 bytes, that signs draft preview tokens; without it previews are off and the admin shows no preview link |
 | `UMLAUT_PREVIEW_URL` | address drafts open at, for types without `preview_url`; needs the preview secret |
