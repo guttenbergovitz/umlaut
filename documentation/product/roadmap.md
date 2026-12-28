@@ -112,46 +112,45 @@ webhook notification) as a manual publish, and reusing one hook avoids diverging
      `workflow: approval` types and approval is re-checked at run time, so scheduling cannot bypass review.
    - Runs through the same post-commit snapshot update and public-change webhook hook as manual publish.
 
-### Public-plane architecture — Structural fixes for S3 snapshot and AWS runtime (need Accepted ADRs 0069–0072)
+### Public-plane architecture — Structural fixes for S3 snapshot and AWS runtime (ADRs 0069, 0071, 0072 Proposed)
 
-**Blocked until the owner accepts or amends Proposed ADRs 0069–0072 (decision bead `umlaut-6ow`) and
-ADR 0075 (separate decision bead `umlaut-hra`).** Implementation beads have `blocked-by` dependencies
-on those gates so `bd ready` hides them until the ADR status in `documentation/adr/` and
-`documentation/adr/README.md` is `Accepted`. A `Proposed` ADR is a proposal to discuss, never permission
-to write implementation code.
+**Shipped from this section (owner-accepted 2026-12-28):**
+- **ADR 0075 — Snapshot delivery contract and rich-text HTML map (`umlaut-8wq`, `umlaut-hra`):**
+  `contracts/snapshot/` JSON Schemas and golden fixtures verified against real publisher output,
+  `snapshot_version: 1` in `manifest.json`, and the optional `html` map of rich-text field paths to
+  `richtext.RenderHTML` output alongside unchanged `data` (`documentation/reference/snapshot.md`).
+- **ADR 0070 — Incremental snapshot synchronisation (`umlaut-ic8.3`):** publish/unpublish/trash/delete
+  write per-record deltas to S3/disk **outside** the content write lock, update `<type>/index.json` and
+  `manifest.json` with ETag compare-and-swap (no bucket listing), store dirty markers in the same
+  repository transaction, and report `public_copy_pending: true` with HTTP 200 instead of post-commit
+  `ErrPublicCopy` errors. Backlog drains on later publishes, `SyncPublic` and `ReconcilePublic`.
+
+**Still blocked until the owner accepts or amends Proposed ADRs 0069, 0071 and 0072 (decision bead
+`umlaut-6ow`).** Their implementation beads keep `blocked-by` dependencies on that gate so `bd ready`
+hides them until each ADR status is `Accepted`. A `Proposed` ADR is never permission to write code.
 
 Boundary rule (owner decision 2026-12-28): **external frameworks (Astro, Hugo, Eleventy…) own consumer
 HTML templates, CSS, routing and builds.** umlaut owns the published data/media delivery contract and
 does not build consumer themes or page renderers.
 
-1. **ADR 0070 — Incremental snapshot synchronisation (`umlaut-ic8.3`):** stop rewriting every record
-   of a type in S3 on every publish, and move S3 I/O out of the global write lock (which is a 60 s
-   non-renewed lease on DynamoDB under a 30 s Lambda timeout). Adds dirty tracking and reconciliation
-   instead of misleading post-commit `ErrPublicCopy` errors.
-2. **ADR 0069 — Public media on the static snapshot plane (`umlaut-ic8.2`):** publish referenced media
+1. **ADR 0069 — Public media on the static snapshot plane (`umlaut-ic8.2`):** publish referenced media
    variants into public S3 + CloudFront and put resolved public asset URLs in snapshot output, so
    public visitors never hit Lambda `/media/...` and media URLs work on a static host.
-3. **ADR 0071 — DynamoDB schema gate and explicit provisioning (`umlaut-ic8.4`):** ADR 0010 schema gate
+2. **ADR 0071 — DynamoDB schema gate and explicit provisioning (`umlaut-ic8.4`):** ADR 0010 schema gate
    on DynamoDB (today SQLite-only despite `--accept-schema-change`), plus non-HTTP CLI `schema apply` /
    `schema reconcile` for tables/GSIs, slug claims and public copy — replacing "run a local server
    against cloud DynamoDB and Ctrl-C" and Lambda `--skip-startup-sync` drift.
-4. **ADR 0072 — Lambda edge, secrets, OIDC, forms boundary and mail (`umlaut-ic8.5`, plus `umlaut-02c`):**
+3. **ADR 0072 — Lambda edge, secrets, OIDC, forms boundary and mail (`umlaut-ic8.5`, plus `umlaut-02c`):**
    WAF on CloudFront/API Gateway in front of Function URL (noting WAF's fixed monthly cost), origin
    verification so raw Function URL cannot bypass WAF, Secrets Manager, `UMLAUT_OIDC_*` env in template,
    explicit public-forms topology (amends ADR 0051 for forms POSTs only), SES API mail transport and
    removal of post-response reset-mail goroutine (`umlaut-02c`).
-5. **ADR 0075 — Snapshot delivery contract and rich-text HTML map (`umlaut-8wq`, separate gate `umlaut-hra`
-   so it can be accepted independently of ADRs 0069–0072):** JSON Schemas and golden example fixtures in
-   `contracts/snapshot/` asserted against real publisher output, `snapshot_version: 1` in `manifest.json`,
-   and a parallel `html` map on snapshot record objects mapping rich-text field paths to safe
-   `richtext.RenderHTML` output (`data` unchanged). Gives external SSGs both zero-walker HTML for rich text
-   and structured JSON/blocks for their own components. Coordinate `<img>` URLs with ADR 0069 so rendered
-   HTML uses public static media URLs once 0069 lands.
+Follow-up once ADR 0069 lands: wire public media URLs into the snapshot `html` map via
+`richtext.WithMediaURL` so rendered rich text also uses static media URLs.
 
-Recommended implementation order after acceptance: `umlaut-ic8.3` and `umlaut-ic8.2` first (public
-plane correctness and publish scaling), `umlaut-ic8.4` alongside or right after (provisioning needed
-for any real environment), then `umlaut-ic8.5`. Each starts contract/ADR alignment first and is tested
-against LocalStack (CI `localstack` job).
+Recommended implementation order after acceptance: `umlaut-ic8.2` (public media on the snapshot plane),
+`umlaut-ic8.4` alongside or right after (provisioning needed for any real environment), then `umlaut-ic8.5`.
+Each starts contract/ADR alignment first and is tested against LocalStack (CI `localstack` job).
 
 ### Milestone `umlaut-ic8` — First real static site on AWS end to end
 

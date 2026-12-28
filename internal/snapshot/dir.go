@@ -2,12 +2,15 @@ package snapshot
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // DirSink keeps the public copy in a directory, for development and for a host that serves files from disk.
@@ -84,4 +87,97 @@ func (d DirSink) List(_ context.Context, prefix string) ([]string, error) {
 		return nil, nil
 	}
 	return keys, err
+}
+
+var (
+	dirMu      sync.Map // absolute directory path -> *sync.Mutex
+	dirObjVers sync.Map // absolute file path -> last written snapshot version (int64)
+)
+
+func (d DirSink) lockDir() *sync.Mutex {
+	abs, err := filepath.Abs(d.Dir)
+	if err != nil {
+		abs = d.Dir
+	}
+	m, _ := dirMu.LoadOrStore(abs, &sync.Mutex{})
+	return m.(*sync.Mutex)
+}
+
+func (d DirSink) absKey(key string) string {
+	p := filepath.Join(d.Dir, filepath.FromSlash(key))
+	abs, err := filepath.Abs(p)
+	if err != nil {
+		return p
+	}
+	return abs
+}
+
+func fileETag(body []byte) string {
+	sum := sha256.Sum256(body)
+	return hex.EncodeToString(sum[:])
+}
+
+// GetVersioned reads a file and its content hash ETag (ADR 0070).
+func (d DirSink) GetVersioned(_ context.Context, key string) ([]byte, string, int64, error) {
+	if err := checkKey(key); err != nil {
+		return nil, "", 0, err
+	}
+	body, err := os.ReadFile(filepath.Join(d.Dir, filepath.FromSlash(key)))
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, "", 0, ErrObjectNotFound
+		}
+		return nil, "", 0, err
+	}
+	var ver int64
+	if v, ok := dirObjVers.Load(d.absKey(key)); ok {
+		ver, _ = v.(int64)
+	}
+	return body, fileETag(body), ver, nil
+}
+
+// PutVersioned atomically replaces a file only when its content hash matches etag (or the file is absent
+// when etag is "").
+func (d DirSink) PutVersioned(ctx context.Context, key string, body []byte, etag string, version int64) (bool, error) {
+	mu := d.lockDir()
+	mu.Lock()
+	defer mu.Unlock()
+	cur, _, _, err := d.GetVersioned(ctx, key)
+	if err != nil && !errors.Is(err, ErrObjectNotFound) {
+		return false, err
+	}
+	curETag := ""
+	if err == nil {
+		curETag = fileETag(cur)
+	}
+	if (etag == "" && curETag != "") || (etag != "" && etag != curETag) {
+		return false, nil
+	}
+	if err := d.Put(ctx, key, body); err != nil {
+		return false, err
+	}
+	dirObjVers.Store(d.absKey(key), version)
+	return true, nil
+}
+
+// DeleteVersioned removes a file only when its content hash matches etag.
+func (d DirSink) DeleteVersioned(ctx context.Context, key string, etag string) (bool, error) {
+	mu := d.lockDir()
+	mu.Lock()
+	defer mu.Unlock()
+	cur, _, _, err := d.GetVersioned(ctx, key)
+	if errors.Is(err, ErrObjectNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if etag != "" && etag != fileETag(cur) {
+		return false, nil
+	}
+	if err := d.Delete(ctx, key); err != nil {
+		return false, err
+	}
+	dirObjVers.Delete(d.absKey(key))
+	return true, nil
 }

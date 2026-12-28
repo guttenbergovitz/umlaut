@@ -225,10 +225,11 @@ func (h *handler) readView(w http.ResponseWriter, r *http.Request, typ string) (
 }
 
 type recordJSON struct {
-	ID        string         `json:"id"`
-	Type      string         `json:"type"`
-	Published bool           `json:"published"`
-	Data      map[string]any `json:"data"`
+	ID                string         `json:"id"`
+	Type              string         `json:"type"`
+	Published         bool           `json:"published"`
+	PublicCopyPending bool           `json:"public_copy_pending,omitempty"`
+	Data              map[string]any `json:"data"`
 }
 
 type fieldProblem struct {
@@ -592,7 +593,7 @@ func decodeBody(w http.ResponseWriter, r *http.Request, v any) error {
 }
 
 func toJSON(rec content.Record) recordJSON {
-	return recordJSON{ID: rec.ID, Type: rec.Type, Published: rec.Published, Data: rec.Data}
+	return recordJSON{ID: rec.ID, Type: rec.Type, Published: rec.Published, PublicCopyPending: rec.PublicPending, Data: rec.Data}
 }
 
 // writeRecord answers with a record that leaves out the fields the caller's role may not see, on

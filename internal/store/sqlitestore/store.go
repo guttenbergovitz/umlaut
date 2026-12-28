@@ -72,7 +72,7 @@ func Open(path string) (*Store, error) {
 	// One connection serialises access, which SQLite needs for writes and keeps the
 	// proof of concept simple. Raise it with a measurement, not a guess.
 	db.SetMaxOpenConns(1)
-	if _, err := db.ExecContext(context.Background(), schema+";\n"+identitySchema+";\n"+linkSchema+";\n"+tokenSchema+";\n"+roleSchema+";\n"+grantSchema+";\n"+fieldSchema+";\n"+auditSchema+";\n"+sessionSchema+";\n"+totpSchema+";\n"+recoverySchema+";\n"+resetSchema); err != nil {
+	if _, err := db.ExecContext(context.Background(), schema+";\n"+identitySchema+";\n"+linkSchema+";\n"+tokenSchema+";\n"+roleSchema+";\n"+grantSchema+";\n"+fieldSchema+";\n"+auditSchema+";\n"+sessionSchema+";\n"+totpSchema+";\n"+recoverySchema+";\n"+resetSchema+";\n"+publicSyncSchema); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("create schema: %w", err)
 	}
@@ -213,10 +213,16 @@ func (s *Store) insert(ctx context.Context, rec content.Record, singleton bool) 
 	if err := appendRevision(ctx, tx, rec.Type, id, 1, rec.Published, rec.Published, string(data), translations); err != nil {
 		return content.Record{}, err
 	}
+	if rec.PublicSync != nil {
+		if err := putPublicSyncTx(ctx, tx, *rec.PublicSync); err != nil {
+			return content.Record{}, fmt.Errorf("record public sync job: %w", err)
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return content.Record{}, fmt.Errorf("commit insert: %w", err)
 	}
 	rec.ID = id
+	rec.PublicSync = nil
 	return rec, nil
 }
 
@@ -290,6 +296,11 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 	publication := content.Publishes(prev, rec)
 	if err := appendRevision(ctx, tx, rec.Type, rec.ID, last+1, rec.Published, publication, string(data), translations); err != nil {
 		return err
+	}
+	if rec.PublicSync != nil {
+		if err := putPublicSyncTx(ctx, tx, *rec.PublicSync); err != nil {
+			return fmt.Errorf("record public sync job: %w", err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit update: %w", err)

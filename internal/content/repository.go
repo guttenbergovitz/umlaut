@@ -86,6 +86,12 @@ type Record struct {
 	// SlugClaimedError, and then nothing changes. Nil leaves the record's claims as they are. Stored records
 	// never carry Claims.
 	Claims map[string]string
+	// PublicSync, when not nil, records a pending public-copy job in the same transaction as this write
+	// (ADR 0070). Like Claims, it is a write intent and stored records never carry it.
+	PublicSync *PublicSyncJob
+	// PublicPending is set on an API response when the change committed but its public snapshot copy
+	// still awaits confirmation (ADR 0070). It is never persisted.
+	PublicPending bool
 }
 
 // public is the record as a public reader sees it: its live version in place of the draft.
