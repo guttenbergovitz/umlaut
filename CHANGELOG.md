@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.52.0
 
 - **Scheduled publication:** a record can be published and taken down at a set time (UTC), from its Schedule page or
   the API. The draft saved when it was scheduled is the one published; later edits stay a draft.
