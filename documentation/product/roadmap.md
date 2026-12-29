@@ -67,17 +67,16 @@ Take in order, one item per branch from `develop`.
 ### Editor priorities — Change webhooks and scheduled publication (Accepted ADRs 0074 and 0073)
 
 Owner decision on 2026-12-28: **both are real requirements, not "maybe someday" items.** Both ADRs are now
-**Accepted** (`umlaut-8xt` closed by owner direction). Implementation is built and verified locally on
-two stacked Gitflow branches awaiting batch merge/push approval:
+**Accepted** (`umlaut-8xt` closed by owner direction) and **implemented and merged to `develop` and `main`**:
 
-1. **Change-notification webhooks — ADR 0074 (`umlaut-tdt.29` closed; branch `feat/change-webhooks`):**
+1. **Change-notification webhooks — ADR 0074 (`umlaut-tdt.29` closed; landed on `develop`/`main`):**
    built in full: `--webhooks` / `UMLAUT_WEBHOOKS_PATH` YAML config with `contracts/webhooks.schema.json`,
    HMAC `X-Umlaut-Signature` + `X-Umlaut-Delivery` and monotonic `version`, public-transition events only
    (`record.published`, `record.unpublished`, `record.removed`), synchronous SQS `SendMessage` handoff
    before HTTP return on Lambda and separate non-LWA `WorkerFunction` (`worker` binary) with DLQ, bounded
    in-process worker pool locally, and redacted last-100 history at `/admin/webhooks` (`users.manage`).
    Reference: `documentation/reference/webhooks.md`.
-2. **Scheduled publication and expiry — ADR 0073 (`umlaut-tdt.18`; branch `feat/scheduled-publication`, stacked on wave 1):**
+2. **Scheduled publication and expiry — ADR 0073 (`umlaut-tdt.18` closed; landed on `develop`/`main`):**
    built in full: pinned draft revision + `schedule_version` on `Record` and revisions, atomic due index
    (`schedules` table in SQLite, `<prefix>_schedules` table in DynamoDB) updated in the same repository
    transaction (no `Scan`, no per-collection GSI), repository CAS on `schedule_version` so overlapping
@@ -89,7 +88,7 @@ two stacked Gitflow branches awaiting batch merge/push approval:
    `rate(1 minute)` rule to `WorkerFunction` on AWS, 5 s ticker + start-up pass locally, and non-HTTP CLI
    `umlaut worker schedules`. Reference: `documentation/reference/scheduled-publication.md`.
 
-### Public-plane architecture — Structural fixes for S3 snapshot and AWS runtime (ADRs 0069–0072 all built on local branches)
+### Public-plane architecture — Structural fixes for S3 snapshot and AWS runtime (ADRs 0069–0072 all landed on `develop` and `main`)
 
 **Shipped from this section (owner-accepted 2026-12-28):**
 - **ADR 0075 — Snapshot delivery contract and rich-text HTML map (`umlaut-8wq`, `umlaut-hra`):**
@@ -110,22 +109,19 @@ Boundary rule (owner decision 2026-12-28): **external frameworks (Astro, Hugo, E
 HTML templates, CSS, routing and builds.** umlaut owns the published data/media delivery contract and
 does not build consumer themes or page renderers.
 
-- **ADR 0069 — Public media on the static snapshot plane (`umlaut-ic8.2`, BUILT on local branch
-  `feat/snapshot-public-media`):** published media preset WebP variants and originals materialised into
+- **ADR 0069 — Public media on the static snapshot plane (`umlaut-ic8.2` closed, landed on `develop`/`main`):** published media preset WebP variants and originals materialised into
   the public snapshot sink under versioned `media/<id>/<version>/...` keys; optional `assets` map on
   snapshot JSON (contract in `contracts/snapshot/record.schema.json` + golden) and public URLs in rich-text
   `html` via `richtext.WithMediaURL`; only published media resolved, unpublished never public; versioned
   cleanup on full `media` reconcile; `SnapshotPublicUrl` parameter / `UMLAUT_SNAPSHOT_PUBLIC_URL`.
-- **ADR 0071 — DynamoDB schema gate and explicit provisioning (`umlaut-ic8.4`, BUILT on local branch
-  `feat/schema-cli-gate`):** shared `gateModel` over `AppliedModel`/`SaveAppliedModel` on both SQLite and
+- **ADR 0071 — DynamoDB schema gate and explicit provisioning (`umlaut-ic8.4` closed, landed on `develop`/`main`):** shared `gateModel` over `AppliedModel`/`SaveAppliedModel` on both SQLite and
   DynamoDB (baseline item `pk="schema", sk="applied_model"` in `<prefix>_identity`), saved after server
   assembly, with `--accept-schema-change` and `UMLAUT_ACCEPT_SCHEMA_CHANGE` override. Non-HTTP CLI
   `umlaut schema apply` (`EnsureSchema`: missing tables, sequential GSI `UpdateTable` with ACTIVE waits
   and `gk_`/`gs_` key backfill on existing records, gate before baseline save) and `umlaut schema reconcile`
   (`SyncPublic` + `ClaimExisting` under installation write lock). Runtime Lambda IAM has no table management
   permissions (tested); `deploy/README.md` uses CI/release provisioning instead of Ctrl-C.
-- **ADR 0072 — Lambda edge, secrets, OIDC, forms boundary and mail (`umlaut-ic8.5` and `umlaut-02c`, BUILT on
-  local branch `feat/lambda-edge-ses`):** CloudFront distribution (`CachingDisabled` for panel/API,
+- **ADR 0072 — Lambda edge, secrets, OIDC, forms boundary and mail (`umlaut-ic8.5` and `umlaut-02c` closed, landed on `develop`/`main`):** CloudFront distribution (`CachingDisabled` for panel/API,
   `AllViewer` origin request policy) in front of the Function URL with `X-Umlaut-Origin-Secret` header from
   generated Secrets Manager secret (verified constant-time in `behindFunctionURL` middleware; direct
   Function URL calls get 403 and header stripped on success). `WafWebACL` (Scope CLOUDFRONT) with
@@ -142,8 +138,9 @@ does not build consumer themes or page renderers.
   Templates pass `cfn-lint` with pinned `1.64.0` (added to CI `check` job). Real AWS account verification
   (`umlaut-a6m`, `umlaut-jw8`, `umlaut-34n`) still requires owner AWS account + budget consent (`umlaut-ic8.1`).
 
-Remaining order (owner-accepted 2026-12-28): `umlaut-ic8.5` (Lambda edge/WAF, secrets, OIDC, forms
-boundary and SES mail — final wave on `feat/lambda-edge-ses`, closing `umlaut-02c` too).
+All four waves from this section (ADRs 0069, 0071, 0072 and the schema gate work) are now merged on
+`develop` and `main`. Remaining before calling the milestone complete on AWS is first-account deployment
+verification, which requires owner AWS account and budget consent (`umlaut-ic8.1`).
 Each starts contract/ADR alignment first and is tested against LocalStack (CI `localstack` job).
 
 ### Milestone `umlaut-ic8` — First real static site on AWS end to end
