@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.56.2
+
+- Fixed: the AWS template sent the visitor's `Host` header to the Lambda Function URL, which expects its own domain, so
+  the panel could not be expected to open through CloudFront. Not yet checked on a real AWS account.
+
 ## v0.56.1
 
 - Fixed: the permissions page of the built-in roles showed "none" instead of their default rights, and saving it took

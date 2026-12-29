@@ -159,7 +159,9 @@ Accepted by the human owner on 2026-12-28 (`umlaut-6ow` closed). Implementation 
     - `DefaultCacheBehavior` uses managed **CachingDisabled** cache policy (`CachePolicyId:
       4135ea2d-6df8-44a3-9df3-4b5a84be39ad` — dynamic panel/API responses are never cached at the edge),
       `ViewerProtocolPolicy: redirect-to-https`, all HTTP methods allowed (`CachedMethods` GET/HEAD only),
-      and AWS managed **AllViewer** origin request policy (`216adef6-5c7f-47e4-b989-5492eafa07d3`) so
+      and AWS managed **AllViewerExceptHostHeader** origin request policy
+      (`b689b0a8-53d0-40ab-baf2-68738e2966ac`; corrected on 2026-12-29 from AllViewer, because a Function URL
+      expects its own domain in `Host`) so
       cookies, auth headers and query strings reach the server (needed for admin session cookies, API
       bearer tokens and OAuth callbacks).
     - Origin Custom Header `X-Umlaut-Origin-Secret` set to Secrets Manager dynamic reference

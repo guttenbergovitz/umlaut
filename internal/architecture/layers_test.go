@@ -3,7 +3,7 @@ package architecture_test
 import (
 	"os"
 	"path/filepath"
-	"strings"
+	"slices"
 	"testing"
 
 	"github.com/guttenbergovitz/umlaut/internal/architecture"
@@ -11,45 +11,59 @@ import (
 
 const module = "github.com/guttenbergovitz/umlaut/"
 
-func TestViolations_DetectsForbiddenImport(t *testing.T) {
-	root := t.TempDir()
-	write(t, filepath.Join(root, "internal/ui/button.go"), `package ui
-
-import _ "github.com/guttenbergovitz/umlaut/internal/content"
-`)
-	rules := []architecture.Rule{{Dir: "internal/ui", Forbidden: []string{module + "internal/content"}}}
-	got, err := architecture.Violations(root, rules)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1 || !strings.Contains(got[0], "internal/ui/button.go") {
-		t.Fatalf("violations = %v, want one for internal/ui/button.go", got)
-	}
-}
-
-func TestViolations_AllowsAllowedImports(t *testing.T) {
-	root := t.TempDir()
-	write(t, filepath.Join(root, "internal/ui/button.go"), `package ui
-
-import _ "strings"
-`)
-	rules := []architecture.Rule{{Dir: "internal/ui", Forbidden: []string{module + "internal/content"}}}
-	got, err := architecture.Violations(root, rules)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 0 {
-		t.Fatalf("violations = %v, want none", got)
-	}
-}
-
 func TestLayers_RepositoryRulesHold(t *testing.T) {
-	got, err := architecture.Violations("../..", architecture.Layers(module))
+	got, err := architecture.Violations("../..", module, architecture.Layers())
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, v := range got {
 		t.Error(v)
+	}
+	for pkg, allowed := range architecture.Layers() {
+		for _, name := range append([]string{pkg}, allowed...) {
+			if _, err := os.Stat(filepath.Join("..", name)); err != nil {
+				t.Errorf("the rule of %s names a package that does not exist: %s", pkg, name)
+			}
+		}
+	}
+}
+
+// Every package is checked: an import outside its list is reported, also below the package.
+func TestViolations_ReportsAnImportOutsideTheList(t *testing.T) {
+	layers := architecture.Layers()
+	for pkg, allowed := range layers {
+		root := t.TempDir()
+		// admin is imported by no package, so it is forbidden everywhere but in itself.
+		bad := "admin"
+		if pkg == "admin" {
+			bad = "store"
+		}
+		src := "package x\n\nimport (\n\t_ \"strings\"\n\t_ \"" + module + "internal/" + bad + "\"\n\t_ \"" + module + "internal/" + pkg + "/sub\"\n"
+		for _, name := range allowed {
+			src += "\t_ \"" + module + "internal/" + name + "\"\n"
+		}
+		write(t, filepath.Join(root, "internal", pkg, "sub", "x.go"), src+")\n")
+		write(t, filepath.Join(root, "internal", pkg, "x_test.go"), src+")\n")
+		got, err := architecture.Violations(root, module, layers)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"internal/" + pkg + "/sub/x.go: may not import internal/" + bad}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: violations = %v, want %v", pkg, got, want)
+		}
+	}
+}
+
+func TestViolations_ReportsAPackageWithoutARule(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "internal/newcomer/x.go"), "package newcomer\n")
+	got, err := architecture.Violations(root, module, architecture.Layers())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"internal/newcomer: not named in architecture.Layers"}; !slices.Equal(got, want) {
+		t.Fatalf("violations = %v, want %v", got, want)
 	}
 }
 
