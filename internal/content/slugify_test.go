@@ -18,3 +18,24 @@ func TestSlugify(t *testing.T) {
 		}
 	}
 }
+
+func TestCutSlug(t *testing.T) {
+	for _, c := range []struct {
+		slug, suffix string
+		limit        int
+		want         string
+	}{
+		{"one-two-three", "", 0, "one-two-three"},
+		{"one-two-three", "", 13, "one-two-three"},
+		{"one-two-three", "", 12, "one-two"},
+		{"one-two-three", "", 7, "one-two"},
+		{"one-two-three", "", 8, "one-two"},
+		{"one-two-three", "-2", 13, "one-two-2"},
+		{"abcdefgh", "", 5, "abcde"},
+		{"abcdefgh", "-10", 5, "ab-10"},
+	} {
+		if got := cutSlug(c.slug, c.limit, c.suffix); got != c.want {
+			t.Errorf("cutSlug(%q, %d, %q) = %q, want %q", c.slug, c.limit, c.suffix, got, c.want)
+		}
+	}
+}

@@ -137,3 +137,25 @@ document.addEventListener('change', event => {
     part.hidden = part.dataset.menuKind !== event.target.value;
   });
 });
+
+// A form in the related-record drawer uses the same ids as the page behind it, so its labels and
+// messages would point there. Rename them each time the drawer gets a form.
+const drawerContent = document.querySelector('[data-record-drawer-content]');
+if (drawerContent) {
+  new MutationObserver(() => {
+    const renamed = new Map();
+    drawerContent.querySelectorAll('[id]:not([id^="drawer-"])').forEach(element => {
+      renamed.set(element.id, `drawer-${element.id}`);
+      element.id = `drawer-${element.id}`;
+    });
+    for (const name of ['for', 'aria-describedby', 'aria-labelledby', 'aria-controls']) {
+      drawerContent.querySelectorAll(`[${name}]`).forEach(element => {
+        element.setAttribute(name, element.getAttribute(name).split(' ').map(id => renamed.get(id) || id).join(' '));
+      });
+    }
+    drawerContent.querySelectorAll('a[href^="#"]').forEach(link => {
+      const id = renamed.get(link.hash.slice(1));
+      if (id) link.hash = id;
+    });
+  }).observe(drawerContent, { childList: true });
+}

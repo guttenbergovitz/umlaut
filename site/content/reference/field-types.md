@@ -19,7 +19,7 @@ These are the types the schema accepts today. The full description of each optio
 | `select` | one of a fixed list, or several with `multiple` | `options`, `multiple`, `repeatable`, `max_items` |
 | `date` | a calendar date | `required`, `repeatable`, `max_items` |
 | `datetime` | a date and time, RFC 3339 in UTC | `required`, `repeatable`, `max_items` |
-| `slug` | a URL name, unique among the records of its type | `required`, `max_length`, `from` (the text field it is generated from) |
+| `slug` | a URL name, unique among the records of its type | `required`, `max_length`, `from` (the text field it is generated from; a generated slug is cut to `max_length`) |
 | `relation` | a record of another type | `to`, `multiple`, `filter` |
 | `richtext` | formatted text as a validated document | `required` |
 | `table` | one table | `required`, `cells`, `header`, `max_rows`, `max_columns`, `caption` |
