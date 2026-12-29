@@ -76,3 +76,10 @@ Option A. umlaut is before v1.0.0, so this is the cheapest time to make the chan
 - Removing trashed records after a set number of days. It stays a separate item in `parity.md`.
 - Bulk restore and purge.
 - Removing personal data from backups.
+
+## Implementation note (2026-12-29)
+
+- The trash list also needs the read right, because it shows record data. The panel's Trash page does the same.
+- Purging a media record removes its original file as well as its cached variants, as the panel does.
+- A trashed record still counts as using the records it refers to, as before, so that it can be restored whole.
+  Those records can be trashed once it is purged.

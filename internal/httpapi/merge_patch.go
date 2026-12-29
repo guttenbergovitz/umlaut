@@ -69,7 +69,7 @@ func (h *handler) filterProtectedPatch(r *http.Request, typ, id string, rules ma
 	if !hasProtected {
 		return "", nil
 	}
-	stored, err := h.svc.Get(r.Context(), typ, id, false)
+	stored, err := h.stored(r.Context(), typ, id)
 	if err != nil {
 		return "", err
 	}

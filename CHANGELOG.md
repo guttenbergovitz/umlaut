@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Breaking: `DELETE` in the API moves a record to the trash.** It used to erase the record. A script that must erase
+  data now calls `DELETE` and then `POST /api/v1/{type}/{id}/purge`. A singleton is still removed for good (ADR 0078).
+- **Trash in the API:** `GET /api/v1/{type}/trash` lists trashed records and `POST /api/v1/{type}/{id}/restore` brings
+  one back as a draft. The webhook for a published record removed with `DELETE` now has the reason `trashed`.
+- Changed: a trashed record is no longer returned by its ID to signed-in callers.
+- Fixed: a record could be restored from the trash with a slug that another record still had on the public site.
+
 ## v0.54.0
 
 - **Lookup by slug:** `GET /api/v1/{type}/by-slug/{slug}` returns the published record with that slug, without a

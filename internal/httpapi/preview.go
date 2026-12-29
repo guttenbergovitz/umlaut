@@ -34,11 +34,7 @@ func (h *handler) previewToken(w http.ResponseWriter, r *http.Request) {
 	if !h.allowRecord(w, r, typ, id, identity.ActionRead) {
 		return
 	}
-	rec, err := h.svc.Get(r.Context(), typ, id, false)
-	if err == nil && rec.DeletedAt != nil {
-		err = content.ErrNotFound
-	}
-	if err != nil {
+	if _, err := h.stored(r.Context(), typ, id); err != nil {
 		writeServiceError(w, err)
 		return
 	}
@@ -69,10 +65,7 @@ func (h *handler) preview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "preview token is for another record")
 		return
 	}
-	rec, err := h.svc.Get(r.Context(), typ, id, false)
-	if err == nil && rec.DeletedAt != nil {
-		err = content.ErrNotFound
-	}
+	rec, err := h.stored(r.Context(), typ, id)
 	if err != nil {
 		writeServiceError(w, err)
 		return

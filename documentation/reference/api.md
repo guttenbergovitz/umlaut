@@ -69,4 +69,5 @@ Stable `type` URNs under `urn:umlaut:problem:`:
 - Publish, unpublish, restore and discard run under the write lock.
 - Records carry their draft revision as an `ETag`. Update, publish, unpublish, discard and restore accept `If-Match`; a stale revision gets `412` and changes nothing (ADR 0040).
 - Partial updates use `PATCH /{type}/{id}` with `Content-Type: application/merge-patch+json` (RFC 7396: omitted keys kept, `null` removes key, arrays replace whole arrays; ADR 0076). Full-replacement `PUT /{type}/{id}` is deprecated in v1 (`Deprecation` header, removed in `/api/v2` after the ADR 0022 window).
+- Contract 0.3.0 (breaking, ADR 0078): `DELETE /{type}/{id}` moves a record to the trash. `GET /{type}/trash` lists it, `POST /{type}/{id}/restore` brings a record back as a draft and `POST /{type}/{id}/purge` erases it.
 - Deprecation and Sunset headers on routes marked deprecated (ADR 0022). No route is deprecated yet.

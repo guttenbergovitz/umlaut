@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: umlaut content API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Proof-of-concept REST surface (ADR 0002). Reads are public and show published
     records only. Writes and reads that include drafts need the admin bearer token
@@ -146,13 +146,13 @@ paths:
           $ref: '#/components/responses/UnknownType'
   /api/v1/{type}/{id}:
     delete:
-      summary: Delete a record. A record another record refers to through a relation is refused with 409, naming the first blocker.
+      summary: Move a record to the trash (ADR 0078). A record another record refers to through a relation is refused with 409, naming the first blocker. A singleton has no trash and is removed for good.
       parameters:
         - $ref: '#/components/parameters/Type'
         - $ref: '#/components/parameters/Id'
       responses:
         '204':
-          description: Deleted.
+          description: Moved to the trash, or removed for a singleton.
         '401':
           $ref: '#/components/responses/Unauthorised'
         '403':
@@ -787,6 +787,102 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Error'
+
+  /api/v1/{type}/trash:
+    get:
+      summary: Records in the trash, in ID order (ADR 0078). Needs the read and delete rights on the type; an own scope lists only the caller's records.
+      operationId: listTrash
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: '#/components/parameters/Type'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of trashed records. Hidden fields are left out.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Record'
+                        - type: object
+                          required: [deleted_at]
+                          properties:
+                            deleted_at: {type: string, format: date-time}
+                  next_cursor:
+                    description: Pass as cursor to read the next page. Null on the last page.
+                    type: [string, 'null']
+        '400':
+          description: A parameter is invalid. The body lists each problem.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not read or may not delete records of this type.
+        '404':
+          $ref: '#/components/responses/UnknownType'
+
+  /api/v1/{type}/{id}/restore:
+    parameters:
+      - $ref: '#/components/parameters/Type'
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Restore a record from the trash as a draft (ADR 0078). Needs the delete right.
+      operationId: restoreFromTrash
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: The restored draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+        '400':
+          description: Another record has taken a slug of this one. It stays in the trash.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not delete this record.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/{type}/{id}/purge:
+    parameters:
+      - $ref: '#/components/parameters/Type'
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Remove a trashed record and its revisions for good (ADR 0078). Needs the delete right. A media record loses its files too.
+      operationId: purgeRecord
+      security:
+        - adminToken: []
+      responses:
+        '204':
+          description: Removed. This cannot be undone.
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The caller may not delete this record.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /api/v1/{type}/schema:
     get:

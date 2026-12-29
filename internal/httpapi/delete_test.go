@@ -18,6 +18,13 @@ func TestDelete_ReferencedAuthorIsRefusedWithTheBlocker(t *testing.T) {
 	if rec := do(t, h, "DELETE", "/api/v1/articles/"+art, "", token); rec.Code != http.StatusNoContent {
 		t.Fatalf("delete referencing = %d, want 204", rec.Code)
 	}
+	// A trashed record can be restored, so what it refers to stays until it is purged.
+	if rec := do(t, h, "DELETE", "/api/v1/authors/"+au, "", token); rec.Code != http.StatusConflict {
+		t.Fatalf("delete while the trash refers to it = %d, want 409", rec.Code)
+	}
+	if rec := do(t, h, "POST", "/api/v1/articles/"+art+"/purge", "", token); rec.Code != http.StatusNoContent {
+		t.Fatalf("purge = %d, want 204", rec.Code)
+	}
 	if rec := do(t, h, "DELETE", "/api/v1/authors/"+au, "", token); rec.Code != http.StatusNoContent {
 		t.Fatalf("delete after reference gone = %d, want 204", rec.Code)
 	}

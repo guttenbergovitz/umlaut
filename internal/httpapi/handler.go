@@ -2,6 +2,7 @@
 package httpapi
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -88,6 +89,27 @@ type handler struct {
 	trusted    []netip.Addr
 	// previewSecret signs draft preview tokens (ADR 0053); empty disables previews.
 	previewSecret []byte
+	media         MediaPurger
+}
+
+// MediaPurger removes the files a media record leaves behind.
+type MediaPurger interface {
+	Purge(mediaID string) error
+}
+
+// Media removes the files of a media record when the record is purged.
+func Media(m MediaPurger) Option {
+	return func(h *handler) { h.media = m }
+}
+
+// stored returns a record as an editor sees it. One in the trash is not found: only its restore and
+// purge routes name it (ADR 0078).
+func (h *handler) stored(ctx context.Context, typ, id string) (content.Record, error) {
+	rec, err := h.svc.Get(ctx, typ, id, false)
+	if err == nil && rec.DeletedAt != nil {
+		return content.Record{}, content.ErrNotFound
+	}
+	return rec, err
 }
 
 // caller is who sent the request. The zero value is an anonymous public caller.
@@ -368,6 +390,9 @@ func (h *handler) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rec, err := h.svc.Get(r.Context(), r.PathValue("type"), r.PathValue("id"), v.publishedOnly)
+	if err == nil && rec.DeletedAt != nil {
+		err = content.ErrNotFound
+	}
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -480,7 +505,7 @@ func (h *handler) update(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(rules) > 0 {
 		var stored content.Record
-		stored, err = h.svc.Get(r.Context(), r.PathValue("type"), r.PathValue("id"), false)
+		stored, err = h.stored(r.Context(), r.PathValue("type"), r.PathValue("id"))
 		if err != nil {
 			writeServiceError(w, err)
 			return
@@ -560,6 +585,10 @@ type revisionJSON struct {
 
 func (h *handler) revisions(w http.ResponseWriter, r *http.Request) {
 	if !h.allowRecord(w, r, r.PathValue("type"), r.PathValue("id"), identity.ActionRead) {
+		return
+	}
+	if _, err := h.stored(r.Context(), r.PathValue("type"), r.PathValue("id")); err != nil {
+		writeServiceError(w, err)
 		return
 	}
 	revs, err := h.svc.Revisions(r.Context(), r.PathValue("type"), r.PathValue("id"))
@@ -698,6 +727,8 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "not found")
 	case errors.Is(err, content.ErrBusy):
 		writeError(w, http.StatusConflict, content.ErrBusy.Error())
+	case errors.Is(err, content.ErrNotTrashed):
+		writeError(w, http.StatusConflict, content.ErrNotTrashed.Error())
 	case errors.Is(err, content.ErrReferenced):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, content.ErrRevisionMismatch):
