@@ -100,6 +100,9 @@ func fieldDetail(f schema.Field) string {
 	if len(f.Options) > 0 {
 		parts = append(parts, "options: "+strings.Join(f.Options.Values(), ", "))
 	}
+	if f.ReadOnly {
+		parts = append(parts, "read-only in the panel")
+	}
 	if f.From != "" {
 		parts = append(parts, "generated from "+f.From)
 	}

@@ -218,6 +218,7 @@ func (h *handler) newRecordForm(w http.ResponseWriter, r *http.Request) {
 			h.fail(w, r, typ, err)
 			return
 		}
+		rec.Data = copiedData(t.coll, rec.Data)
 		raw = duplicateValues(t.coll, rec)
 		entries = storedEntries(t.coll, t.rules, rec.Data)
 		sourceData = rec.Data
@@ -233,6 +234,23 @@ func (h *handler) newRecordForm(w http.ResponseWriter, r *http.Request) {
 	}
 	v.Relations = rels
 	h.page(w, r, http.StatusOK, typ, typ, editorBody(v))
+}
+
+// copiedData is a record's data for a copy. A read_only field takes its default, as in any new record:
+// its value was not written here and belongs to the source.
+func copiedData(coll schema.Collection, data map[string]any) map[string]any {
+	out, defaults := maps.Clone(data), map[string]any{}
+	coll.ApplyDefaults(defaults)
+	for name, f := range coll.Fields {
+		if !f.ReadOnly {
+			continue
+		}
+		delete(out, name)
+		if v, ok := defaults[name]; ok {
+			out[name] = v
+		}
+	}
+	return out
 }
 
 // duplicateValues is the text of a record's fields for a copy: every field but slugs, which must
