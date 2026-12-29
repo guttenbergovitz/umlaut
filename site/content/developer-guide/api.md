@@ -40,7 +40,19 @@ When a snapshot sink is configured and incremental delivery (`ADR 0070`) cannot 
 - **`POST /api/v1/{type}`** creates a draft and answers `201` with the record JSON and an `ETag` header. It does **not** currently set a `Location` header.
 - **`PATCH /api/v1/{type}/{id}` (recommended)** applies a **JSON Merge Patch** (RFC 7396) with `Content-Type: application/merge-patch+json`: omitted fields are kept, `null` removes a field, nested objects merge recursively, and arrays (including page `blocks` lists) replace the whole array. Protected (`read-only`/`hidden`) fields cannot be changed. Send `If-Match` to pin the draft you read. Merging happens under the service write lock, so two concurrent patches to different fields do not overwrite each other.
 - **`PUT /api/v1/{type}/{id}` is deprecated** in v1: it still **replaces the draft field map in full** (omitted fields are dropped unless protected by role rules), answers with the RFC 9745 `Deprecation` header, and will be removed in `/api/v2` after the ADR 0022 window (at least 6 months from the release that first deprecates it; no fixed `Sunset` date is set yet).
-- **`DELETE /api/v1/{type}/{id}`** is **permanent** (`svc.Delete`, answers `204` or `409` if another record references it). It does **not** move the record to Trash. Soft delete, restore and purge (**Trash**) are available in the browser panel only; v1 has no REST trash endpoints.
+- **`DELETE /api/v1/{type}/{id}`** moves the record to the trash and answers `204`, or `409` when another record refers to it. The record leaves the public site at once, and every other route that names it answers `404`. A singleton has no trash: `DELETE` removes it for good.
+
+## Trash
+
+| Call | Result |
+| --- | --- |
+| `GET /api/v1/{type}/trash` | the trashed records of a type, each with `deleted_at`; paged with `limit` and `cursor` |
+| `POST /api/v1/{type}/{id}/restore` | the record as a draft; `400` when another record has taken its slug |
+| `POST /api/v1/{type}/{id}/purge` | `204`; the record, its revisions and the files of a media record are gone for good |
+
+**To erase data for good, call `DELETE` and then `purge`.** Up to v0.54.0 `DELETE` alone did that.
+
+All of these need the delete right, and the list also needs the read right. Purging a record that is not in the trash is `409`. A trashed record still counts as using the records it refers to, because it can be restored; purge it first when you want to remove both.
 
 ## Scheduled publication and expiry (ADR 0073)
 
