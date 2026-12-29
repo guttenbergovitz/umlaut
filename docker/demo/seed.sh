@@ -12,7 +12,7 @@ fi
 
 # create TYPE JSON stores a published record and prints its id.
 create() {
-  id=$(curl -sf -H "$auth" -H 'Content-Type: application/json' -d "$2" "$url/$1" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+  id=$(curl -sf -H "$auth" -H 'Content-Type: application/json' -d "$2" "$url/$1" | sed -n 's/^{"id":"\([^"]*\)".*/\1/p')
   [ -n "$id" ] || { echo "could not create a record of $1" >&2; exit 1; }
   curl -sf -o /dev/null -X POST -H "$auth" "$url/$1/$id/publish"
   echo "$id"
@@ -35,11 +35,13 @@ spring=$(create articles "{\"title\":\"Spring programme in Łódź\",\"summary\"
 create articles "{\"title\":\"How we work\",\"summary\":\"A short note about the team.\",\"author\":\"$ana\",\"categories\":[\"$news\"],
   \"body\":{\"type\":\"doc\",\"content\":[$(text 'This draft text is here to be edited.')]}}" >/dev/null
 
+visit=$(create ctas '{"title":"Come to the open day","button":"Book a place","address":"https://example.org/book"}')
 create homepage "{\"title\":\"Home\",\"sections\":[
   {\"type\":\"hero\",\"heading\":\"Welcome\"},
   {\"type\":\"prose\",\"body\":{\"type\":\"doc\",\"content\":[$(text 'A page built from sections.')]}},
-  {\"type\":\"featured\",\"heading\":\"Read next\",\"articles\":[\"$spring\"]}]}" >/dev/null
-about=$(create pages '{"title":"About us"}')
+  {\"type\":\"featured\",\"heading\":\"Read next\",\"articles\":[\"$spring\"]},
+  {\"type\":\"shared_cta\",\"item\":\"$visit\"}]}" >/dev/null
+about=$(create pages "{\"title\":\"About us\",\"sections\":[{\"type\":\"shared_cta\",\"item\":\"$visit\"}]}")
 create main_menu "{\"items\":[
   {\"label\":{\"en\":\"About\",\"pl\":\"O nas\"},\"record\":{\"type\":\"pages\",\"id\":\"$about\"},
    \"children\":[{\"record\":{\"type\":\"articles\",\"id\":\"$spring\"}}]},
