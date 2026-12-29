@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.57.0
 
 - **Read-only fields in the model:** `read_only: true` shows a field that nobody can change in the panel, for values
   that an import or another system writes through the API. An older release refuses a model that uses it.
