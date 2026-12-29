@@ -306,8 +306,8 @@ func renderEndpoints(root string) (string, error) {
 		}
 		fmt.Fprintf(&b, "\n## %s\n\n", g.title)
 		if strings.HasPrefix(g.title, "Records,") {
-			b.WriteString("**`DELETE` is permanent here.** Calling `DELETE /api/v1/{type}/{id}` removes the record outright (after refusing if other records reference it). ")
-			b.WriteString("The panel's **Move to trash** and restore/purge flow uses soft delete in the browser panel only; v1 currently has no REST routes for listing, restoring or purging Trash.\n")
+			b.WriteString("**`DELETE` moves a record to the trash**, as **Move to trash** does in the panel. To erase it for good, call `POST /api/v1/{type}/{id}/purge` afterwards. ")
+			b.WriteString("A singleton has no trash: `DELETE` removes it for good.\n")
 		}
 		b.WriteString("\n| Method | Path | Purpose |\n| --- | --- | --- |\n")
 		for _, e := range rows {

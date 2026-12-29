@@ -27,6 +27,9 @@ func (e *SlugClaimedError) Is(target error) bool { return target == ErrSlugClaim
 // ErrNotSingleton is returned when a singleton read names an ordinary type.
 var ErrNotSingleton = errors.New("the type is not a singleton")
 
+// ErrNotTrashed is returned when a purge names a record that is not in the trash (ADR 0078).
+var ErrNotTrashed = errors.New("the record is not in the trash")
+
 // ErrUnknownType is returned when a collection is not in the content model.
 var ErrUnknownType = errors.New("unknown content type")
 

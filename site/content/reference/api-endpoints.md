@@ -12,7 +12,7 @@ Every route below is generated from [`contracts/openapi.yaml`](https://github.co
 
 ## Records, singletons, lists and schemas
 
-**`DELETE` is permanent here.** Calling `DELETE /api/v1/{type}/{id}` removes the record outright (after refusing if other records reference it). The panel's **Move to trash** and restore/purge flow uses soft delete in the browser panel only; v1 currently has no REST routes for listing, restoring or purging Trash.
+**`DELETE` moves a record to the trash**, as **Move to trash** does in the panel. To erase it for good, call `POST /api/v1/{type}/{id}/purge` afterwards. A singleton has no trash: `DELETE` removes it for good.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ Every route below is generated from [`contracts/openapi.yaml`](https://github.co
 | `GET` | `/api/v1/{type}/{id}` | Read one record |
 | `PUT` | `/api/v1/{type}/{id}` | Replace the data of a record |
 | `PATCH` | `/api/v1/{type}/{id}` | Partially update the draft with a JSON Merge Patch (RFC 7396) |
-| `DELETE` | `/api/v1/{type}/{id}` | Delete a record. A record another record refers to through a relation is refused with 409, naming the first blocker. |
+| `DELETE` | `/api/v1/{type}/{id}` | Move a record to the trash. A record another record refers to through a relation is refused with 409, naming the first blocker. A singleton has no trash and is removed for good. |
 
 ## Draft lifecycle, revisions, translations and preview
 
@@ -35,6 +35,8 @@ Every route below is generated from [`contracts/openapi.yaml`](https://github.co
 | `GET` | `/api/v1/{type}/{id}/preview` | Read the draft of this record with a preview token. The token is the only credential. The record is shown as the public reader sees it, with hidden fields left out. Answers 404 unless the server has UMLAUT_PREVIEW_SECRET set. |
 | `POST` | `/api/v1/{type}/{id}/preview-token` | Issue a signed token that lets a separate frontend read the draft of this record for one hour. Needs read rights on the record. Answers 404 unless the server has UMLAUT_PREVIEW_SECRET set. |
 | `POST` | `/api/v1/{type}/{id}/publish` | Publish a record |
+| `POST` | `/api/v1/{type}/{id}/purge` | Remove a trashed record and its revisions for good. Needs the delete right. A media record loses its files too. |
+| `POST` | `/api/v1/{type}/{id}/restore` | Restore a record from the trash as a draft. Needs the delete right. |
 | `GET` | `/api/v1/{type}/{id}/revisions` | List the kept revisions of a record |
 | `POST` | `/api/v1/{type}/{id}/revisions/{seq}/restore` | Restore the data of an earlier revision |
 | `PUT` | `/api/v1/{type}/{id}/schedule` | Schedule publication of the pinned draft and/or expiry |
@@ -80,3 +82,4 @@ Every route below is generated from [`contracts/openapi.yaml`](https://github.co
 | `PUT` | `/api/v1/users/{id}/role` | Change an account's role. |
 | `PUT` | `/api/v1/users/{id}/status` | Enable or disable an account. A disabled account's tokens stop working. The last active administrator cannot be disabled. |
 | `GET` | `/api/v1/{type}/by-slug/{slug}` | The published record with this slug. Drafts and trashed records are 404 for every caller. After a slug change the old slug finds the record until it is published again. |
+| `GET` | `/api/v1/{type}/trash` | Records in the trash, in ID order. Needs the read and delete rights on the type; an own scope lists only the caller's records. |

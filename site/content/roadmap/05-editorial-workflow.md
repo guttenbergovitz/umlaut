@@ -17,7 +17,7 @@ weight: 50
 - [x] Retention limit for revisions that keeps the latest publication
 - [x] Optimistic concurrency: refuse a save over a newer version
 - [x] Approval step before publication
-- [x] Soft delete (trash) with restore
+- [x] Soft delete (trash) with restore, in the panel and the API (ADR 0078)
 - [ ] Retention period for the trash
 - [x] Audit log of who changed what (roles, accounts, grants, field rules, tokens, failed and rate-limited sign-ins; read at GET /api/v1/audit)
 - [x] Signed preview URLs so a separate frontend can show drafts
