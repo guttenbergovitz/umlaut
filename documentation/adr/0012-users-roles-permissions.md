@@ -41,7 +41,7 @@ authors who see only their own records, field rules, and sign-in beyond a shared
 - A custom role without a matrix entry for a content type is denied for that type.
 - Each record stores the ID of the user who created it; `own` compares against it.
 - Content types may declare allowed roles per action in the model. An unknown role name stops
-  the start.
+  the start. *(Never built; replaced by ADR 0080: the model does not name roles.)*
 - Enforcement lives in the application service, so REST, GraphQL and the admin UI agree.
 
 ### Amendment (2026-12-21): reading drafts and built-in defaults

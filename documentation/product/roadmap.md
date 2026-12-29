@@ -186,7 +186,6 @@ These stay out of the active queue until a real content model or customer requir
 - Schema split across files (`parity.md`) — do when real projects show repeated YAML duplication, not before.
 - Media library folders (`qah.15` ADR, `qah.6` follow-up), pictures in table cells (`qah.14`), table
   display for repeatable groups (`qah.18`) — optional polish.
-- Record-level scope per action and collection-level permission model (`umlaut-8wp`, needs ADR).
 - Webhook on a **form submission** (`umlaut-8xo.4`, open P3, distinct from content-change webhooks above):
   waits for a concrete receiver (CRM/chat) and follows ADR 0059 / ADR 0035 signing rules.
 

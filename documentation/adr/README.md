@@ -101,3 +101,4 @@ Routine implementation choices do not need one.
 | 0077 | Navigation menus as one tree in a field | Accepted |
 | 0078 | REST DELETE moves a record to the trash | Accepted |
 | 0079 | Reusable content is a record chosen in a block | Accepted |
+| 0080 | Permissions live only in the role matrix | Accepted |
