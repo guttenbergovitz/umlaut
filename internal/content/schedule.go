@@ -246,14 +246,16 @@ func (s *Service) applyDueOne(ctx context.Context, srepo ScheduleRepository, ent
 		return false, lockErr
 	}
 	rec, err := s.repo.Get(ctx, entry.Type, entry.ID)
-	if errors.Is(err, ErrNotFound) || rec.DeletedAt != nil || rec.Schedule == nil || (rec.Schedule.PublishAt == nil && rec.Schedule.ExpireAt == nil) {
+	gone := errors.Is(err, ErrNotFound)
+	if err != nil && !gone {
+		// The record is unknown, not gone: keep the entry for the next run.
+		unlock()
+		return false, err
+	}
+	if gone || rec.DeletedAt != nil || rec.Schedule == nil || (rec.Schedule.PublishAt == nil && rec.Schedule.ExpireAt == nil) {
 		unlock()
 		_ = srepo.DropScheduleEntry(ctx, entry.Type, entry.ID)
 		return false, nil
-	}
-	if err != nil {
-		unlock()
-		return false, err
 	}
 	if rec.Schedule.Version != entry.Version {
 		unlock()
