@@ -1,5 +1,4 @@
-// Package architecture checks the import rules between layers (ADR 0017). It is used by tests
-// only: each rule names a directory and the import paths its Go files must not use.
+// Package architecture checks the import rules between packages (ADR 0017). It is used by tests only.
 package architecture
 
 import (
@@ -8,32 +7,69 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
 
-// Rule forbids the listed import paths in every non-test Go file under Dir (relative to the root).
-type Rule struct {
-	Dir       string
-	Forbidden []string
+// Layers names, for every package directly under internal/, the other internal packages it may import.
+// A package covers the directories below it. The commands in cmd/ put the parts together and may
+// import all of them.
+func Layers() map[string][]string {
+	return map[string][]string{
+		// Shared helpers: they know nothing of the rest.
+		"architecture": {},
+		"embed":        {},
+		"preview":      {},
+		"richtext":     {"embed"},
+		"smtpmail":     {},
+		"sesmail":      {},
+		// The UI kit does not know the domain.
+		"ui": {},
+		// The domain does not know storage, delivery or presentation.
+		"schema":   {"embed", "richtext"},
+		"content":  {"schema"},
+		"identity": {},
+		// Delivery uses the domain. It does not know storage or presentation.
+		"webauth":  {"identity"},
+		"oidc":     {"identity"},
+		"forms":    {"identity", "schema", "webauth"},
+		"webhook":  {"content"},
+		"snapshot": {"content", "richtext", "schema"},
+		"media":    {"content", "schema", "snapshot"},
+		// Storage implements the interfaces that the domain and delivery declare.
+		"store": {"content", "forms", "identity", "oidc", "schema", "webhook"},
+		// Presentation reaches data through services, never through storage.
+		"httpapi": {"content", "identity", "preview", "schema", "webauth"},
+		"admin": {
+			"content", "embed", "forms", "identity", "media", "oidc", "preview", "richtext", "schema", "ui", "webauth", "webhook",
+		},
+	}
 }
 
-// Violations returns one message per forbidden import found under root. A rule whose directory
-// does not exist yet is skipped.
-func Violations(root string, rules []Rule) ([]string, error) {
+// Violations returns one message for each import that layers does not allow in the non-test Go files
+// under root/internal, and one for each package there that layers does not name. module is the module
+// path with a trailing slash.
+func Violations(root, module string, layers map[string][]string) ([]string, error) {
+	entries, err := os.ReadDir(filepath.Join(root, "internal"))
+	if err != nil {
+		return nil, err
+	}
 	var out []string
 	fset := token.NewFileSet()
-	for _, r := range rules {
-		dir := filepath.Join(root, r.Dir)
-		if _, err := os.Stat(dir); os.IsNotExist(err) {
+	for _, e := range entries {
+		if !e.IsDir() {
 			continue
 		}
-		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
+		pkg := e.Name()
+		allowed, known := layers[pkg]
+		if !known {
+			out = append(out, "internal/"+pkg+": not named in architecture.Layers")
+			continue
+		}
+		err := filepath.WalkDir(filepath.Join(root, "internal", pkg), func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 				return err
-			}
-			if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-				return nil
 			}
 			f, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
 			if err != nil {
@@ -44,12 +80,20 @@ func Violations(root string, rules []Rule) ([]string, error) {
 				if err != nil {
 					return err
 				}
-				for _, bad := range r.Forbidden {
-					if p == bad || strings.HasPrefix(p, bad+"/") {
-						rel, _ := filepath.Rel(root, path)
-						out = append(out, rel+": imports "+p+" (forbidden in "+r.Dir+")")
-					}
+				rest, ours := strings.CutPrefix(p, module)
+				if !ours {
+					continue
 				}
+				to, internal := strings.CutPrefix(rest, "internal/")
+				to, _, _ = strings.Cut(to, "/")
+				if internal && (to == pkg || slices.Contains(allowed, to)) {
+					continue
+				}
+				rel, err := filepath.Rel(root, path)
+				if err != nil {
+					return err
+				}
+				out = append(out, filepath.ToSlash(rel)+": may not import "+rest)
 			}
 			return nil
 		})
@@ -58,22 +102,4 @@ func Violations(root string, rules []Rule) ([]string, error) {
 		}
 	}
 	return out, nil
-}
-
-// Layers returns the rules for this repository. module is the module path with a trailing slash.
-//
-//   - internal/ui imports no domain or presentation package.
-//   - The domain packages do not know the admin, the UI or the HTTP layer.
-//   - internal/admin reaches data only through services, never through the storage packages.
-func Layers(module string) []Rule {
-	domain := []string{module + "internal/content", module + "internal/identity", module + "internal/schema", module + "internal/store"}
-	presentation := []string{module + "internal/admin", module + "internal/ui", module + "internal/httpapi"}
-	return []Rule{
-		{Dir: "internal/ui", Forbidden: append(append([]string{}, domain...), module+"internal/admin", module+"internal/httpapi")},
-		{Dir: "internal/content", Forbidden: presentation},
-		{Dir: "internal/identity", Forbidden: presentation},
-		{Dir: "internal/schema", Forbidden: presentation},
-		{Dir: "internal/store", Forbidden: presentation},
-		{Dir: "internal/admin", Forbidden: []string{module + "internal/store"}},
-	}
 }
