@@ -2350,6 +2350,7 @@ html:not([data-choice-ordering]) [data-choice-controls] {
   line-height: 1;
 }
 
+.reference-picker > .badge[hidden],
 .reference-clear[hidden],
 .reference-open[hidden] {
   display: none;

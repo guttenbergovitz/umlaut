@@ -63,7 +63,7 @@ Implemented and verified locally and on LocalStack in 2026-12-28/29 stacked bran
 Checked against code and `parity.md` on 2026-12-29:
 
 - Deployment run on a **real AWS account** with public pages and media served from S3 + CloudFront — milestone `umlaut-ic8` (requires owner AWS account and budget consent, `umlaut-ic8.1`).
-- Model-level `read_only` fields and date precision/`not_before` rules (`qah.8`, `qah.7`), `json` field (`qah.10` for json only), reusable content components (`qah.17`), schema split across files.
+- Model-level `read_only` fields and date precision/`not_before` rules (`qah.8`, `qah.7`), `json` field (`qah.10` for json only), schema split across files.
 - Localised list results without underfilling pages, record scope per action (`none`/`own`/`all`) and `umlaut-8wp` permission refinements — see open checkboxes in [parity.md](parity.md).
 
 ## Not planned

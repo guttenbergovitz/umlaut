@@ -22,6 +22,8 @@ type choice struct {
 	ID        string `json:"id"`
 	Label     string `json:"label"`
 	Thumbnail string `json:"thumbnail,omitempty"`
+	// Draft says that visitors cannot see the record. A file says so in its label instead.
+	Draft bool `json:"draft,omitempty"`
 }
 
 // choices lists the records of a type the viewer may read, labelled with what the viewer may see.
@@ -45,7 +47,7 @@ func (h *handler) choices(ctx context.Context, s session, typ, kind string, q co
 	}
 	out = make([]choice, 0, len(opts))
 	for _, o := range opts {
-		c := choice{ID: o.ID, Label: o.Label}
+		c := choice{ID: o.ID, Label: o.Label, Draft: typ != schema.MediaType && !o.Published}
 		if typ == schema.MediaType && h.media != nil {
 			if !fits(kind, o.Mime) {
 				continue

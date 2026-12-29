@@ -7,6 +7,17 @@ collections:
       name:
         type: text
         required: true
+  ctas:
+    name: Calls to action
+    label: title
+    fields: &cta
+      title:
+        type: text
+        required: true
+      button:
+        type: text
+      address:
+        type: url
   articles:
     name: Articles
     # The sidebar symbol, from the panel's set (ADR 0068); without it one is chosen by kind.
@@ -77,6 +88,18 @@ collections:
                 type: relation
                 to: authors
                 multiple: true
+          # Content of this record only. The fields are those of the ctas type (a YAML alias).
+          cta:
+            label: Call to action
+            fields: *cta
+          # Content written once and shown on many records: a record chosen here (ADR 0079).
+          shared_cta:
+            label: Shared call to action
+            fields:
+              item:
+                type: relation
+                to: ctas
+                required: true
       # default fills a new record; min and max bound a number.
       stars:
         type: integer

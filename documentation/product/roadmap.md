@@ -183,8 +183,7 @@ These stay out of the active queue until a real content model or customer requir
   `read_only` (`qah.8`, P3). Low priority unless a model fails without them.
 - `json` field type (`qah.10`, P3 — scoped to an ADR for `json` only). **`location`/geocoding stays out**
   per ADR 0053 and ADR 0062 unless a concrete customer case justifies a new ADR.
-- Reusable content components (`umlaut-qah.17`) and schema split across files (`parity.md`) — do when
-  real projects show repeated YAML duplication, not before.
+- Schema split across files (`parity.md`) — do when real projects show repeated YAML duplication, not before.
 - Media library folders (`qah.15` ADR, `qah.6` follow-up), pictures in table cells (`qah.14`), table
   display for repeatable groups (`qah.18`) — optional polish.
 - Record-level scope per action and collection-level permission model (`umlaut-8wp`, needs ADR).
