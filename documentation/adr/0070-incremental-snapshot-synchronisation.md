@@ -125,6 +125,10 @@ Accepted by the owner alongside ADR 0075 (`umlaut-hra`). Implementation decision
   a `snapshot-version` object metadata value so a slow older write cannot overwrite a newer one. Before deleting a key the writer checks its
   stored `snapshot-version` and skips deletion if a newer version exists, then calls `DeleteObject`
   without `If-Match` (S3 rejects `If-Match` on `DeleteObject` for non-versioned buckets with 501).
+  A deleted key keeps no version, so after every delta the writer reads the record again (strongly
+  consistent on DynamoDB) and re-applies when its public state moved. Known limit: a process killed
+  between its write and this check can leave the older state until the next change of that record or a
+  full `schema reconcile`.
 - Type `index.json` and `manifest.json` updates use compare-and-swap retries on ETag instead of blind
   overwrites, and never call `ListObjectsV2`. Index membership reflects the applied delta; concurrent
   writers in different processes converge on retry, while per-record object versions prevent record
