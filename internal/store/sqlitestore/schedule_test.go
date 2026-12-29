@@ -9,6 +9,7 @@ import (
 )
 
 func TestSQLiteRepository_ScheduleIndexContract(t *testing.T) {
+	t.Parallel()
 	contracttest.RunScheduleIndex(t, func(t *testing.T) content.Repository {
 		s, err := sqlitestore.Open(t.TempDir() + "/sched.db")
 		if err != nil {
@@ -20,6 +21,7 @@ func TestSQLiteRepository_ScheduleIndexContract(t *testing.T) {
 }
 
 func TestSQLiteRepository_ScheduleOutcomeCASContract(t *testing.T) {
+	t.Parallel()
 	contracttest.RunScheduleOutcomeCAS(t, func(t *testing.T) content.Repository {
 		s, err := sqlitestore.Open(t.TempDir() + "/cas.db")
 		if err != nil {

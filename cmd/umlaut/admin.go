@@ -50,7 +50,7 @@ func setEmail(args []string, out io.Writer) error {
 		return err
 	}
 	defer func() { _ = s.Close() }()
-	err = identity.NewService(s.Identity()).SetEmailByLogin(context.Background(), *login, *email)
+	err = identity.NewService(s.Identity(), identity.WithPasswordCost(appPasswordCost)).SetEmailByLogin(context.Background(), *login, *email)
 	if errors.Is(err, identity.ErrNotFound) {
 		return fmt.Errorf("no account %q", *login)
 	}
@@ -91,7 +91,7 @@ func resetPassword(args []string, in io.Reader, out io.Writer) error {
 		return err
 	}
 	defer func() { _ = s.Close() }()
-	err = identity.NewService(s.Identity()).ResetPassword(context.Background(), *login, strings.TrimRight(line, "\r\n"))
+	err = identity.NewService(s.Identity(), identity.WithPasswordCost(appPasswordCost)).ResetPassword(context.Background(), *login, strings.TrimRight(line, "\r\n"))
 	if errors.Is(err, identity.ErrNotFound) {
 		return fmt.Errorf("no account %q", *login)
 	}

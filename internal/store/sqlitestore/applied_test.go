@@ -7,6 +7,7 @@ import (
 )
 
 func TestAppliedModel_IsAbsentOnANewDatabase(t *testing.T) {
+	t.Parallel()
 	s, err := Open(filepath.Join(t.TempDir(), "umlaut.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -19,6 +20,7 @@ func TestAppliedModel_IsAbsentOnANewDatabase(t *testing.T) {
 }
 
 func TestAppliedModel_IsRememberedAcrossReopenAndReplaced(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "umlaut.db")
 	s, err := Open(path)

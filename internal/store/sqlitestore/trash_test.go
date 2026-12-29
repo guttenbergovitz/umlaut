@@ -12,6 +12,7 @@ import (
 )
 
 func TestSQLite_PersistsPublicationTimestampsAndTrash(t *testing.T) {
+	t.Parallel()
 	dbPath := filepath.Join(t.TempDir(), "umlaut.db")
 	store, err := sqlitestore.Open(dbPath)
 	if err != nil {

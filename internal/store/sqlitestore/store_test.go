@@ -10,6 +10,7 @@ import (
 )
 
 func TestStore_PassesTheContract(t *testing.T) {
+	t.Parallel()
 	contracttest.Run(t, func(t *testing.T) content.Repository {
 		s, err := Open(filepath.Join(t.TempDir(), "umlaut.db"))
 		if err != nil {
@@ -21,6 +22,7 @@ func TestStore_PassesTheContract(t *testing.T) {
 }
 
 func TestStore_DataSurvivesReopen(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "umlaut.db")
 	ctx := context.Background()
 
