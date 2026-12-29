@@ -289,8 +289,11 @@ Never claim an unexecuted check passed.
   first commit. Never commit on `develop` or `main` directly.
 - Semantic commit subjects (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`).
 - Do not add attribution lines, AI tool names or co-author trailers to commits or pull requests.
-- Merge with `--no-ff`, delete the branch, and push only when the user asks.
-- Remote `origin` (`https://github.com/guttenbergovitz/umlaut.git`) exists. Never push branches or tags,
+- Merge with `--no-ff` and delete the branch.
+- **Standing permission of the owner (2026-12-29):** agents may push `develop` to `origin` without asking, after
+  `task check`, the LocalStack suites, Playwright and `task docs:build` have passed on the exact commit being pushed.
+  Never force-push. This covers only branch `develop`. A current instruction not to push still wins.
+- Remote `origin` (`https://github.com/guttenbergovitz/umlaut.git`) exists. Never push other branches or tags,
   merge to `main` or publish a release without an explicit owner request.
 - **Beads stay local only.** Never run `bd dolt push`, `bd dolt remote add` or push `refs/dolt/*` to a git
   remote: `origin` is a public GitHub repo and the issue database history (notes, past edits, owner emails)
