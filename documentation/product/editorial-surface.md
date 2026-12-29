@@ -56,13 +56,13 @@ Implemented and verified locally and on LocalStack in 2026-12-28/29 stacked bran
 - Incremental snapshot delta outside the write lock (ADR 0070), snapshot contract and `snapshot_version` + `html` map (ADR 0075).
 - Change-notification webhooks (ADR 0074) and pinned scheduled publication/expiry (ADR 0073).
 - DynamoDB schema gate and non-HTTP `schema apply`/`reconcile` CLI (ADR 0071), Lambda CloudFront/WAF origin secret, Secrets Manager dynamic references, OIDC env, public forms opt-in and SES v2 mail with synchronous password-reset delivery (ADR 0072).
+- Public lookup by slug `GET /api/v1/{type}/by-slug/{slug}` (ADR 0038).
 
 ## Confirmed gaps still open
 
 Checked against code and `parity.md` on 2026-12-29:
 
 - Deployment run on a **real AWS account** with public pages and media served from S3 + CloudFront — milestone `umlaut-ic8` (requires owner AWS account and budget consent, `umlaut-ic8.1`).
-- Public slug lookup route `GET /api/v1/{type}/by-slug/{slug}` from ADR 0038 (`umlaut-w2f`, `parity.md`).
 - Model-level `read_only` fields and date precision/`not_before` rules (`qah.8`, `qah.7`), `json` field (`qah.10` for json only), reusable content components (`qah.17`), schema split across files.
 - Localised list results without underfilling pages, record scope per action (`none`/`own`/`all`) and `umlaut-8wp` permission refinements — see open checkboxes in [parity.md](parity.md).
 

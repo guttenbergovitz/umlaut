@@ -8,6 +8,11 @@ type route struct {
 	Handler http.HandlerFunc
 }
 
+// bySlugRoute has a pattern that ServeMux will not hold beside the ID routes: /articles/by-slug/preview
+// fits both it and {type}/{id}/preview. The router tries it first (ADR 0038); no record or user has the
+// ID "by-slug", so it hides nothing.
+const bySlugRoute = "GET /api/v1/{type}/by-slug/{slug}"
+
 // routes lists every route the API serves. The router registers them from this list, and the
 // contract tests check each one against contracts/openapi.yaml (ADR 0002, ADR 0021), so a route
 // cannot be added without a contract entry.
@@ -18,6 +23,7 @@ func (h *handler) routes() []route {
 		{"GET /api/v1/{type}/singleton", h.singleton},
 		{"GET /api/v1/{type}/options", h.options},
 		{"GET /api/v1/{type}/schema", h.jsonSchema},
+		{bySlugRoute, h.bySlug},
 		{"GET /api/v1/{type}/{id}", h.get},
 		{"DELETE /api/v1/{type}/{id}", h.deleteRecord},
 		{"PUT /api/v1/{type}/{id}", h.update},

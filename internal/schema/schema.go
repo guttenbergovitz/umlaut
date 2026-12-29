@@ -150,6 +150,20 @@ func (f Field) DisplayLabel(fallback string) string {
 	return fallback
 }
 
+// LookupSlug names the field a record is publicly found by: the slug field called slug, or else the
+// first slug field declared (ADR 0038). It is empty when the collection has none.
+func (c Collection) LookupSlug() string {
+	if c.Fields["slug"].Type == Slug {
+		return "slug"
+	}
+	for _, name := range c.FieldNames() {
+		if c.Fields[name].Type == Slug {
+			return name
+		}
+	}
+	return ""
+}
+
 // Collection is a named set of fields.
 type Collection struct {
 	Name string `yaml:"name"`

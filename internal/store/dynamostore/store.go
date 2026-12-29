@@ -603,6 +603,24 @@ func (s *Store) SetSlugClaims(ctx context.Context, typ, id string, claims map[st
 	return nil
 }
 
+// SlugOwner reads the one claim item of a value. The read is consistent, so a record is found by its slug
+// as soon as its publication commits.
+func (s *Store) SlugOwner(ctx context.Context, typ, field, value string) (string, error) {
+	out, err := s.api.GetItem(ctx, &dynamodb.GetItemInput{
+		TableName:      str(s.table(typ)),
+		Key:            map[string]types.AttributeValue{"pk": sval("claim"), "id": sval(claimKey(typ, field, value))},
+		ConsistentRead: aws.Bool(true),
+	})
+	if err != nil {
+		return "", fmt.Errorf("find slug owner: %w", err)
+	}
+	rid, ok := out.Item["rid"].(*types.AttributeValueMemberS)
+	if !ok {
+		return "", content.ErrNotFound
+	}
+	return rid.Value, nil
+}
+
 // claimWrites builds the claim item puts/deletes and summary write for moving a record's claims from
 // prev to next. Item keys within one operation set are distinct, as TransactWriteItems requires.
 // putField maps transaction indices of new/changed claim puts to their field name.
@@ -686,6 +704,8 @@ func (s *Store) recordClaims(ctx context.Context, typ, id string) (map[string]st
 	out, err := s.api.GetItem(ctx, &dynamodb.GetItemInput{
 		TableName: str(s.table(typ)),
 		Key:       map[string]types.AttributeValue{"pk": sval("claims"), "id": sval(recordClaimsKey(typ, id))},
+		// A stale list would leave a claim behind that the record no longer has.
+		ConsistentRead: aws.Bool(true),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read claims of %s: %w", id, err)

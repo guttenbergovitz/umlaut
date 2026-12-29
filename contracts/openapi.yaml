@@ -748,6 +748,46 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/{type}/by-slug/{slug}:
+    get:
+      summary: The published record with this slug (ADR 0038). Drafts and trashed records are 404 for every caller. After a slug change the old slug finds the record until it is published again.
+      operationId: getRecordBySlug
+      parameters:
+        - $ref: '#/components/parameters/Type'
+        - name: slug
+          in: path
+          required: true
+          description: A value of the field named slug, or else of the first slug field declared.
+          schema: {type: string}
+        - name: locale
+          in: query
+          required: false
+          description: Resolves the published translations for this locale, with the public fallback. Slugs are the same in every locale.
+          schema: {type: string}
+      responses:
+        '200':
+          description: The published version of the record. It has no ETag; read the record by its id before editing it.
+          headers:
+            Content-Language:
+              description: The locale served, when locale was given.
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '403':
+          description: The role has no read grant on the type.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '400':
+          description: The slug field is hidden from the caller's role.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/v1/{type}/schema:
     get:
       summary: JSON Schema 2020-12 of the data a record of this type takes. Fields hidden from the caller are left out; objects are closed.

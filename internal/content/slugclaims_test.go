@@ -19,8 +19,8 @@ func TestSlugClaim_RefusesAValueHeldInStorage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	coll := s.model.Collections["articles"]
-	err = s.claimSlugs(ctx, "articles", rival.ID, coll, map[string]any{"url_name": "taken"})
+	rival.Data = map[string]any{"title": "B", "url_name": "taken"}
+	_, err = s.storeData(ctx, "articles", s.model.Collections["articles"], rival, rival.Data)
 	var verr *ValidationError
 	if !errors.As(err, &verr) || len(verr.Errors) != 1 || verr.Errors[0].Field != "url_name" {
 		t.Fatalf("claim = %v, want a validation error on url_name", err)

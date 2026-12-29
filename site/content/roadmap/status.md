@@ -14,7 +14,7 @@ weight: 5
 | Media | 10 | 13 | 76% |
 | Editorial workflow | 19 | 20 | 95% |
 | Access and administration | 18 | 22 | 81% |
-| Delivery | 5 | 11 | 45% |
+| Delivery | 6 | 11 | 54% |
 | Integrations and operations | 12 | 20 | 60% |
 | Quality | 4 | 6 | 66% |
 

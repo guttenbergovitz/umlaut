@@ -708,6 +708,19 @@ func (s *Store) SetSlugClaims(ctx context.Context, typ, id string, claims map[st
 	return nil
 }
 
+// SlugOwner implements content.Repository.
+func (s *Store) SlugOwner(ctx context.Context, typ, field, value string) (string, error) {
+	var id string
+	err := s.db.QueryRowContext(ctx, `SELECT record_id FROM slug_claims WHERE type = ? AND field = ? AND value = ?`, typ, field, value).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", content.ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("find slug owner: %w", err)
+	}
+	return id, nil
+}
+
 // claimRows inserts the claims of record id inside tx. A value another record holds makes the claim fail with
 // a SlugClaimedError, and the caller's transaction then rolls back with the record write.
 func claimRows(ctx context.Context, tx *sql.Tx, typ, id string, claims map[string]string) error {

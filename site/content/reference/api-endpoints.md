@@ -79,3 +79,4 @@ Every route below is generated from [`contracts/openapi.yaml`](https://github.co
 | `POST` | `/api/v1/users` | Create an account with a login, a password of at least 12 characters, and a role. |
 | `PUT` | `/api/v1/users/{id}/role` | Change an account's role. |
 | `PUT` | `/api/v1/users/{id}/status` | Enable or disable an account. A disabled account's tokens stop working. The last active administrator cannot be disabled. |
+| `GET` | `/api/v1/{type}/by-slug/{slug}` | The published record with this slug. Drafts and trashed records are 404 for every caller. After a slug change the old slug finds the record until it is published again. |

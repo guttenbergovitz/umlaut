@@ -40,13 +40,22 @@ func NewHandlerWithIdentity(svc *content.Service, ids *identity.Service, adminTo
 	for _, o := range opts {
 		o(h)
 	}
-	mux := http.NewServeMux()
-	routes := h.routes()
-	for i := range routes {
-		routes[i].Handler = h.guardBearer(routes[i].Handler)
+	mux, first := http.NewServeMux(), http.NewServeMux()
+	for _, r := range h.routes() {
+		r.Handler = h.guardBearer(r.Handler)
+		to := mux
+		if r.Pattern == bySlugRoute {
+			to = first
+		}
+		registerRoutes(to, []route{r}, deprecations)
 	}
-	registerRoutes(mux, routes, deprecations)
-	return h.guard(mux)
+	return h.guard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, pattern := first.Handler(r); pattern != "" {
+			first.ServeHTTP(w, r)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	}))
 }
 
 // Sign-in limits, as in the reference product: 10 failures per 15 minutes per address
@@ -372,21 +381,31 @@ func (h *handler) get(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not check permissions")
 		return
 	}
-	if locale := r.URL.Query().Get("locale"); locale != "" {
-		resolved, served, ok := content.ResolveLocale(h.svc.Model(), r.PathValue("type"), rec, locale, v.publishedOnly)
-		if !ok {
-			writeServiceError(w, content.ErrNotFound)
-			return
-		}
-		rec = resolved
-		if served != "" {
-			w.Header().Set("Content-Language", served)
-		}
+	if rec, ok = h.inLocale(w, r, rec, v.publishedOnly); !ok {
+		return
 	}
 	if !h.setETag(w, r, rec) {
 		return
 	}
 	writeJSON(w, http.StatusOK, viewJSON(rec, rules))
+}
+
+// inLocale resolves rec for the locale the request asks for and names the language served. It answers
+// 404 and returns false when the record has nothing to show in it.
+func (h *handler) inLocale(w http.ResponseWriter, r *http.Request, rec content.Record, public bool) (content.Record, bool) {
+	locale := r.URL.Query().Get("locale")
+	if locale == "" {
+		return rec, true
+	}
+	resolved, served, ok := content.ResolveLocale(h.svc.Model(), rec.Type, rec, locale, public)
+	if !ok {
+		writeServiceError(w, content.ErrNotFound)
+		return content.Record{}, false
+	}
+	if served != "" {
+		w.Header().Set("Content-Language", served)
+	}
+	return resolved, true
 }
 
 func (h *handler) create(w http.ResponseWriter, r *http.Request) {
