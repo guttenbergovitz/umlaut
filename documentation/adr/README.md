@@ -93,7 +93,7 @@ Routine implementation choices do not need one.
 | 0069 | Public media on the static snapshot plane | Accepted |
 | 0070 | Incremental snapshot synchronisation | Accepted |
 | 0071 | DynamoDB schema gate and explicit provisioning | Accepted |
-| 0072 | Lambda edge protection, secrets, public forms and mail transport | Proposed |
+| 0072 | Lambda edge protection, secrets, public forms and mail transport | Accepted |
 | 0073 | Scheduled publication and expiry execution | Accepted |
 | 0074 | Change-notification webhooks | Accepted |
 | 0075 | Snapshot delivery contract and rich-text HTML map | Accepted |

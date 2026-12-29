@@ -83,7 +83,7 @@ Status meanings: **Accepted** settles the design, **Proposed** is a proposal awa
 | [0069](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0069-public-media-on-the-static-snapshot-plane.md) | Public media on the static snapshot plane | Accepted |
 | [0070](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0070-incremental-snapshot-synchronisation.md) | Incremental snapshot synchronisation | Accepted |
 | [0071](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0071-dynamodb-schema-gate-and-provisioning.md) | DynamoDB schema gate and explicit provisioning | Accepted |
-| [0072](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0072-lambda-edge-secrets-forms-and-mail.md) | Lambda edge protection, secrets, public forms and mail transport | Proposed |
+| [0072](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0072-lambda-edge-secrets-forms-and-mail.md) | Lambda edge protection, secrets, public forms and mail transport | Accepted |
 | [0073](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0073-scheduled-publication-execution.md) | Scheduled publication and expiry execution | Accepted |
 | [0074](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0074-change-notification-webhooks.md) | Change-notification webhooks | Accepted |
 | [0075](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0075-snapshot-delivery-contract-and-richtext-html.md) | Snapshot delivery contract and rich-text HTML map | Accepted |
