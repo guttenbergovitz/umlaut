@@ -1109,7 +1109,7 @@ paths:
           schema: {type: string}
       responses:
         '200':
-          description: "{grants: {action: scope}, fields: {field: rule}}."
+          description: "{grants: {action: scope}, fields: {field: rule}}. Only what an administrator set: for an action that is not listed, a built-in role uses its defaults."
         '401':
           $ref: '#/components/responses/Unauthorised'
         '403':
