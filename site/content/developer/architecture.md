@@ -20,7 +20,7 @@ test enforces the import rules between them, so a change that breaks a layer fai
 
 The rules live in `internal/architecture/layers.go`. Add a rule there when a new layer appears.
 Today the test enforces the table's `ui`, `content`, `identity`, `schema`, `store` and `admin` rules;
-`forms`, `media`, `snapshot`, `richtext`, `embed`, `oidc` and `smtpmail` are not covered by the
+`forms`, `media`, `snapshot`, `richtext`, `embed`, `oidc`, `smtpmail` and `sesmail` are not covered by the
 forbidden-import test yet (tracked as open follow-up work in beads).
 
 ## Packages
@@ -34,6 +34,7 @@ forbidden-import test yet (tracked as open follow-up work in beads).
 | `internal/embed` | provider URL parsing for YouTube/Vimeo videos and map embeds (no provider HTML stored) |
 | `internal/forms` | YAML-declared public forms, validation with the content validator, submission handler/store contract, SMTP notification (ADR 0059) |
 | `internal/smtpmail` | SMTP mail sender used for form notifications and password reset |
+| `internal/sesmail` | SES v2 HTTPS API mail sender for form notifications and password reset (ADR 0072) |
 | `internal/store/sqlitestore` | the local durable store (SQLite), behind the repository interface (ADR 0007, 0008) |
 | `internal/store/dynamostore` | DynamoDB store for records, slug claims, singletons, revisions, identity and form submissions, plus shared OIDC flow/rate-limit state and the installation write lock, tested against LocalStack (ADR 0051, 0052, 0054) |
 | `internal/identity` | users, roles, grants, field rules, sessions, API tokens, audit; password hashing with Argon2id; TOTP second factor (ADR 0048) |
@@ -107,6 +108,17 @@ sink (ADR 0069); private original storage stays private and is never swept.
 - Roles grant actions per type with a scope (none, own, all), and field rules hide or lock fields (ADR 0012).
 - Passwords and tokens are never written to the audit log or to content exports.
 - Hidden fields do not leave the application boundary on public reads (ADR 0040).
+- On the AWS admin stack (`deploy/lambda.yaml`, ADR 0072) the editor sits behind CloudFront (`CachingDisabled`
+  for panel/API) with a WAF WebACL (common rules + rate limit on POST login/auth/forms) and an origin custom
+  header `X-Umlaut-Origin-Secret` verified in constant time by middleware before `requestContext` is trusted
+  (direct Function URL calls get 403). Stack parameters for secrets become `SecretsManager::Secret` resources
+  referenced via dynamic references in Lambda environment.
+- Public marketing pages are 100% static on the public snapshot CloudFront. Public forms POST to the WAF-protected
+  admin edge only when `EnablePublicForms` opt-in and `FormsOrigins` are both configured on Lambda (amends
+  ADR 0051 and ADR 0053's form boundary for form POSTs only; ADR 0059 code sharing stands).
+- Mail uses SES v2 HTTPS API with IAM on Lambda when `UMLAUT_SES_REGION` is set, or SMTP locally. Password reset
+  and form notification mails complete synchronously before the HTTP response (reset has a 500 ms minimum
+  response-time floor; replaces the old post-response reset goroutine that Lambda could freeze mid-send).
 
 ## Testing layers
 

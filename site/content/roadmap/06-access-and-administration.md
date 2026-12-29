@@ -21,7 +21,7 @@ weight: 60
 - [x] Sign-in rate limit: 10 failures per 15 minutes per address and per login, same as the reference
 - [x] Forwarded client address believed only from configured proxies
 - [x] Last active administrator cannot be disabled or demoted
-- [x] Password reset by e-mail
+- [x] Password reset by e-mail — sent synchronously before HTTP response with a 500 ms minimum timing floor so Lambda freeze cannot drop it (`umlaut-02c` fixed, ADR 0072)
 - [x] Two-factor sign-in with a one-time code
 - [x] Optional single sign-on through OpenID Connect, with local break-glass login
 - [x] Command-line tools: reset an admin password (`umlaut admin reset-password --password-stdin`)

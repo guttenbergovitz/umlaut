@@ -25,9 +25,7 @@ Choosing a CMS is mostly about choosing which problems you are happy to live wit
 - You want a fully managed SaaS where you never touch hosting, deployments or IAM.
 - Editors expect visual drag-and-drop layout of the page canvas inside the CMS, or must edit JSON/schema models in a web UI.
 - You need full-text search across every field, or GraphQL, out of the box.
-- You need public images served from static S3/CloudFront **without any umlaut server** *today* without copying media in your own build step (media is served by umlaut at `/media/...` today; static public media publishing is Proposed ADR 0069).
-- You need scheduled publication or change-notification webhooks **in production today**. Both are now high-priority items with written proposals — ADR 0073 for scheduling and ADR 0074 for change webhooks — but they are Proposed ADRs and not built or accepted yet.
-- You require a DynamoDB-only deployment with enforced startup breaking-schema gating today (that gate currently runs on SQLite only; DynamoDB gating is Proposed ADR 0071).
+- You need scheduled publication, change-notification webhooks, public media on S3/CloudFront or DynamoDB schema-gate enforcement on AWS **in production today**: all are implemented and tested on local/LocalStack templates (ADRs 0069–0074), but the AWS templates have **not yet been run against a real AWS account** (first real-account deployment milestone is still open).
 - Your OpenID Connect provider cannot supply verified e-mail addresses (umlaut links SSO accounts by verified address only).
 
 If umlaut sounds like the trade-off you want, continue to [Quick start](../quick-start/) and [Build a site with umlaut](../../developer-guide/building-a-site/).

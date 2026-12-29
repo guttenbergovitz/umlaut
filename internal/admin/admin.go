@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"strconv"
+	"time"
 
 	"github.com/a-h/templ"
 
@@ -147,9 +148,10 @@ type handler struct {
 	limiter  identity.RateLimitStore
 	media    Media
 	// mailer and baseURL are set when password reset is on (ADR 0048).
-	mailer  Mailer
-	baseURL string
-	sso     SSO
+	mailer     Mailer
+	baseURL    string
+	resetFloor time.Duration
+	sso        SSO
 	// previewSecret signs the draft preview links shown on saved records (ADR 0053); empty hides them.
 	previewSecret []byte
 	// previewURL is the site address for types without their own preview_url (ADR 0058).
