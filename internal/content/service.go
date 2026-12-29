@@ -777,7 +777,7 @@ func (s *Service) takenSlugs(ctx context.Context, typ, self string, coll schema.
 
 // withGeneratedSlugs fills each slug field that is absent or empty from its source text
 // field, returning a copy. A generated slug that is taken gets the smallest free "-n"
-// suffix from 2. A source that yields no letters or digits is refused on the slug field.
+// suffix from 2. It is cut to the field's max_length, suffix included. A source that yields no letters or digits is refused on the slug field.
 // An explicit slug is never rewritten, even when it is taken; validate refuses it instead.
 func (s *Service) withGeneratedSlugs(ctx context.Context, typ, self string, coll schema.Collection, data map[string]any) (map[string]any, error) {
 	var gen []string
@@ -809,9 +809,10 @@ func (s *Service) withGeneratedSlugs(ctx context.Context, typ, self string, coll
 			problems = append(problems, schema.FieldError{Field: name, Message: "cannot be generated: the source has no letters or digits"})
 			continue
 		}
-		candidate := base
+		limit := coll.Fields[name].MaxLength
+		candidate := cutSlug(base, limit, "")
 		for n := 2; taken[name][candidate]; n++ {
-			candidate = fmt.Sprintf("%s-%d", base, n)
+			candidate = cutSlug(base, limit, fmt.Sprintf("-%d", n))
 		}
 		taken[name][candidate] = true
 		out[name] = candidate
@@ -820,6 +821,22 @@ func (s *Service) withGeneratedSlugs(ctx context.Context, typ, self string, coll
 		return nil, &ValidationError{Errors: problems}
 	}
 	return out, nil
+}
+
+// cutSlug appends suffix to a generated slug, shortened so that both fit in limit characters; zero is
+// no limit. It cuts between words, or inside the first word when that alone is too long.
+func cutSlug(slug string, limit int, suffix string) string {
+	room := limit - len(suffix)
+	if limit == 0 || len(slug) <= room || room < 1 {
+		return slug + suffix
+	}
+	cut := slug[:room]
+	if slug[room] != '-' {
+		if i := strings.LastIndexByte(cut, '-'); i > 0 {
+			cut = cut[:i]
+		}
+	}
+	return strings.TrimRight(cut, "-") + suffix
 }
 
 // slugLetters are the letters Unicode does not decompose; the panel's script has the same list.
