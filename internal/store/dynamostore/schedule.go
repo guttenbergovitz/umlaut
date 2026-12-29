@@ -211,6 +211,18 @@ func (s *Store) ApplyScheduleOutcome(ctx context.Context, typ, id string, expect
 		if o.Job != nil {
 			txItems = append(txItems, jobPut(s.table(typ), o.Job))
 		}
+		claimsAt, claimField := len(txItems), map[int]string{}
+		if o.Claims != nil {
+			prev, prevErr := s.recordClaims(ctx, typ, id)
+			if prevErr != nil {
+				return content.Record{}, false, prevErr
+			}
+			items, putField, claimErr := claimWrites(str(s.table(typ)), typ, id, prev, o.Claims)
+			if claimErr != nil {
+				return content.Record{}, false, claimErr
+			}
+			txItems, claimField = append(txItems, items...), putField
+		}
 		_, txErr := s.api.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: txItems})
 		if txErr == nil {
 			// Retention pruning is best-effort after the committed transaction (as elsewhere in the store).
@@ -221,6 +233,9 @@ func (s *Store) ApplyScheduleOutcome(ctx context.Context, typ, id string, expect
 		if at == 0 {
 			// Record schedule_version moved on: another worker, publish or cancel already handled it.
 			return content.Record{}, false, nil
+		}
+		if f, ok := claimField[at-claimsAt]; ok {
+			return content.Record{}, false, &content.SlugClaimedError{Field: f}
 		}
 		if at > 0 {
 			continue

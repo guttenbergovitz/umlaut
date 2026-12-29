@@ -76,6 +76,8 @@ type ScheduleOutcome struct {
 	NextSchedule Schedule
 	// Job, when non-nil, records the pending public snapshot job in the same transaction (ADR 0070).
 	Job *PublicSyncJob
+	// Claims, when not nil, replace the record's slug claims in the same transaction, as on Record.
+	Claims map[string]string
 }
 
 type ScheduleRepository interface {
@@ -267,16 +269,21 @@ func (s *Service) applyDueOne(ctx context.Context, srepo ScheduleRepository, ent
 	publishDue := sc.PublishAt != nil && !now.Before(sc.PublishAt.UTC())
 
 	if expireDue {
-		// Expiry wins when both deadlines passed (ADR 0046). Commit under CAS outside the read lock.
+		// Expiry wins when both deadlines passed (ADR 0046). The lock is held until the commit, as its claims come from rec.
 		nextSc := sc
 		nextSc.PublishAt, nextSc.ExpireAt, nextSc.Failure = nil, nil, ""
 		nextSc.Version = entry.Version + 1
 		pubVer := s.nextPublicVersion()
 		job := s.trackPublicVersion(entry.Type, entry.ID, true, pubVer)
+		outcome := ScheduleOutcome{Kind: ScheduleExpire, At: now, NextSchedule: nextSc, Job: job}
+		outcome.Claims = s.claimsAfter(rec, outcome)
+		updated, applied, applyErr := srepo.ApplyScheduleOutcome(ctx, entry.Type, entry.ID, entry.Version, outcome)
+		if errors.Is(applyErr, ErrSlugClaimed) {
+			// As in Unpublish: a record that never held its slugs still expires.
+			outcome.Claims = nil
+			updated, applied, applyErr = srepo.ApplyScheduleOutcome(ctx, entry.Type, entry.ID, entry.Version, outcome)
+		}
 		unlock()
-		updated, applied, applyErr := srepo.ApplyScheduleOutcome(ctx, entry.Type, entry.ID, entry.Version, ScheduleOutcome{
-			Kind: ScheduleExpire, At: now, NextSchedule: nextSc, Job: job,
-		})
 		if applyErr != nil || !applied {
 			return false, applyErr
 		}
@@ -331,6 +338,15 @@ func (s *Service) applyDueOne(ctx context.Context, srepo ScheduleRepository, ent
 		if len(refs) > 0 {
 			reasons = append(reasons, (&ValidationError{Errors: refs}).Error())
 		}
+		// Another record may have taken the slug since the draft was pinned.
+		used, usedErr := s.slugProblems(ctx, entry.Type, entry.ID, coll, cand.Data)
+		if usedErr != nil {
+			unlock()
+			return false, usedErr
+		}
+		if len(used) > 0 {
+			reasons = append(reasons, (&ValidationError{Errors: used}).Error())
+		}
 	}
 	if len(reasons) > 0 {
 		msg := strings.Join(reasons, "; ")
@@ -353,17 +369,25 @@ func (s *Service) applyDueOne(ctx context.Context, srepo ScheduleRepository, ent
 	nextSc.Version = entry.Version + 1
 	pubVer := s.nextPublicVersion()
 	job := s.trackPublicVersion(entry.Type, entry.ID, false, pubVer)
-	unlock()
-	updated, applied, applyErr := srepo.ApplyScheduleOutcome(ctx, entry.Type, entry.ID, entry.Version, ScheduleOutcome{
+	outcome := ScheduleOutcome{
 		Kind: SchedulePublish, Data: revs[pinIdx].Data, Translations: revs[pinIdx].Translations,
 		At: now, NextSchedule: nextSc, Job: job,
-	})
+	}
+	outcome.Claims = s.claimsAfter(rec, outcome)
+	updated, applied, applyErr := srepo.ApplyScheduleOutcome(ctx, entry.Type, entry.ID, entry.Version, outcome)
+	unlock()
 	if applyErr != nil || !applied {
 		return false, applyErr
 	}
 	_, pubErr := s.afterPublicRecord(ctx, entry.Type, updated, job)
 	s.emitChange(ctx, PublicChange{Event: ChangePublished, Type: entry.Type, ID: entry.ID, Version: changeVersionString(pubVer), At: now})
 	return true, pubErr
+}
+
+// claimsAfter are the slug claims of rec once the outcome is applied to it.
+func (s *Service) claimsAfter(rec Record, o ScheduleOutcome) map[string]string {
+	o.ApplyToRecord(&rec)
+	return claimsOf(s.model.Collections[rec.Type], rec)
 }
 
 // ApplyToRecord applies the outcome on a fresh stored record copy, setting Live/publication fields
