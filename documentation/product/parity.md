@@ -124,9 +124,9 @@ Forms are in scope per ADR 0059. Lists use declared access patterns instead.
 - [x] Custom roles, created without code changes
 - [x] Permissions per role, per content type: create, read, update, delete, publish (none and all)
 - [x] Own scope: records keep their creator; lists, reads and changes are limited to them
-- [ ] Record-level scope per action: none, own records, all records (tracked open work, needs ADR)
+- [x] Record-level scope per action: none, own records, all records (ADR 0012)
 - [x] Field-level permissions: editable, read-only, hidden
-- [ ] Collection-level permissions (clarify scope against per-type grants above)
+- [x] Collection-level permissions: the role matrix per type is the only source (ADR 0080)
 - [x] Admin sessions in cookies with CSRF protection
 - [x] Personal API tokens, revocable, stored as hashes (REST checks each route)
 - [x] Argon2id password hashes with parameters stored per hash

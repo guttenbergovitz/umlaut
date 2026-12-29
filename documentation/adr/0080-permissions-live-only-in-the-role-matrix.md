@@ -1,6 +1,6 @@
 # ADR 0080: Permissions live only in the role matrix
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-29
 
 ## Context
@@ -46,12 +46,12 @@ So the question is whether the model file should also say who may do what.
 
 Option A. The matrix of ADR 0012 is the only source of permissions on content. The model does not name roles.
 
-This replaces one sentence of ADR 0012, about content types that declare allowed roles, and section 4 of `access.md`.
+This replaces one sentence of ADR 0012, about content types that declare allowed roles, and the rule in section 4 of `access.md`.
 The rest of ADR 0012 stays.
 
 After acceptance:
 
-- `access.md` loses section 4, and ADR 0012 gets a note that points here.
+- Section 4 of `access.md` says that the model does not declare roles, and ADR 0012 gets a note that points here.
 - Both lines in `parity.md` are marked done, with a reference to ADR 0012 and this record.
 - No code changes.
 

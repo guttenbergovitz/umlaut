@@ -13,7 +13,7 @@ weight: 5
 | Localisation | 7 | 8 | 87% |
 | Media | 10 | 13 | 76% |
 | Editorial workflow | 19 | 20 | 95% |
-| Access and administration | 18 | 22 | 81% |
+| Access and administration | 20 | 22 | 90% |
 | Delivery | 6 | 11 | 54% |
 | Integrations and operations | 12 | 20 | 60% |
 | Quality | 4 | 6 | 66% |
@@ -48,9 +48,8 @@ The first open items of every area, in the order of the parity list. Items that 
 
 ### Access and administration
 
-- Record-level scope per action: none, own records, all records (tracked open work, needs ADR)
-- Collection-level permissions (clarify scope against per-type grants above)
 - Command-line tools: start a new project
+- Access policy for automated agents
 
 ### Delivery
 
