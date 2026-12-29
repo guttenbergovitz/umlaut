@@ -51,6 +51,18 @@ Webhook change notifications (ADR 0074, `contracts/webhooks.example.yaml`):
   (no URLs, bodies or secrets; URLs in error text become `[url]`). There is no replay button and no REST
   history endpoint.
 
+Scheduled publication and expiry (ADR 0073):
+
+- Schedule UTC deadlines in the panel's **Schedule** page or `PUT /api/v1/{type}/{id}/schedule`. The stack
+  creates one EventBridge rule (`ScheduleRule`) on `rate(1 minute)` targeting `WorkerFunction` with input
+  `{"task":"schedules"}`. Publication on AWS therefore happens **within one minute** of the chosen UTC time;
+  local `serve` runs a 5 s ticker plus a start-up check. Pinned draft revision is published while newer
+  draft edits stay draft; expiry wins after downtime; overlapping worker runs are guarded by repository CAS.
+- For non-Lambda or manual catch-up runs without an HTTP server use
+  `umlaut worker schedules --schema ... --dynamodb-prefix ... --snapshot-s3 ...` (one bounded batch, exits).
+- Scheduled publishes/expiry update the public S3 snapshot via incremental deltas and send configured
+  webhooks via `WebhookQueue` before the worker invocation returns.
+
 Limits of this setup (state on 2026-12-28 — never deployed to real AWS; ADRs 0069, 0071 and 0072 are
 accepted on 2026-12-28 and their implementation branches are in progress):
 

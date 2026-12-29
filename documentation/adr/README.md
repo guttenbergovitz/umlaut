@@ -67,7 +67,7 @@ Routine implementation choices do not need one.
 | 0043 | Typed block field | Accepted |
 | 0044 | Forms and submissions | Accepted |
 | 0045 | Private uploads | Accepted |
-| 0046 | Scheduled publication and expiry | Accepted |
+| 0046 | Scheduled publication and expiry | Superseded in part by 0073 |
 | 0047 | OpenID Connect single sign-on | Accepted |
 | 0048 | Password reset and TOTP sign-in | Accepted |
 | 0049 | API standards alignment | Accepted |
@@ -94,7 +94,7 @@ Routine implementation choices do not need one.
 | 0070 | Incremental snapshot synchronisation | Accepted |
 | 0071 | DynamoDB schema gate and explicit provisioning | Proposed |
 | 0072 | Lambda edge protection, secrets, public forms and mail transport | Proposed |
-| 0073 | Scheduled publication and expiry execution | Proposed |
+| 0073 | Scheduled publication and expiry execution | Accepted |
 | 0074 | Change-notification webhooks | Accepted |
 | 0075 | Snapshot delivery contract and rich-text HTML map | Accepted |
 | 0076 | JSON Merge Patch with legacy PUT kept during deprecation | Accepted |

@@ -87,6 +87,13 @@ func revisionItem(ctx context.Context, rec content.Record, seq int, publication 
 		}
 		out["translations"] = sval(string(tr))
 	}
+	if rec.Schedule != nil {
+		sch, schErr := json.Marshal(rec.Schedule)
+		if schErr != nil {
+			return nil, fmt.Errorf("encode revision schedule of %s: %w", rec.ID, schErr)
+		}
+		out["schedule"] = sval(string(sch))
+	}
 	return out, nil
 }
 
@@ -191,6 +198,7 @@ func (s *Store) create(ctx context.Context, rec content.Record, singleton bool) 
 	if rec.PublicSync != nil {
 		items = append(items, jobPut(s.table(rec.Type), rec.PublicSync))
 	}
+	items = append(items, s.scheduleTxItems(nil, rec.Schedule, rec.Type, rec.ID)...)
 	_, err = s.api.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: items})
 	if singleton && transactionFailed(err, 0) {
 		return content.Record{}, content.ErrSingletonExists
@@ -269,6 +277,7 @@ func (s *Store) Update(ctx context.Context, rec content.Record) error {
 		if rec.PublicSync != nil {
 			txItems = append(txItems, jobPut(s.table(rec.Type), rec.PublicSync))
 		}
+		txItems = append(txItems, s.scheduleTxItems(old.Schedule, rec.Schedule, rec.Type, rec.ID)...)
 		if len(txItems) > 100 {
 			return fmt.Errorf("update record %s: too many items for one DynamoDB transaction (%d)", rec.ID, len(txItems))
 		}
@@ -336,7 +345,14 @@ func (s *Store) Revisions(ctx context.Context, typ, id string) ([]content.Revisi
 				return nil, fmt.Errorf("decode translations of revision of %s: %w", id, err)
 			}
 		}
+		var schedule *content.Schedule
+		if rawSch := attrS(it, "schedule"); rawSch != "" {
+			if schErr := json.Unmarshal([]byte(rawSch), &schedule); schErr != nil {
+				return nil, fmt.Errorf("decode schedule of revision of %s: %w", id, schErr)
+			}
+		}
 		out = append(out, content.Revision{
+			Schedule:     schedule,
 			Translations: translations,
 			Seq:          seq, Published: attrB(it, "published"), Publication: attrB(it, "publication"),
 			Data: data, CreatedAt: at, Author: attrS(it, "author"),

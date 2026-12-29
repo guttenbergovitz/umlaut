@@ -42,6 +42,10 @@ When a snapshot sink is configured and incremental delivery (`ADR 0070`) cannot 
 - **`PUT /api/v1/{type}/{id}` is deprecated** in v1: it still **replaces the draft field map in full** (omitted fields are dropped unless protected by role rules), answers with the RFC 9745 `Deprecation` header, and will be removed in `/api/v2` after the ADR 0022 window (at least 6 months from the release that first deprecates it; no fixed `Sunset` date is set yet).
 - **`DELETE /api/v1/{type}/{id}`** is **permanent** (`svc.Delete`, answers `204` or `409` if another record references it). It does **not** move the record to Trash. Soft delete, restore and purge (**Trash**) are available in the browser panel only; v1 has no REST trash endpoints.
 
+## Scheduled publication and expiry (ADR 0073)
+
+Set UTC deadlines with `PUT /api/v1/{type}/{id}/schedule` (`{"publish_at":"2026-12-29T09:00:00Z","expire_at":null,"schedule_version":1}`) and cancel with `DELETE /api/v1/{type}/{id}/schedule?schedule_version=1` (both require publish permission). Scheduling pins the current saved draft revision (`pinned_revision` in the record's optional `schedule` object) — later draft edits do not change what publishes, and at run time only the pinned content is copied into `live` while a newer draft stays unpublished in `data`. Changing or cancelling with a stale `schedule_version` answers `412 precondition-failed`; scheduling an unapproved draft on an `approval` workflow answers `409`. Expiry wins when both deadlines pass while workers were down. Scheduled runs emit the same snapshot updates and webhooks as manual publish. Timing: within **1 minute** on AWS (EventBridge cron) and within **5 seconds** on local `serve`. Full reference: [Scheduled publication](../../reference/scheduled-publication/).
+
 ## Versions and optimistic concurrency (`ETag` / `If-Match`)
 
 Every record response carries an HTTP `ETag` header such as `"3"` — the current draft revision sequence number (the number is in the HTTP header, not a JSON field). Send that value back in `If-Match` on `PATCH`, `PUT`, publish, unpublish, discard, restore or translation writes to pin the draft you read:

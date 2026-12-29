@@ -370,6 +370,91 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/{type}/{id}/schedule:
+    parameters:
+      - $ref: '#/components/parameters/Type'
+      - $ref: '#/components/parameters/Id'
+    put:
+      summary: Schedule publication of the pinned draft and/or expiry
+      description: >
+        Pins the current saved draft revision and sets UTC publish_at and/or expire_at deadlines
+        (ADR 0073, ADR 0046). On workflow approval types the pinned draft must be approved. Publish-now
+        and unpublish cancel deadlines. Scheduled execution runs within one minute of the deadline on
+        AWS (EventBridge rate(1 minute)) and within 5 seconds on local serve. Draft saves never trigger
+        webhooks, but a scheduled publish or expiry updates the public snapshot and emits change
+        notifications just like manual publish/unpublish. An already-set schedule is replaced.
+      operationId: putSchedule
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleInput'
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: The record with its updated schedule. The live public copy is unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+        '400':
+          description: Invalid or missing deadlines, or neither publish_at nor expire_at has a value.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The pinned draft needs approval before it can be scheduled (urn:umlaut:problem:conflict).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: The draft If-Match or the schedule_version no longer matches (urn:umlaut:problem:precondition-failed). Nothing was written.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      summary: Cancel pending publication and expiry deadlines
+      description: Clears publish_at and expire_at and advances schedule_version (ADR 0073).
+      operationId: deleteSchedule
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+        - name: schedule_version
+          in: query
+          required: false
+          description: Expected schedule_version; mismatch answers 412 and changes nothing.
+          schema:
+            type: integer
+            format: int64
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: The record with deadlines cleared.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+        '401':
+          $ref: '#/components/responses/Unauthorised'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          description: The draft If-Match or schedule_version is stale (urn:umlaut:problem:precondition-failed).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/{type}/{id}/translations/{locale}:
     parameters:
       - $ref: '#/components/parameters/Type'
@@ -1167,9 +1252,54 @@ components:
           description: >
             Present and true when the record's publish state committed but the public snapshot
             copy is queued for retry (ADR 0070). Omitted once the public copy is confirmed.
+        schedule:
+          $ref: '#/components/schemas/Schedule'
+
         data:
           type: object
           additionalProperties: true
+    Schedule:
+      type: object
+      description: Active schedule deadlines, pinned revision and last failure for review (ADR 0073).
+      required: [pinned_revision, schedule_version]
+      properties:
+        publish_at:
+          type: [string, "null"]
+          format: date-time
+          description: UTC time when the pinned draft revision will publish. Null when absent or already applied/cancelled.
+        expire_at:
+          type: [string, "null"]
+          format: date-time
+          description: UTC time when the record will be unpublished. If both deadlines pass during downtime, expiry wins.
+        pinned_revision:
+          type: integer
+          description: Draft revision sequence pinned when the schedule was last set. Later draft edits do not change it.
+        schedule_version:
+          type: integer
+          format: int64
+          description: Monotonic small integer generation per schedule (1, 2, ...), safe as a JSON number; used to reject stale reschedule/cancel requests.
+        failure:
+          type: string
+          description: Present only when a due publication failed validation, references or approval and awaits editor review.
+    ScheduleInput:
+      type: object
+      additionalProperties: false
+      anyOf:
+        - required: [publish_at]
+        - required: [expire_at]
+      properties:
+        publish_at:
+          type: [string, "null"]
+          format: date-time
+          description: RFC 3339 UTC timestamp (offset 00:00) or null to leave no publication deadline. At least one deadline must be non-null.
+        expire_at:
+          type: [string, "null"]
+          format: date-time
+          description: RFC 3339 UTC timestamp (offset 00:00) or null for no expiry deadline.
+        schedule_version:
+          type: integer
+          format: int64
+          description: Schedule version last read by the editor; mismatch with the stored schedule_version answers 412.
     Problem:
       description: RFC 9457 problem details (ADR 0023). error repeats detail during the migration window.
       type: object

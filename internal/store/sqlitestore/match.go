@@ -143,7 +143,7 @@ func buildMatch(typ string, m content.Match) (expr, error) {
 	if m.SortField != "id" {
 		order = join(order, t(", id"), t(dir))
 	}
-	return join(t("SELECT id, published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations, live_translations, updated_at, updated_by, review FROM records WHERE"), where,
+	return join(t("SELECT id, published, data, created_by, live, first_published_at, last_published_at, deleted_at, translations, live_translations, updated_at, updated_by, review, schedule FROM records WHERE"), where,
 		order, t("LIMIT"), v(m.Limit)), nil
 }
 
@@ -238,8 +238,8 @@ func scanRecords(rows *sql.Rows, typ string) ([]content.Record, error) {
 	for rows.Next() {
 		var id, data, owner string
 		var published int
-		var live, firstPub, lastPub, deleted, translations, liveTr, updated, updatedBy, review sql.NullString
-		if err := rows.Scan(&id, &published, &data, &owner, &live, &firstPub, &lastPub, &deleted, &translations, &liveTr, &updated, &updatedBy, &review); err != nil {
+		var live, firstPub, lastPub, deleted, translations, liveTr, updated, updatedBy, review, schedule sql.NullString
+		if err := rows.Scan(&id, &published, &data, &owner, &live, &firstPub, &lastPub, &deleted, &translations, &liveTr, &updated, &updatedBy, &review, &schedule); err != nil {
 			return nil, fmt.Errorf("scan record: %w", err)
 		}
 		rec, err := decode(id, typ, published, data, owner, live, firstPub, lastPub, deleted, translations, liveTr)
@@ -248,6 +248,9 @@ func scanRecords(rows *sql.Rows, typ string) ([]content.Record, error) {
 		}
 		rec.UpdatedAt, rec.UpdatedBy = parseNullTime(updated), updatedBy.String
 		if rec.Review, err = parseReview(review); err != nil {
+			return nil, err
+		}
+		if rec.Schedule, err = parseScheduleJSON(schedule); err != nil {
 			return nil, err
 		}
 		out = append(out, rec)
