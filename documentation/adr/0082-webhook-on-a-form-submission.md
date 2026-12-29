@@ -1,6 +1,6 @@
 # ADR 0082: Webhook on a form submission
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-29
 
 ## Context

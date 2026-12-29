@@ -103,4 +103,4 @@ Routine implementation choices do not need one.
 | 0079 | Reusable content is a record chosen in a block | Accepted |
 | 0080 | Permissions live only in the role matrix | Accepted |
 | 0081 | Editing some fields needs JavaScript, saving never loses them | Accepted |
-| 0082 | Webhook on a form submission | Proposed |
+| 0082 | Webhook on a form submission | Accepted |
