@@ -18,7 +18,7 @@ umlaut flips that arrangement:
 2. **Publishing writes published artefacts.** When a record is published, unpublished, trashed or deleted, umlaut writes its published snapshot (`<id>.json`, `<id>.md`, `<type>/index.json`, `manifest.json` and `llms.txt`, plus locale variants) to a directory or an S3 bucket.
 3. **Reading happens on the public plane.** Your external static site generator builds HTML from those snapshot files (or from REST reads during the build) and deploys static pages. Visitors receive static HTML from a CDN, with no CMS code or database serving page requests.
 
-**One honest exception today — media files.** Snapshot files contain text, blocks and references, and published media records appear in `media/<id>.json` with metadata (`alt`, `width`, `height`, `mime`), **but the uploaded media bytes are still served dynamically by umlaut at `/media/{id}/…` URLs** (cached 1 hour). To keep media off umlaut today, copy media files into your static hosting during your site build. Publishing media directly to public S3/CloudFront is proposed in ADR 0069. Details are in [Build a site with umlaut](../../developer-guide/building-a-site/) and [Deploying umlaut](../deploying/).
+**Media files go the same way.** With a snapshot destination configured, publishing also writes the images a record uses, and their preset variants, under `media/<id>/<version>/…`, and the record's JSON lists their public addresses in `assets`. Without one, or for a site that reads the API, media is served by umlaut at `/media/{id}/…` (cached 1 hour). Details are in [Build a site with umlaut](../../developer-guide/building-a-site/) and [Deploying umlaut](../deploying/).
 
 ## Who does what: umlaut vs your framework
 
@@ -40,12 +40,12 @@ Saying *no* clearly keeps the architecture honest and costs predictable ([ADR 00
 - No GraphQL, no full-text search over record bodies, and no arbitrary filtering/sorting beyond declared access patterns.
 - No PostgreSQL or MariaDB backends, no legacy public HTML routes (`/{type}/{id}`), and no embedded `bbolt` cache.
 
-Forms are built. Change-notification webhooks and scheduled publication are **prioritised and specified** in Proposed ADRs 0074 and 0073 (awaiting owner acceptance — they do not exist in shipped code yet).
+Forms, scheduled publication and change-notification webhooks are built. Navigation menus managed as content are not.
 
 ## Current maturity (be candid with your team)
 
-- **Ready to try and self-host with SQLite:** local editing, page building, approval, revisions, roles, TOTP/OIDC, media, localisation and forms run today and are covered by unit, contract and race-detector tests.
-- **AWS-first is still a milestone, not a turnkey release:** DynamoDB and S3 backends pass shared contract suites on LocalStack, but CloudFormation templates have never run on a real AWS account, DynamoDB lacks the startup schema-change gate (which runs on SQLite only), and snapshot/media delivery on AWS has open architecture proposals (ADRs 0069–0072). Read [Deploying umlaut](../deploying/) before planning a production AWS rollout.
+- **Ready to try and self-host with SQLite:** local editing, page building, approval, scheduling, revisions, roles, TOTP/OIDC, media, localisation and forms run today and are covered by unit, contract and race-detector tests.
+- **AWS-first is still a milestone, not a turnkey release:** DynamoDB and S3 backends pass shared contract suites on LocalStack, but the CloudFormation templates have never run on a real AWS account. Expect to fix things on the first deployment. Read [Deploying umlaut](../deploying/) before planning a production AWS rollout.
 
 ## Where to go next
 
