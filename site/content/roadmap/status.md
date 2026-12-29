@@ -8,7 +8,7 @@ weight: 5
 
 | Area | Done | Total | Progress |
 | --- | ---: | ---: | ---: |
-| Content model | 28 | 32 | 87% |
+| Content model | 29 | 32 | 90% |
 | Rich content | 11 | 12 | 91% |
 | Localisation | 7 | 8 | 87% |
 | Media | 10 | 13 | 76% |
@@ -25,8 +25,8 @@ The first open items of every area, in the order of the parity list. Items that 
 ### Content model
 
 - Schema split across several files
-- Reusable content components
 - Integration data fields and configuration constants
+- Opt-in schema editing in development
 
 ### Rich content
 

@@ -112,6 +112,42 @@ Fields appear in the order written in YAML. Top-level layout options change only
       cover: {type: image}
 ```
 
+## Content used on many pages
+
+A call to action or a notice that many pages show is a collection of its own, chosen through a `relation` in a block ([ADR 0079](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0079-reusable-content-is-a-record-chosen-in-a-block.md)). An editor changes the record once and publishes it; the pages stay as they are.
+
+<!-- example: shared-model -->
+```yaml
+collections:
+  ctas:
+    name: Calls to action
+    label: title
+    fields: &cta
+      title: {type: text, required: true}
+      button: {type: text}
+      address: {type: url}
+  pages:
+    name: Pages
+    label: title
+    fields:
+      title: {type: text, required: true}
+      sections:
+        type: blocks
+        repeatable: true
+        blocks:
+          cta:
+            label: Call to action
+            fields: *cta
+          shared_cta:
+            label: Shared call to action
+            fields:
+              item: {type: relation, to: ctas, required: true}
+```
+
+`cta` holds content of one page. `shared_cta` shows a record that other pages may use too. Both have the same fields: `&cta` names a set of fields and `*cta` repeats it. This is plain YAML and works for any fields in the file.
+
+Publishing a page does not publish the records it shows. The panel marks a chosen record as **Not public** until it is published, and the site leaves its block out. [The site guide](../building-a-site/#rendering-content-shared-by-many-pages) has the function that reads the records.
+
 ## Preview in your site
 
 ```yaml

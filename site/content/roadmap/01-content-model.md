@@ -1,6 +1,6 @@
 ---
 title: "Content model"
-description: "28 of 32 done."
+description: "29 of 32 done."
 weight: 10
 ---
 
@@ -36,6 +36,6 @@ weight: 10
 - [x] Schema change gate for breaking changes on SQLite and DynamoDB (ADR 0010, ADR 0071 — DynamoDB baseline in identity table, `--accept-schema-change` / `UMLAUT_ACCEPT_SCHEMA_CHANGE` override, baseline saved after successful startup)
 - [x] Explicit non-HTTP provisioning CLI `umlaut schema apply` and `umlaut schema reconcile` (ADR 0071): creates tables, adds missing GSIs sequentially with ACTIVE waits and key backfill on existing items, runs schema gate before baseline save, rebuilds public snapshot and slug claims under installation write lock without starting an HTTP server
 - [ ] Schema split across several files
-- [ ] Reusable content components
+- [x] Reusable content components: a record chosen in a block (ADR 0079)
 - [ ] Integration data fields and configuration constants
 - [ ] Opt-in schema editing in development

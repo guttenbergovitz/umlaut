@@ -219,6 +219,31 @@ const { sections = [] } = Astro.props;
 
 **Resolving relations and slugs during a build:** relations store record IDs, so build a lookup map (`Map<id, record>`) in your build for the target type before rendering pages (with snapshots: read `<type>/index.json` and the listed `<id>.json` files in parallel; with REST: page through `GET /api/v1/{target}?pattern=all` — or a declared access pattern — until `has_next` is false). URL slugs live in `data.slug` (or the name of your slug field); umlaut does not dictate your public URL structure. Slugs are unique in the default language and are not translated; non-default locale URLs should use locale-prefixed routes rather than localised slugs today.
 
+### Rendering content shared by many pages
+
+A block may hold a record that other pages use too, such as a call to action ([how to model it](../content-model/#content-used-on-many-pages)). This function puts the record in place of its ID. `shared` names the block, its field and the type; `find(type, id)` returns the published record, or nothing when there is no such file.
+
+<!-- example: shared-js -->
+```js
+export function withShared(sections = [], shared, find) {
+  return sections.flatMap((entry) => {
+    const filled = { ...entry };
+    for (const [field, type] of Object.entries(shared[entry.type] ?? {})) {
+      filled[field] = find(type, entry[field]);
+      // The record is not public, so the page shows nothing in its place.
+      if (!filled[field]) return [];
+    }
+    return [filled];
+  });
+}
+```
+
+```js
+withShared(page.data.sections, { shared_cta: { item: "ctas" } }, find);
+```
+
+The component of `shared_cta` then reads `Astro.props.item.data.title`. In a snapshot, `find` reads `<type>/<id>.json`, or `<type>/<locale>/<id>.json` for another language. The keys of the page's `html` map, such as `sections.2.body`, count the blocks as stored, so read them before you call this function. Rebuild the site when a shared record changes; the page itself does not change.
+
 ### Rendering a menu
 
 A menu holds record IDs, so that a changed title or slug never breaks it ([ADR 0077](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0077-navigation-menus.md)). Your build looks the records up and builds the addresses. This function does it: `find(type, id)` returns the published record, or nothing when there is no such file, and `href(record)` is your own URL rule.

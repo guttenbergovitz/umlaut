@@ -114,3 +114,54 @@ true
 		t.Errorf("links =\n%s\nwant\n%s", out, want)
 	}
 }
+
+// The guide's function for shared content fills in a public record and leaves out a block without one.
+func TestSiteGuideSharedExample_FillsInPublicRecords(t *testing.T) {
+	root := repoRoot(t)
+	guide := func(name string) string {
+		raw, err := os.ReadFile(filepath.Join(root, "site", "content", "developer-guide", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	model, err := schema.Load([]byte(markedBlock(t, guide("content-model.md"), "shared-model", "yaml")))
+	if err != nil {
+		t.Fatalf("guide model: %v", err)
+	}
+	sections := []any{
+		map[string]any{"type": "cta", "title": "Own"},
+		map[string]any{"type": "shared_cta", "item": "a"},
+		map[string]any{"type": "shared_cta", "item": "b"},
+	}
+	if problems := model.Collections["pages"].Validate(map[string]any{"title": "Home", "sections": sections}); len(problems) > 0 {
+		t.Fatalf("guide model refuses the page: %+v", problems)
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed")
+	}
+	dir := t.TempDir()
+	script := markedBlock(t, guide("building-a-site.md"), "shared-js", "js") + `
+const find = (type, id) => ({ "ctas/a": { id, data: { title: "Shared" } } })[type + "/" + id];
+console.log(JSON.stringify(withShared(JSON.parse(process.argv[2]), { shared_cta: { item: "ctas" } }, find)));
+console.log(JSON.stringify(withShared(undefined, {}, find)));
+`
+	if err = os.WriteFile(filepath.Join(dir, "run.mjs"), []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	in, err := json.Marshal(sections)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.CommandContext(t.Context(), node, filepath.Join(dir, "run.mjs"), string(in)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	want := `[{"title":"Own","type":"cta"},{"item":{"id":"a","data":{"title":"Shared"}},"type":"shared_cta"}]
+[]
+`
+	if string(out) != want {
+		t.Errorf("sections =\n%s\nwant\n%s", out, want)
+	}
+}
