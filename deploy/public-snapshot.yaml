@@ -76,6 +76,8 @@ Resources:
             Resource: !GetAtt Bucket.Arn
           - Effect: Allow
             Action:
+              # Versioned writes read the object first (ADR 0070).
+              - s3:GetObject
               - s3:PutObject
               - s3:DeleteObject
             Resource: !Sub "${Bucket.Arn}/*"

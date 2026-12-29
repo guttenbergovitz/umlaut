@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -18,7 +19,7 @@ import (
 )
 
 // runWorker implements non-HTTP worker CLI subcommands (ADR 0073): `umlaut worker schedules` applies
-// one bounded batch of due scheduled publications and expiries and exits. Suitable for cron/CI runs.
+// one bounded batch of due scheduled publications and expiries, retries pending public copies and exits. Suitable for cron/CI runs.
 func runWorker(args []string, getenv func(string) string, out io.Writer) error {
 	if len(args) == 0 || args[0] != "schedules" {
 		return fmt.Errorf("worker: expected subcommand schedules")
@@ -110,5 +111,5 @@ func runWorker(args []string, getenv func(string) string, out io.Writer) error {
 
 	applied, runErr := svc.ApplyDueSchedules(ctx, time.Now().UTC(), *limit)
 	_, _ = fmt.Fprintf(out, "applied %d due schedules\n", applied)
-	return runErr
+	return errors.Join(runErr, svc.ReconcilePublic(ctx))
 }

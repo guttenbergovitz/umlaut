@@ -75,7 +75,12 @@ func (s *Service) SyncPublic(ctx context.Context) error {
 	return nil
 }
 
+// publicSyncBatch is how many records one delta carries. Markers are cleared after each batch, so a run
+// that is cut off keeps its progress and one bad record holds back only its own batch.
+const publicSyncBatch = 25
+
 // ReconcilePublic retries pending public-copy deliveries without rewriting unchanged records (ADR 0070).
+// The schedule loop, the worker Lambda and `umlaut worker schedules` call it on every run.
 func (s *Service) ReconcilePublic(ctx context.Context) error {
 	psr, tracks := s.repo.(PublicSyncRepository)
 	dp, delta := s.publisher.(DeltaPublisher)
@@ -84,7 +89,10 @@ func (s *Service) ReconcilePublic(ctx context.Context) error {
 	}
 	s.syncMu.Lock()
 	defer s.syncMu.Unlock()
-	failed := s.applyPendingJobsLocked(ctx, psr, dp, nil)
+	failed, err := s.applyPendingJobsLocked(ctx, psr, dp, nil)
+	if err != nil {
+		return fmt.Errorf("list pending public copies: %w", err)
+	}
 	if len(failed) > 0 {
 		names := make([]string, 0, len(failed))
 		for t := range failed {
@@ -130,7 +138,7 @@ func (s *Service) afterPublicRecord(ctx context.Context, typ string, rec Record,
 		dp := s.publisher.(DeltaPublisher)
 		psr := s.repo.(PublicSyncRepository)
 		s.syncMu.Lock()
-		failed := s.applyPendingJobsLocked(ctx, psr, dp, job)
+		failed, _ := s.applyPendingJobsLocked(ctx, psr, dp, job)
 		s.syncMu.Unlock()
 		if failed[typ] {
 			rec.PublicPending = true
@@ -150,7 +158,7 @@ func (s *Service) afterPublicDelete(ctx context.Context, typ string, job *Public
 		dp := s.publisher.(DeltaPublisher)
 		psr := s.repo.(PublicSyncRepository)
 		s.syncMu.Lock()
-		failed := s.applyPendingJobsLocked(ctx, psr, dp, job)
+		failed, _ := s.applyPendingJobsLocked(ctx, psr, dp, job)
 		s.syncMu.Unlock()
 		if failed[typ] {
 			_ = psr.PutPublicSync(ctx, *job)
@@ -161,11 +169,12 @@ func (s *Service) afterPublicDelete(ctx context.Context, typ string, job *Public
 }
 
 // applyPendingJobsLocked runs under syncMu and delivers all pending jobs plus extra. It returns the set
-// of type names whose delta or marker cleanup failed.
-func (s *Service) applyPendingJobsLocked(ctx context.Context, psr PublicSyncRepository, dp DeltaPublisher, extra *PublicSyncJob) map[string]bool {
+// of type names whose record read, delta or marker cleanup failed, and the error of listing pending jobs;
+// extra is delivered even when listing fails.
+func (s *Service) applyPendingJobsLocked(ctx context.Context, psr PublicSyncRepository, dp DeltaPublisher, extra *PublicSyncJob) (map[string]bool, error) {
 	merged := map[string]PublicSyncJob{}
-	jobs, err := psr.PendingPublicSync(ctx, 500)
-	if err == nil {
+	jobs, listErr := psr.PendingPublicSync(ctx, 500)
+	if listErr == nil {
 		for _, j := range jobs {
 			merged[j.Type+"\x1f"+j.ID] = j
 		}
@@ -177,30 +186,84 @@ func (s *Service) applyPendingJobsLocked(ctx context.Context, psr PublicSyncRepo
 		}
 	}
 	failedTypes := map[string]bool{}
-	byTypeJobs := map[string][]PublicSyncJob{}
-	byTypeChanges := map[string][]DeltaChange{}
+	type pendingChange struct {
+		job    PublicSyncJob
+		change DeltaChange
+	}
+	byType := map[string][]pendingChange{}
 	for _, j := range merged {
 		ch := DeltaChange{ID: j.ID, Version: j.Version}
 		if !j.Remove {
-			stored, getErr := s.repo.Get(ctx, j.Type, j.ID)
-			if getErr == nil && stored.Published && stored.DeletedAt == nil {
-				pub := stored.public()
-				ch.Record = &pub
+			pub, getErr := s.publicForm(ctx, j.Type, j.ID)
+			if getErr != nil {
+				// The record is unknown, not gone: keep the marker instead of removing public objects.
+				failedTypes[j.Type] = true
+				continue
+			}
+			ch.Record = pub
+		}
+		byType[j.Type] = append(byType[j.Type], pendingChange{job: j, change: ch})
+	}
+	for _, typ := range slices.Sorted(maps.Keys(byType)) {
+		pending := byType[typ]
+		slices.SortFunc(pending, func(a, b pendingChange) int { return strings.Compare(a.job.ID, b.job.ID) })
+		for batch := range slices.Chunk(pending, publicSyncBatch) {
+			changes := make([]DeltaChange, len(batch))
+			done := make([]PublicSyncJob, len(batch))
+			for i, p := range batch {
+				changes[i], done[i] = p.change, p.job
+			}
+			if err := s.deliver(ctx, dp, typ, changes); err != nil {
+				failedTypes[typ] = true
+				continue
+			}
+			if err := psr.ClearPublicSync(ctx, done); err != nil {
+				failedTypes[typ] = true
 			}
 		}
-		byTypeJobs[j.Type] = append(byTypeJobs[j.Type], j)
-		byTypeChanges[j.Type] = append(byTypeChanges[j.Type], ch)
 	}
-	for _, typ := range slices.Sorted(maps.Keys(byTypeChanges)) {
-		changes := byTypeChanges[typ]
-		slices.SortFunc(changes, func(a, b DeltaChange) int { return strings.Compare(a.ID, b.ID) })
+	return failedTypes, listErr
+}
+
+// publicForm returns the public form of a stored record, or nil when it is not public.
+func (s *Service) publicForm(ctx context.Context, typ, id string) (*Record, error) {
+	rec, err := s.repo.Get(ctx, typ, id)
+	if errors.Is(err, ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !rec.Published || rec.DeletedAt != nil {
+		return nil, nil
+	}
+	pub := rec.public()
+	return &pub, nil
+}
+
+// deliver applies changes and then reads each record again. Another process may have published or
+// withdrawn it meanwhile, and a deleted object keeps no version that would stop an older write, so a
+// record whose public state moved is applied again. The version is kept: a newer object stays in place.
+func (s *Service) deliver(ctx context.Context, dp DeltaPublisher, typ string, changes []DeltaChange) error {
+	const attempts = 3
+	for range attempts {
 		if err := dp.ApplyDelta(ctx, typ, changes); err != nil {
-			failedTypes[typ] = true
-			continue
+			return err
 		}
-		if err := psr.ClearPublicSync(ctx, byTypeJobs[typ]); err != nil {
-			failedTypes[typ] = true
+		var moved []DeltaChange
+		for _, ch := range changes {
+			now, err := s.publicForm(ctx, typ, ch.ID)
+			if err != nil {
+				return err
+			}
+			if (now == nil) != (ch.Record == nil) {
+				moved = append(moved, DeltaChange{ID: ch.ID, Record: now, Version: ch.Version})
+			}
 		}
+		if len(moved) == 0 {
+			return nil
+		}
+		changes = moved
 	}
-	return failedTypes
+	return fmt.Errorf("public state of %s keeps changing", typ)
 }

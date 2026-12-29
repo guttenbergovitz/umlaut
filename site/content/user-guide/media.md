@@ -45,9 +45,9 @@ A change to the focal point or the crop reaches the public image when the image 
 | `/media/{id}/original.{ext}` | the uploaded file, as stored (`Cache-Control: public, max-age=3600`) |
 | `/media/{id}/{preset}.{ext}` | a derivative made from a preset (`Cache-Control: public, max-age=3600`) |
 
-**Today these URLs are served by umlaut itself** (even on the AWS Lambda deployment), from local disk or S3 originals with derivatives cached locally. They answer anonymously for **published** media records only; unpublished media answers `404`. Editors see draft previews through authenticated panel routes.
+**These URLs are served by umlaut itself**, from local disk or S3 originals with derivatives cached locally. They answer anonymously for **published** media records only; unpublished media answers `404`. Editors see draft previews through authenticated panel routes.
 
-This matters when hosting your public HTML statically: point public image URLs at umlaut's `/media/...` URLs (cached 1 hour, but hitting the CMS) **or** copy media files into your static hosting during your site build, using metadata in `media/<id>.json` / the API (`mime`, `width`, `height`, `alt`, `filename`). Publishing media directly onto public S3/CloudFront is proposed in ADR 0069 — see [Build a site with umlaut](../../developer-guide/building-a-site/) for exact JSON shapes and URL-building helpers.
+When a snapshot destination is configured, publishing also writes the images a record uses, and their variants, to the public copy under `media/<id>/<version>/…`. A static site should use those addresses, listed in the `assets` map of each record's JSON, and never call umlaut for images. Unpublished media is removed from the public copy by the next full sync: at server start, or with `umlaut schema reconcile` on AWS. See [Build a site with umlaut](../../developer-guide/building-a-site/) for the JSON shapes.
 
 ## Presets
 

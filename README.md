@@ -8,8 +8,8 @@
 # umlaut
 
 A headless content management system written in Go. It has a content model in YAML,
-validation, drafts and publishing, approval before publication, revisions, users with roles and field rules,
-localisation, media library, public forms, a REST API, and a browser admin panel. Records persist in
+validation, drafts and publishing, approval before publication, scheduled publication, revisions, users with roles and field rules,
+localisation, media library, public forms, change webhooks, a REST API, and a browser admin panel. Records persist in
 SQLite when you pass `--db` or in DynamoDB when you pass `--dynamodb-prefix`.
 
 Umlaut is aimed at teams that run many landing pages and small sites on AWS. The public site is
@@ -68,8 +68,8 @@ read -s NEW_PASSWORD && printf '%s\n' "$NEW_PASSWORD" | bin/umlaut admin reset-p
 
 umlaut is pre-1.0. The API and the content model may still change. The order of work and current priorities
 are in [documentation/product/roadmap.md](documentation/product/roadmap.md); public per-area progress is in
-the [roadmap](https://guttenbergovitz.github.io/umlaut/roadmap/). At this point 108 of 140
-features in the parity list are done (`site/data/progress.yaml`). The latest tagged release is v0.51.0; see
+the [roadmap](https://guttenbergovitz.github.io/umlaut/roadmap/). At this point 113 of 144
+features in the parity list are done (`site/data/progress.yaml`). The latest tagged release is v0.52.0; see
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Try it in containers
@@ -83,11 +83,8 @@ It runs on LocalStack with its own content model and a few sample records (`dock
 
 ## Not yet built
 
-Navigation menus managed as content, scheduling and webhooks (unscheduled or deferred), and a deployment
-that has run on real AWS (templates are written and tested locally on LocalStack only). Public media on the
-static snapshot plane and incremental snapshot publishing are Proposed in ADRs 0069–0070; DynamoDB schema
-gate/provisioning and Lambda WAF/secrets/OIDC/forms topology in ADRs 0071–0072 — all four await owner
-acceptance. AI assistant and MCP server are deferred unless a new ADR accepts them.
+Navigation menus managed as content, and a deployment that has run on real AWS (templates are written and
+tested locally on LocalStack only). AI assistant and MCP server are deferred unless a new ADR accepts them.
 See `documentation/product/parity.md` and `documentation/product/roadmap.md`.
 
 ## Quality gates

@@ -179,8 +179,9 @@ func deltaTestRecord(id, title string, translated bool) content.Record {
 	return rec
 }
 
-func indexIDs(t *testing.T, sink *memVersionedSink, key string) []string {
+func indexIDs(t *testing.T, sink *memVersionedSink) []string {
 	t.Helper()
+	const key = "pages/index.json"
 	body, _, _, err := sink.GetVersioned(t.Context(), key)
 	if err != nil {
 		t.Fatalf("get %s: %v", key, err)
@@ -230,7 +231,7 @@ func TestPublisher_ApplyDeltaWritesOnlyAffectedObjectsWithoutListing(t *testing.
 	if got := sink.etagOf("pages/p002.json"); got != otherEtag {
 		t.Fatalf("unrelated record p002 was rewritten: etag %s -> %s", otherEtag, got)
 	}
-	ids := indexIDs(t, sink, "pages/index.json")
+	ids := indexIDs(t, sink)
 	if len(ids) != 500 {
 		t.Fatalf("index has %d ids, want 500", len(ids))
 	}
@@ -282,7 +283,7 @@ func TestPublisher_ApplyDeltaDeletesRemovedAndStaleLocaleAndRespectsVersions(t *
 	if sink.has("pages/p002.json") || sink.has("pages/p002.md") || sink.has("pages/pl/p002.json") {
 		t.Fatal("removed record still has public objects")
 	}
-	if got := indexIDs(t, sink, "pages/index.json"); !slices.Equal(got, []string{"p001"}) {
+	if got := indexIDs(t, sink); !slices.Equal(got, []string{"p001"}) {
 		t.Fatalf("index ids after remove = %v, want [p001]", got)
 	}
 }
@@ -327,7 +328,7 @@ func TestPublisher_ApplyDeltaIndexConflictRetriesWithoutLosingConcurrentIDs(t *t
 	if err := pub.ApplyDelta(t.Context(), "pages", []content.DeltaChange{{ID: rec.ID, Record: &rec, Version: 100}}); err != nil {
 		t.Fatalf("ApplyDelta: %v", err)
 	}
-	got := indexIDs(t, sink, "pages/index.json")
+	got := indexIDs(t, sink)
 	if !slices.Equal(got, []string{"concurrent", "existing", "p001"}) {
 		t.Fatalf("index ids = %v", got)
 	}

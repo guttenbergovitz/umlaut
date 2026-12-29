@@ -125,14 +125,18 @@ Accepted by the owner alongside ADR 0075 (`umlaut-hra`). Implementation decision
   a `snapshot-version` object metadata value so a slow older write cannot overwrite a newer one. Before deleting a key the writer checks its
   stored `snapshot-version` and skips deletion if a newer version exists, then calls `DeleteObject`
   without `If-Match` (S3 rejects `If-Match` on `DeleteObject` for non-versioned buckets with 501).
+  A deleted key keeps no version, so after every delta the writer reads the record again (strongly
+  consistent on DynamoDB) and re-applies when its public state moved. Known limit: a process killed
+  between its write and this check can leave the older state until the next change of that record or a
+  full `schema reconcile`.
 - Type `index.json` and `manifest.json` updates use compare-and-swap retries on ETag instead of blind
   overwrites, and never call `ListObjectsV2`. Index membership reflects the applied delta; concurrent
   writers in different processes converge on retry, while per-record object versions prevent record
   rollback.
 - SQS (Option B's queue) is deferred per this ADR's decision. Dirty/pending markers live in the
   repository (in the same transaction as the record write) and are retried on the next publish of any
-  record of the same installation, on `SyncPublic` / `ReconcilePublic`, and can be drained by a future
-  scheduled trigger once ADR 0071 lands. Local development and single-instance `serve` need no extra
+  record of the same installation, on `SyncPublic` / `ReconcilePublic`, and on every scheduled
+  run (the ADR 0073 `rate(1 minute)` worker, the local 5 s loop and `umlaut worker schedules`). Local development and single-instance `serve` need no extra
   infrastructure.
 - Hard `Delete` removes `<id>.json`, `<id>.md` and locale variants inline after commit (O(1)); if that
   removal fails, a durable tombstone sync job remains for retry.
