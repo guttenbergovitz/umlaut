@@ -190,6 +190,8 @@ Accepted by the human owner on 2026-12-28 (`umlaut-6ow` closed). Implementation 
     headers or running any handler. On success it deletes `X-Umlaut-Origin-Secret` from `r.Header` (so the
     secret never propagates into app handlers/logs) and then applies the existing `X-Amzn-Request-Context`
     client IP and HTTPS restoration. When `UMLAUT_ORIGIN_SECRET` is empty it behaves as before.
+  - Correction 2026-12-29: behind CloudFront the request context address is the CloudFront server, so with
+    a valid secret the client IP is the last `X-Forwarded-For` entry that is not that server.
   - `serve.go` passes `getenv("UMLAUT_ORIGIN_SECRET")` to it on Lambda. `lambda.yaml` sets
     `UMLAUT_ORIGIN_SECRET` on `Function` via the same Secrets Manager dynamic reference to the generated
     `OriginVerifySecret` (`AWS::SecretsManager::Secret` with `GenerateSecretString` key `token`,
