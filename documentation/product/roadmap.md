@@ -89,7 +89,7 @@ two stacked Gitflow branches awaiting batch merge/push approval:
    `rate(1 minute)` rule to `WorkerFunction` on AWS, 5 s ticker + start-up pass locally, and non-HTTP CLI
    `umlaut worker schedules`. Reference: `documentation/reference/scheduled-publication.md`.
 
-### Public-plane architecture — Structural fixes for S3 snapshot and AWS runtime (ADRs 0069, 0071, 0072 accepted; ADR 0069 built on branch)
+### Public-plane architecture — Structural fixes for S3 snapshot and AWS runtime (ADRs 0069–0072 accepted; ADRs 0069 and 0071 built on local branches)
 
 **Shipped from this section (owner-accepted 2026-12-28):**
 - **ADR 0075 — Snapshot delivery contract and rich-text HTML map (`umlaut-8wq`, `umlaut-hra`):**
@@ -116,17 +116,21 @@ does not build consumer themes or page renderers.
   snapshot JSON (contract in `contracts/snapshot/record.schema.json` + golden) and public URLs in rich-text
   `html` via `richtext.WithMediaURL`; only published media resolved, unpublished never public; versioned
   cleanup on full `media` reconcile; `SnapshotPublicUrl` parameter / `UMLAUT_SNAPSHOT_PUBLIC_URL`.
-- **ADR 0071 — DynamoDB schema gate and explicit provisioning (`umlaut-ic8.4`):** ADR 0010 schema gate
-   on DynamoDB (today SQLite-only despite `--accept-schema-change`), plus non-HTTP CLI `schema apply` /
-   `schema reconcile` for tables/GSIs, slug claims and public copy — replacing "run a local server
-   against cloud DynamoDB and Ctrl-C" and Lambda `--skip-startup-sync` drift.
+- **ADR 0071 — DynamoDB schema gate and explicit provisioning (`umlaut-ic8.4`, BUILT on local branch
+  `feat/schema-cli-gate`):** shared `gateModel` over `AppliedModel`/`SaveAppliedModel` on both SQLite and
+  DynamoDB (baseline item `pk="schema", sk="applied_model"` in `<prefix>_identity`), saved after server
+  assembly, with `--accept-schema-change` and `UMLAUT_ACCEPT_SCHEMA_CHANGE` override. Non-HTTP CLI
+  `umlaut schema apply` (`EnsureSchema`: missing tables, sequential GSI `UpdateTable` with ACTIVE waits
+  and `gk_`/`gs_` key backfill on existing records, gate before baseline save) and `umlaut schema reconcile`
+  (`SyncPublic` + `ClaimExisting` under installation write lock). Runtime Lambda IAM has no table management
+  permissions (tested); `deploy/README.md` uses CI/release provisioning instead of Ctrl-C.
 - **ADR 0072 — Lambda edge, secrets, OIDC, forms boundary and mail (`umlaut-ic8.5`, plus `umlaut-02c`):**
    WAF on CloudFront/API Gateway in front of Function URL (noting WAF's fixed monthly cost), origin
    verification so raw Function URL cannot bypass WAF, Secrets Manager, `UMLAUT_OIDC_*` env in template,
    explicit public-forms topology (amends ADR 0051 for forms POSTs only), SES API mail transport and
    removal of post-response reset-mail goroutine (`umlaut-02c`).
-Remaining order (owner-accepted 2026-12-28): `umlaut-ic8.4` (schema gate + provisioning CLI, next on
-`feat/schema-cli-gate`), then `umlaut-ic8.5` (Lambda edge/WAF, secrets, OIDC, forms boundary and SES mail).
+Remaining order (owner-accepted 2026-12-28): `umlaut-ic8.5` (Lambda edge/WAF, secrets, OIDC, forms
+boundary and SES mail — final wave on `feat/lambda-edge-ses`, closing `umlaut-02c` too).
 Each starts contract/ADR alignment first and is tested against LocalStack (CI `localstack` job).
 
 ### Milestone `umlaut-ic8` — First real static site on AWS end to end

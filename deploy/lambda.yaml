@@ -61,6 +61,13 @@ Parameters:
     NoEcho: true
     Default: ""
     Description: Static API token for scripts, at least 32 characters; empty disables it.
+  AcceptSchemaChange:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "false"
+    Description: >
+      Set "true" only for a planned deploy that intentionally accepts breaking content-model changes
+      (ADR 0010, ADR 0071). Prefer running `umlaut schema apply` from CI first. Normally "false".
   WebhookHMACSecret:
     Type: String
     NoEcho: true
@@ -174,6 +181,7 @@ Resources:
           UMLAUT_SNAPSHOT_BUCKET: !Ref SnapshotBucket
           UMLAUT_MEDIA_S3_BUCKET: !Ref MediaBucket
           UMLAUT_SNAPSHOT_PUBLIC_URL: !Ref SnapshotPublicUrl
+          UMLAUT_ACCEPT_SCHEMA_CHANGE: !Ref AcceptSchemaChange
           UMLAUT_MEDIA_PATH: /tmp/media
           # A function URL takes at most 6 MB per request, and binary bodies grow when encoded.
           UMLAUT_MEDIA_MAX_BYTES: "4194304"
@@ -292,6 +300,7 @@ Resources:
           # snapshot S3 objects via deltas and hands public-change webhooks to WebhookQueue before exiting.
           UMLAUT_SNAPSHOT_BUCKET: !Ref SnapshotBucket
           UMLAUT_SNAPSHOT_PUBLIC_URL: !Ref SnapshotPublicUrl
+          UMLAUT_ACCEPT_SCHEMA_CHANGE: !Ref AcceptSchemaChange
           UMLAUT_MEDIA_S3_BUCKET: !Ref MediaBucket
           UMLAUT_WEBHOOK_QUEUE_URL: !Ref WebhookQueue
           UMLAUT_SCHEMA_PATH: content-types.yaml

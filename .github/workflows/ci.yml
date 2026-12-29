@@ -120,12 +120,13 @@ jobs:
             ./internal/media/s3store/... \
             ./internal/snapshot/... \
             ./internal/webhook/... \
-            ./examples/static-site/... 2>&1 | tee "$log"
-          if grep -E -- '--- SKIP: (TestDynamo|TestStore_|TestSite_FromPublishToS3|TestSnapshot_S3Sink|TestSQS_)' "$log"; then
+            ./examples/static-site/... \
+            ./cmd/umlaut 2>&1 | tee "$log"
+          if grep -E -- '--- SKIP: (TestDynamo|TestStore_|TestSite_FromPublishToS3|TestSnapshot_S3Sink|TestSQS_|TestSchemaCLI_)' "$log"; then
             echo "AWS backend suites were skipped despite LocalStack being configured" >&2
             exit 1
           fi
-          for want in TestDynamoContract TestDynamoIdentityContract TestStore_PutThenGetReturnsTheBytes TestSite_FromPublishToS3 TestSQS_DispatcherToConsumerRoundTripOnLocalStack; do
+          for want in TestDynamoContract TestDynamoIdentityContract TestStore_PutThenGetReturnsTheBytes TestSite_FromPublishToS3 TestSQS_DispatcherToConsumerRoundTripOnLocalStack TestDynamoStore_AppliedModelAndEnsureSchemaBackfillGSI TestSchemaCLI_DynamoDBApplyGateAndReconcileOnLocalStack; do
             grep -Eq -- "--- PASS: ${want}( |\$)" "$log" || { echo "Missing PASS for ${want}" >&2; exit 1; }
           done
 

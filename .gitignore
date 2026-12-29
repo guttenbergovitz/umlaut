@@ -24,3 +24,5 @@ internal/ui/frontend/node_modules/
 site/public/
 site/resources/
 deploy/dist/
+
+/umlaut

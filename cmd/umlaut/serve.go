@@ -109,13 +109,14 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 			cleanup()
 		}
 	}()
+	envAccept := getenv("UMLAUT_ACCEPT_SCHEMA_CHANGE") == "true" || getenv("UMLAUT_ACCEPT_SCHEMA_CHANGE") == "1"
 	if *dbPath != "" {
 		store, openErr := sqlitestore.Open(*dbPath)
 		if openErr != nil {
 			return app{}, fmt.Errorf("open database: %w", openErr)
 		}
 		cleanup = func() { _ = store.Close() }
-		commit, gateErr := gateModel(store, model, data, *accept)
+		commit, gateErr := gateModel(store, model, data, *accept || envAccept)
 		if gateErr != nil {
 			return app{}, gateErr
 		}
@@ -133,6 +134,11 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		if dynErr != nil {
 			return app{}, dynErr
 		}
+		commit, gateErr := gateModel(cStore, model, data, *accept || envAccept)
+		if gateErr != nil {
+			return app{}, gateErr
+		}
+		saveBaseline = commit
 		repo = cStore
 		idRepo = iStore
 		formStore = iStore.Forms()
@@ -426,11 +432,17 @@ func bootstrapAdmin(ctx context.Context, ids *identity.Service, getenv func(stri
 	return nil
 }
 
+// appliedModelStore abstracts the baseline model store shared by SQLite and DynamoDB (ADR 0071).
+type appliedModelStore interface {
+	AppliedModel(ctx context.Context) ([]byte, bool, error)
+	SaveAppliedModel(ctx context.Context, body []byte) error
+}
+
 // gateModel refuses to start when the model has breaking changes since the last start,
 // unless accept is set (ADR 0010). It returns the save of the model as the new baseline. The
 // caller runs that save only once the server is built, so a start that fails keeps the old
 // baseline and the next start still sees the change.
-func gateModel(store *sqlitestore.Store, model *schema.Model, data []byte, accept bool) (func() error, error) {
+func gateModel(store appliedModelStore, model *schema.Model, data []byte, accept bool) (func() error, error) {
 	ctx := context.Background()
 	save := func() error { return store.SaveAppliedModel(ctx, data) }
 	stored, ok, err := store.AppliedModel(ctx)

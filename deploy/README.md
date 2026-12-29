@@ -18,10 +18,15 @@ aws cloudformation deploy --template-file deploy/dist/packaged.yaml --stack-name
   --capabilities CAPABILITY_IAM --parameter-overrides \
   SnapshotBucket=... SnapshotWriterPolicyArn=... AdminUsername=... AdminPassword=...
 
-# 4. Create the content tables, once and again after adding a collection. The function has no right
-#    to create tables. Stop the server with Ctrl-C once it is listening.
-go run ./cmd/umlaut serve --schema path/to/content-types.yaml \
-  --dynamodb-prefix umlaut --dynamodb-ensure-tables
+# 4. Provision DynamoDB tables/GSIs and save the schema baseline from CI or your release machine
+#    (never by running a local HTTP server and pressing Ctrl-C). Use an IAM principal with
+#    CreateTable/UpdateTable/DescribeTable rights — the runtime Lambda role has none of those.
+#    Build/run the non-HTTP subcommand with AWS credentials and region in the environment:
+go run ./cmd/umlaut schema apply --schema path/to/content-types.yaml --dynamodb-prefix umlaut
+
+# After a model or data change also rebuild the public snapshot and slug claims (no HTTP port):
+go run ./cmd/umlaut schema reconcile --schema path/to/content-types.yaml --dynamodb-prefix umlaut \
+  --snapshot-s3 "$(aws cloudformation describe-stacks --stack-name umlaut-public --query 'Stacks[0].Outputs[?OutputKey==`BucketName`].OutputValue' --output text)"
 ```
 
 Optional settings are stack parameters: `SmtpUrl` and `SmtpFrom` for mail, `PublicBaseUrl` for password reset links
@@ -63,8 +68,8 @@ Scheduled publication and expiry (ADR 0073):
 - Scheduled publishes/expiry update the public S3 snapshot via incremental deltas and send configured
   webhooks via `WebhookQueue` before the worker invocation returns.
 
-Limits of this setup (state on 2026-12-28 — never deployed to real AWS; ADRs 0069, 0071 and 0072 are
-accepted on 2026-12-28 and their implementation branches are in progress):
+Limits and operational rules of this setup (never deployed to real AWS yet; ADR 0071 and ADR 0069 are
+built on the local stacked branches awaiting batch merge; ADR 0072 implementation is next):
 
 - **Public media on the snapshot plane (ADR 0069, built in `feat/snapshot-public-media`).** Snapshot writer
   also materialises published preset `.webp` variants and `original` files under versioned `media/<id>/<version>/`
@@ -72,20 +77,21 @@ accepted on 2026-12-28 and their implementation branches are in progress):
   parameter `SnapshotPublicUrl` set to `https://` + `DistributionDomainName` from the public-snapshot stack
   so media URLs are absolute CloudFront URLs (otherwise they default to root-relative `/media/...`). Admin
   previews and `/media/` on the server still work as before.
-- **No WAF and no OIDC variables wired yet.** The Function URL is public (`AuthType: NONE`) without WAF, and
-  `UMLAUT_OIDC_*` variables must be added to the function by hand (Proposed ADR 0072, bead `umlaut-ic8.5`).
-- **Schema change gate is SQLite-only.** DynamoDB startup ignores `--accept-schema-change` and stores no
-  model baseline (Proposed ADR 0071, bead `umlaut-ic8.4`).
-- **Public snapshot sync is incremental outside the write lock (built, ADR 0070).** Publish/unpublish
-  write per-record deltas after the DB commit; if S3 delivery fails the record still publishes with
-  `public_copy_pending: true` and pending jobs retry on later publishes or reconciliation.
-- The function starts with `--skip-startup-sync`. After a change of the content model, rewrite the
-  public copy and rebuild slug claims by running `umlaut schema reconcile` once it exists (ADR 0071), or
-  today by running the server once with `--snapshot-s3` against the same tables without
-  `--skip-startup-sync` (note that slug claims are only reconciled when sync is not skipped).
-- Uploads are limited to 4 MiB, the function URL request limit.
-- A new access pattern on an existing collection needs its index added to the table by hand.
-- Single sign-on needs the `UMLAUT_OIDC_*` variables added to the function.
-- A form with `notify` needs `SmtpUrl` and `SmtpFrom`; without them the function does not start.
-- The function must reach the mail server. A password reset mail is sent after the response and may be lost when
-  Lambda freezes the instance.
+- **No WAF and no OIDC variables wired yet (ADR 0072 next).** The Function URL is public (`AuthType: NONE`)
+  without WAF until the ADR 0072 wave lands (its branch will wire CloudFront + WAF, Secrets Manager and OIDC
+  env from parameters). OIDC variables can also be added to `Function.Environment` by hand today.
+- **Schema change gate runs on both backends (ADR 0010, ADR 0071).** `serve --dynamodb-prefix` compares the
+  model against the baseline in `<prefix>_identity` (`schema.Diff`) and refuses breaking changes unless
+  `--accept-schema-change` or `UMLAUT_ACCEPT_SCHEMA_CHANGE=true` (stack parameter `AcceptSchemaChange`) is set.
+  Baseline is written only after server assembly succeeds. Cold starts on Lambda do **not** create tables or
+  run full sync.
+- **Schema change procedure:**
+  1. Run `umlaut schema apply --schema ... --dynamodb-prefix ...` from CI/release credentials. If it refuses
+     breaking changes, review them and re-run with `--accept-breaking` only after checking data compatibility.
+  2. Deploy the stack (`aws cloudformation deploy ...`).
+  3. Run `umlaut schema reconcile --schema ... --dynamodb-prefix ... --snapshot-s3 ...` once from CI/release
+     credentials to rebuild the public copy and slug claims under the installation write lock.
+  `--dynamodb-ensure-tables` on `serve` is kept **only** for local development (`task demo:up` / LocalStack).
+- Uploads are limited to 4 MiB, the function URL request limit (until ADR 0072's edge topology is deployed).
+- A form with `notify` needs `SmtpUrl` and `SmtpFrom`; without them the function does not start. Mail transport
+  on AWS moves to SES v2 in the ADR 0072 wave, including synchronous password-reset send (no post-response goroutine).

@@ -11,7 +11,7 @@ weight: 10
 | `--schema` | required | the content model file |
 | `--addr` | `127.0.0.1:3000` | address to listen on |
 | `--db` | none | SQLite file; without it (and without `--dynamodb-prefix`) records are in memory |
-| `--accept-schema-change` | off | start even when the model has breaking changes (currently enforced on SQLite `--db` only; see below) |
+| `--accept-schema-change` | off | start even when the model has breaking changes (enforced on both SQLite `--db` and DynamoDB `--dynamodb-prefix`, ADR 0010/0071) |
 | `--forms` | `UMLAUT_FORMS_PATH` | forms definition file; without it there are no forms |
 | `--webhooks` | `UMLAUT_WEBHOOKS_PATH` | webhooks YAML file for signed change notifications; without it none are emitted |
 | `--snapshot-dir` | none | write the public snapshot to this folder (cannot be combined with `--snapshot-s3`) |
@@ -21,7 +21,7 @@ weight: 10
 | `--dynamodb-ensure-tables` | off | create missing DynamoDB tables on start (for local/dev convenience) |
 | `--skip-startup-sync` | off | skip rewriting public snapshot objects and slug claims on start (used on Lambda) |
 
-> **Schema gate scope:** breaking-change checks (`schema.Diff` against the last applied model) run only with `--db` (SQLite) today. In-memory mode and `--dynamodb-prefix` do not store or compare an applied model baseline; `--accept-schema-change` only bypasses the SQLite gate.
+> **Schema gate scope (ADR 0071):** breaking-change checks (`schema.Diff` against the last applied model) run on SQLite `--db` and DynamoDB `--dynamodb-prefix` (baseline stored in the `<prefix>_identity` table under reserved key `pk="schema", sk="applied_model"`). In-memory mode (neither flag) has no baseline store. Baseline is saved only after server assembly succeeds. Lambda cold starts never create tables or run full sync; run `umlaut schema apply` from CI with deploy credentials before deploying. On Lambda override once for a planned breaking release with stack parameter `AcceptSchemaChange=true` (or `UMLAUT_ACCEPT_SCHEMA_CHANGE=true`), then set it back to `false`.
 
 ## Lambda runtime behavior
 
@@ -34,6 +34,7 @@ When environment variable `AWS_LAMBDA_FUNCTION_NAME` is set (as on AWS Lambda), 
 | `UMLAUT_ADMIN_USERNAME` | login of the first administrator, created once |
 | `UMLAUT_ADMIN_PASSWORD` | password of the first administrator |
 | `UMLAUT_ADMIN_TOKEN` | bearer token for REST writes; at least 32 characters, or the server refuses to start; without it writes are disabled |
+| `UMLAUT_ACCEPT_SCHEMA_CHANGE` | `true` or `1` overrides the schema-change gate on either backend (same as `--accept-schema-change`; on Lambda wired to `AcceptSchemaChange` parameter) |
 | `UMLAUT_TRUSTED_PROXIES` | proxy addresses whose forwarded client address is trusted for rate limits and whose forwarded `https` protocol marks session cookies `Secure` |
 | `UMLAUT_TOTP_KEY` | base64 key, 32 bytes once decoded, that seals second-factor secrets; without it a second factor cannot be set up |
 | `UMLAUT_PREVIEW_SECRET` | key, at least 32 bytes, that signs draft preview tokens; without it previews are off and the admin shows no preview link |
@@ -69,6 +70,13 @@ Reads the new password from standard input: `umlaut admin reset-password --db um
 ## `umlaut admin set-email` (SQLite only)
 
 Sets an account's address: `umlaut admin set-email --db <file> --login <login> --email <address>`. Works only with SQLite `--db`; on DynamoDB set the address on the user's page in the admin panel.
+
+## `umlaut schema apply` and `umlaut schema reconcile`
+
+Non-HTTP operational commands (ADR 0071) — run from a release machine or CI job with deploy credentials; neither starts an HTTP server:
+
+- `umlaut schema apply --schema <model.yaml> (--db <sqlite.db> | --dynamodb-prefix <prefix>) [--accept-breaking]` — on DynamoDB creates missing tables (content tables, shared `_schedules`, `_identity`), adds missing declared pattern GSIs one at a time waiting for `ACTIVE` (and backfills their precomputed item keys on existing records), reports created tables and added GSIs on stdout, applies the ADR 0010 schema gate (refusing breaking changes unless `--accept-breaking` is given, keeping the previous baseline) and saves the new baseline. On SQLite checks the gate first, ensures access pattern indexes and saves the baseline. Runtime Lambda roles intentionally lack `CreateTable`/`UpdateTable`/`DeleteTable`; use deploy credentials for `schema apply`.
+- `umlaut schema reconcile --schema <model.yaml> (--db <sqlite.db> | --dynamodb-prefix <prefix>) [--snapshot-dir DIR | --snapshot-s3 BUCKET]` — rebuilds the public snapshot (when a sink is set) via `SyncPublic` and rebuilds slug claims via `ClaimExisting`, both under the installation write lock (`dynamostore` cross-instance lock on DynamoDB). Prints counts and any slug conflicts.
 
 ## `umlaut worker schedules`
 

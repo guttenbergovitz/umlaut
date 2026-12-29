@@ -1,6 +1,6 @@
 # ADR 0071: DynamoDB schema gate and explicit provisioning
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-28
 
 This proposal extends ADR 0010 (schema change gate), ADR 0039 (slug claims) and ADR 0052
@@ -106,3 +106,73 @@ Proposed: **Option A**, with a small ADR 0010 refactor so both stores share one 
   `umlaut schema apply` and `umlaut schema reconcile` instead of Ctrl-C on a local server.
 - Follow-up: `umlaut-ic8.4` (blocked by ADR acceptance `umlaut-6ow`); LocalStack contract tests
   run in CI via `umlaut-86v`.
+
+
+## Implementation scope note (2026-12-29)
+
+Accepted by the human owner on 2026-12-28 (`umlaut-6ow` closed). Implementation bead `umlaut-ic8.4`,
+branch `feat/schema-cli-gate` (stacked on `feat/snapshot-public-media`). Fixed details before code:
+
+- **Baseline storage and gate port:** `cmd/umlaut` defines a narrow `appliedModelStore` interface with
+  `AppliedModel(ctx) ([]byte, bool, error)` and `SaveAppliedModel(ctx, []byte) error`; the existing
+  `gateModel` keeps its 4-argument signature (using the interface as its first parameter, so existing
+  gate tests run unchanged) and now serves both SQLite and DynamoDB stores. On DynamoDB, methods are
+  implemented on `*dynamostore.Store` over the identity table `<prefix>_identity` with item key
+  `pk = "schema"`, `sk = "applied_model"` and `body` (S attribute holding the YAML bytes) — a reserved
+  non-collection key space. When the identity table does not exist yet (`ResourceNotFoundException`),
+  `AppliedModel` returns an error telling the operator to run `umlaut schema apply` first (so startup
+  gate refuses an unprovisioned installation clearly rather than silently passing).
+- **Startup gate on DynamoDB and Lambda:** `buildApp` runs `gateModel` for `--dynamodb-prefix` just like
+  `--db` (baseline committed via `saveBaseline` only after `buildApp` assembly succeeds, right next to
+  the existing `saveBaseline` block). `--accept-schema-change` is honoured on both backends, and env
+  `UMLAUT_ACCEPT_SCHEMA_CHANGE` (`"true"` or `"1"`) acts as an equivalent override on either backend for
+  planned deploys. `serve` never creates tables or runs full sync on cold start unless
+  `--dynamodb-ensure-tables` (dev only) or sync flags explicitly say so. `deploy/lambda.yaml` gains stack
+  parameter `AcceptSchemaChange` (`String`, `Default: "false"`) and env `UMLAUT_ACCEPT_SCHEMA_CHANGE` on
+  `Function`.
+- **Provisioning (`dynamostore`):** `API` interface gains `UpdateTable` (satisfied by the real DynamoDB
+  client; test suites use the real client against LocalStack). New method
+  `EnsureSchema(ctx) (EnsureReport, error)` returns `{CreatedTables []string, AddedGSIs []string}` and:
+  1. For each collection table missing entirely: `CreateTable` with all model GSIs, then `waitTable`
+     (added to `CreatedTables`).
+  2. For each collection table that already exists: waits until `ACTIVE`, reads `DescribeTable` and for
+     each declared access pattern whose GSI `pat_<name>` is absent calls `UpdateTable` with that single
+     `GlobalSecondaryIndexUpdates` `Create` item and merged deduplicated `AttributeDefinitions`
+     (existing definitions plus new `gk_`/`gs_` key attributes), then `waitTable` **before adding the
+     next missing GSI** — serialising one GSI create/backfill per table at a time as DynamoDB requires.
+     Added GSIs are reported in `AddedGSIs` as `<table>:pat_<name>`.
+  3. Also ensures the shared `<prefix>_schedules` due-index table (ADR 0073) and the `<prefix>_identity`
+     table (`EnsureIdentityTable`). Idempotent. `EnsureTables` delegates to `EnsureSchema` so local/dev
+     `serve --dynamodb-ensure-tables` also picks up newly added GSIs correctly.
+  - Runtime IAM roles in `deploy/lambda.yaml` (`Role` and `WorkerRole`) remain without `CreateTable`,
+    `UpdateTable` and `DeleteTable` (guarded by a test reading `lambda.yaml`). Only the deploy principal
+    running `schema apply` needs table management permissions.
+- **CLI commands (non-HTTP, never bind a port, no background loops):**
+  - `umlaut schema apply --schema FILE (--db FILE | --dynamodb-prefix PREFIX) [--accept-breaking]`:
+    - On DynamoDB: loads model, runs `EnsureSchema` and prints created tables, added GSIs (or `no changes`)
+      and confirms all provisioned tables/indexes are `ACTIVE` (`waitTable` already blocks until ACTIVE).
+      Then runs `gateModel(..., acceptBreaking)` — if it refuses a breaking change, returns that error
+      without saving a baseline (previously saved baseline stays unchanged; newly added non-destructive
+      tables/GSIs stay in place). Only after `gateModel` succeeds does it call `commit()` to save the
+      baseline and prints `baseline saved`.
+    - On SQLite (`--db`): runs `gateModel` first, then `store.EnsureIndexes(ctx, model)` (access pattern
+      indexes per ADR 0052), then `commit()` (saves baseline) and prints a summary to stdout. Refused
+      breaking changes do not write `EnsureIndexes` changes or the baseline (gate runs first).
+  - `umlaut schema reconcile --schema FILE (--db FILE | --dynamodb-prefix PREFIX) [--snapshot-dir DIR | --snapshot-s3 BUCKET]`:
+    builds `content.Service` on the store with the installation locker on DynamoDB
+    (`dynamostore.NewWriteLock(iStore)`), the snapshot publisher when a snapshot sink is given (with the
+    media provider so `assets` URLs are rebuilt too), and calls `svc.SyncPublic(ctx)` followed by
+    `svc.ClaimExisting(ctx)`. Both service methods acquire the installation write lock internally
+    (called sequentially, never nested — avoiding reentrant mutex deadlock). It prints the counts of
+    synced types and slug-claim conflicts (plus conflict messages) to stdout.
+  - `--dynamodb-ensure-tables` on `serve` is retained for local/dev (`task demo:up`) convenience only and
+    `deploy/README.md` step 4 and schema-change section are rewritten to use `umlaut schema apply` and
+    `umlaut schema reconcile` from a release machine/CI with deploy credentials instead of Ctrl-C on a
+    local `serve` pointed at cloud tables.
+- **Tests and CI:** LocalStack tests for `dynamostore` applied-model persistence and GSI backfill on an
+  existing table; shared `gateModel` and `buildApp` DynamoDB gate tests (breaking refusal without flag,
+  pass with `--accept-schema-change` and `UMLAUT_ACCEPT_SCHEMA_CHANGE=true`, baseline updated only on
+  success); `cmd/umlaut` CLI tests for `apply` and `reconcile` on SQLite and LocalStack DynamoDB. CI
+  `localstack` job (`SERVICES` already `s3,dynamodb,sqs`) adds `./cmd/umlaut` to its `go test` package
+  list and anti-skip assertions for the new `TestSchemaCLI_` tests. No REST API change, so
+  `contracts/openapi.yaml` is unchanged.
