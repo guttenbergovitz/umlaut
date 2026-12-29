@@ -52,10 +52,25 @@ test('a chosen author is edited in the drawer and the picker shows the new name'
   const drawer = page.locator('dialog[data-record-drawer]');
   await expect(drawer).toBeVisible();
   await expect(drawer.locator('input[name="name"]')).toHaveValue(author);
-  await drawer.locator('input[name="name"]').fill(renamed);
+  await drawer.getByLabel(/^Name/).fill(renamed);
   await drawer.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(drawer).toBeHidden();
   await expect(picker.locator('.reference-search')).toHaveValue(renamed);
+});
+
+test('fields in the drawer keep their labels when the page has fields of the same name', async ({ page, request }) => {
+  const other = await apiCreate(request, 'articles', { title: uniqueTitle('Behind') });
+  await signIn(page);
+  await page.goto(`/admin/articles/${other.id}`);
+  // The form of another article, as a relation to the same type would open it.
+  await page.evaluate(id => document.dispatchEvent(new CustomEvent('umlaut:open-record-drawer', { detail: { url: `/admin/records/${id}/drawer/edit` } })), other.id);
+  const drawer = page.locator('dialog[data-record-drawer]');
+  await expect(drawer.getByLabel(/^Title/)).toHaveAttribute('name', 'title');
+  const repeated = await page.evaluate(() => {
+    const ids = [...document.querySelectorAll('[id]')].map(element => element.id);
+    return ids.filter((id, i) => ids.indexOf(id) !== i);
+  });
+  expect(repeated).toEqual([]);
 });
 
 test('a shared block marks a chosen record that is not public', async ({ page, request }) => {
