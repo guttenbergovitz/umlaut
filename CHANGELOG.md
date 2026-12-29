@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.57.1
+
+- **Schedule page:** choose the date and time instead of typing a timestamp. Times are still UTC.
+- **Clearer admin pages:** a singleton without a title is called by its type's name instead of its id; Users and Roles
+  start with the list; the roles table fits its page; every administration page has a heading; dates look the same
+  everywhere; **Discard changes** shows only when there are changes to discard.
+- **Easier to read and to use on a phone:** text contrast meets WCAG AA on the pages reviewed, the smallest text is
+  larger, iOS no longer zooms in on a field, and the bar with **Save** no longer covers the end of the menu.
+- Fixed: a long title could make a generated slug longer than its `max_length`, and the record was refused. The slug is
+  now cut between words. One typed by hand is still refused.
+- Fixed: the drawer that edits a related record had no styling, and its fields had no name for a screen reader when the
+  page behind it had fields of the same name.
+- Fixed: the Trash page did not mark its content type in the menu.
+
 ## v0.57.0
 
 - **Read-only fields in the model:** `read_only: true` shows a field that nobody can change in the panel, for values

@@ -29,8 +29,8 @@ type schedulePanelView struct {
 	ScheduleVer string
 	HasSchedule bool
 	PinnedLabel string
-	PendingPub  string
-	PendingExp  string
+	PendingPub  *time.Time
+	PendingExp  *time.Time
 	Failure     string
 	CanPublish  bool
 }
@@ -49,6 +49,7 @@ func (h *handler) schedulePage(w http.ResponseWriter, r *http.Request, typ, id, 
 		return
 	}
 	v := buildScheduleView(typ, id, rec)
+	v.Heading = "Schedule " + label(t.coll, rec, t.rules)
 	v.Alert = alert
 	if alert != "" {
 		// Keep what the editor typed on validation errors.
@@ -61,8 +62,8 @@ func (h *handler) schedulePage(w http.ResponseWriter, r *http.Request, typ, id, 
 func buildScheduleView(typ, id string, rec content.Record) schedulePanelView {
 	recordHref := "/admin/" + typ + "/" + id
 	v := schedulePanelView{
-		Heading: "Schedule publication and expiry", RecordHref: recordHref,
-		PostHref: "/admin/records/" + id + "/schedule", CancelHref: "/admin/records/" + id + "/schedule/cancel",
+		RecordHref: recordHref,
+		PostHref:   "/admin/records/" + id + "/schedule", CancelHref: "/admin/records/" + id + "/schedule/cancel",
 		CanPublish: true,
 	}
 	if rec.Schedule != nil {
@@ -70,14 +71,14 @@ func buildScheduleView(typ, id string, rec content.Record) schedulePanelView {
 		v.PinnedLabel = strconv.Itoa(rec.Schedule.PinnedSeq)
 		v.Failure = rec.Schedule.Failure
 		if rec.Schedule.PublishAt != nil {
-			v.PendingPub = rec.Schedule.PublishAt.UTC().Format(time.RFC3339)
-			v.PublishAt = v.PendingPub
+			v.PendingPub = rec.Schedule.PublishAt
+			v.PublishAt = inputTime(*v.PendingPub)
 		}
 		if rec.Schedule.ExpireAt != nil {
-			v.PendingExp = rec.Schedule.ExpireAt.UTC().Format(time.RFC3339)
-			v.ExpireAt = v.PendingExp
+			v.PendingExp = rec.Schedule.ExpireAt
+			v.ExpireAt = inputTime(*v.PendingExp)
 		}
-		v.HasSchedule = v.PendingPub != "" || v.PendingExp != ""
+		v.HasSchedule = v.PendingPub != nil || v.PendingExp != nil
 	}
 	return v
 }
@@ -118,7 +119,7 @@ func (h *handler) setSchedule(w http.ResponseWriter, r *http.Request, typ, id st
 		return
 	}
 	if pubAt == nil && expAt == nil {
-		h.schedulePage(w, r, typ, id, "Set publish_at or expire_at (UTC RFC 3339), or use Cancel schedule.", http.StatusBadRequest)
+		h.schedulePage(w, r, typ, id, "Set a time to publish or to expire, or use Cancel schedule.", http.StatusBadRequest)
 		return
 	}
 	rec, err := sc.SetSchedule(ctx, typ, id, pubAt, expAt, expectedVer)
@@ -129,7 +130,7 @@ func (h *handler) setSchedule(w http.ResponseWriter, r *http.Request, typ, id st
 		case errors.As(err, &verr):
 			parts := make([]string, 0, len(verr.Errors))
 			for _, fe := range verr.Errors {
-				parts = append(parts, fe.Field+": "+fe.Message)
+				parts = append(parts, scheduleCaption(fe.Field)+": "+fe.Message)
 			}
 			msg = strings.Join(parts, "; ")
 		case errors.Is(err, content.ErrNotApproved):
@@ -186,17 +187,40 @@ func (h *handler) recordScheduleAudit(r *http.Request, actor, action, typ, id, d
 	_ = h.accounts.Record(r.Context(), identity.AuditEvent{Actor: actor, Action: action, Target: typ + "/" + id, Detail: detail})
 }
 
+// scheduleCaption is what the form calls a field of the schedule.
+func scheduleCaption(field string) string {
+	switch field {
+	case "publish_at":
+		return "Publish at"
+	case "expire_at":
+		return "Expire at"
+	default:
+		return field
+	}
+}
+
+// inputTime is a deadline as a datetime-local input takes it, with seconds only when it has them.
+func inputTime(at time.Time) string {
+	if at.Second() != 0 {
+		return at.UTC().Format(datetimeLocal + ":05")
+	}
+	return at.UTC().Format(datetimeLocal)
+}
+
+// parsePanelScheduleTime reads what the form sends: a date and time without a zone, which is UTC. A
+// full RFC 3339 timestamp is taken too.
 func parsePanelScheduleTime(field, raw string) (*time.Time, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return nil, nil
 	}
-	t, err := time.Parse(time.RFC3339, raw)
-	if err != nil {
-		return nil, fmt.Errorf("%s must be a UTC RFC 3339 timestamp, for example 2026-12-28T15:00:00Z", field)
+	for _, layout := range []string{datetimeLocal, datetimeLocal + ":05", time.RFC3339} {
+		if t, err := time.Parse(layout, raw); err == nil {
+			utc := t.UTC()
+			return &utc, nil
+		}
 	}
-	utc := t.UTC()
-	return &utc, nil
+	return nil, fmt.Errorf("%s: enter a date and a time", scheduleCaption(field))
 }
 
 func formatAuditTime(t *time.Time) string {

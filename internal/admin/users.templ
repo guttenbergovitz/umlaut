@@ -5,14 +5,15 @@ import (
 )
 
 templ usersBody(v usersView) {
-	@ui.Panel(ui.PanelProps{ID: "add-user", Title: "Add user", Body: usersControls(v)})
-	@ui.Panel(ui.PanelProps{ID: "users", Title: "Users", Body: usersList(v)})
-}
-
-templ usersControls(v usersView) {
+	@pageTitle("Users")
 	if v.Alert != "" {
 		@ui.Alert(ui.AlertProps{Message: v.Alert})
 	}
+	@ui.Panel(ui.PanelProps{ID: "users", Title: "Accounts", Body: usersList(v)})
+	@ui.Panel(ui.PanelProps{ID: "add-user", Title: "Add user", Body: usersControls(v)})
+}
+
+templ usersControls(v usersView) {
 	<form method="post" action={ templ.SafeURL(v.Path) } class="user-create">
 		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
 		@ui.TextField(ui.TextFieldProps{ID: "login", Caption: "Login", Type: "text", Value: v.Login, Required: true})
@@ -116,7 +117,8 @@ templ userAccess(v usersView) {
 }
 
 templ tokensBody(v tokensView) {
-	@ui.Panel(ui.PanelProps{ID: "tokens", Title: v.Heading, Body: tokensTable(v)})
+	@pageTitle(v.Heading)
+	@ui.Panel(ui.PanelProps{ID: "tokens", Title: "Tokens", Body: tokensTable(v)})
 }
 
 templ tokensTable(v tokensView) {

@@ -84,7 +84,7 @@ templ changeList(changes []recentChange) {
 				<a class="dashboard-type-row__link" href={ templ.SafeURL(c.Href) }>
 					<strong>{ c.Title }</strong>
 					<span class="dashboard-type-row__counts">
-						{ c.Type } · { c.At.UTC().Format("2006-01-02 15:04 UTC") }
+						{ c.Type } · { c.At.UTC().Format(shownTime) }
 						if c.By != "" {
 							· { c.By }
 						}

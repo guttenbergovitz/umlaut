@@ -42,7 +42,7 @@ func (h *handler) webhooksPage(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, d := range rows {
 			v.Rows = append(v.Rows, webhookDeliveryRow{
-				When: d.At.UTC().Format("2006-01-02 15:04:05 UTC"), Name: d.Webhook, Event: d.Event,
+				When: d.At.UTC().Format(shownSecond), Name: d.Webhook, Event: d.Event,
 				Status: d.Status, Attempts: strconv.Itoa(d.Attempts), Error: webhook.RedactError(d.LastError),
 			})
 		}

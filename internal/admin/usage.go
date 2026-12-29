@@ -59,7 +59,7 @@ func (h *handler) usagePage(w http.ResponseWriter, r *http.Request, typ, id stri
 		v.Rows = append(v.Rows, usageRow{
 			Label: label(from.coll, used, from.rules),
 			Href:  "/admin/" + ref.Type + "/" + ref.ID,
-			Type:  ref.Type,
+			Type:  h.typeName(ref.Type),
 			Field: from.coll.Fields[ref.Field].DisplayLabel(ref.Field),
 		})
 	}

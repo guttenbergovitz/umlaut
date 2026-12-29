@@ -48,7 +48,7 @@ func (h *handler) auditPage(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		v.Rows = append(v.Rows, auditRow{
-			When:   ev.At.UTC().Format("2006-01-02 15:04:05 UTC"),
+			When:   ev.At.UTC().Format(shownSecond),
 			Actor:  ev.Actor,
 			Action: ev.Action,
 			Target: ev.Target,

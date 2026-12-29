@@ -12,7 +12,8 @@ type uploadView struct {
 }
 
 templ uploadBody(v uploadView) {
-	@ui.Panel(ui.PanelProps{ID: "media-upload", Title: "Upload media", Body: uploadForm(v)})
+	@pageTitle("Upload media")
+	@ui.Panel(ui.PanelProps{ID: "media-upload", Title: "New file", Body: uploadForm(v)})
 }
 
 templ uploadForm(v uploadView) {

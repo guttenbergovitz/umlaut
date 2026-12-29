@@ -122,7 +122,7 @@ func (h *handler) renderAccountView(w http.ResponseWriter, r *http.Request, stat
 	for _, tk := range tokens {
 		v.Rows = append(v.Rows, tokenRow{
 			ID:        tk.ID,
-			Issued:    tk.CreatedAt.UTC().Format("2006-01-02 15:04 UTC"),
+			Issued:    tk.CreatedAt.UTC().Format(shownTime),
 			Revoked:   tk.RevokedAt != nil,
 			RevokeURL: "/admin/account/tokens/" + tk.ID + "/revoke",
 		})

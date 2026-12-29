@@ -7,6 +7,7 @@ import (
 )
 
 templ schemaBody(v schemaView) {
+	@pageTitle("Schema")
 	for _, t := range v.Types {
 		@ui.Panel(ui.PanelProps{ID: "schema-" + t.Name, Title: t.Title, Meta: strings.Join(t.Flags, ", "), Body: schemaTable(t)})
 	}

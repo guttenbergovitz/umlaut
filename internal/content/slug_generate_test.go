@@ -54,6 +54,31 @@ func TestSlugGenerate_CollisionGetsSuffix(t *testing.T) {
 	}
 }
 
+func TestSlugGenerate_FitsTheLengthLimit(t *testing.T) {
+	model, err := schema.Load([]byte(`collections:
+  articles:
+    fields:
+      title: {type: text}
+      slug: {type: slug, from: title, max_length: 12}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := content.NewService(model, content.NewMemoryRepository())
+	for _, want := range []string{"spring-in", "spring-in-2", "spring-in-3"} {
+		rec, err := svc.Create(context.Background(), "articles", map[string]any{"title": "Spring in Kraków"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rec.Data["slug"] != want {
+			t.Errorf("slug = %v, want %s", rec.Data["slug"], want)
+		}
+	}
+	if _, err := svc.Create(context.Background(), "articles", map[string]any{"title": "x", "slug": "typed-by-hand-too-long"}); err == nil {
+		t.Error("a slug that was typed must be refused, not cut")
+	}
+}
+
 func TestSlugGenerate_ExplicitSlugIsNotRewritten(t *testing.T) {
 	ctx := context.Background()
 	svc := generatingService(t)

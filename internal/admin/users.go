@@ -169,7 +169,7 @@ func (h *handler) tokensPage(w http.ResponseWriter, r *http.Request) {
 	for _, tk := range tokens {
 		v.Rows = append(v.Rows, tokenRow{
 			ID:        tk.ID,
-			Issued:    tk.CreatedAt.UTC().Format("2006-01-02 15:04 UTC"),
+			Issued:    tk.CreatedAt.UTC().Format(shownTime),
 			Revoked:   tk.RevokedAt != nil,
 			RevokeURL: "/admin/users/" + id + "/tokens/" + tk.ID + "/revoke",
 		})

@@ -3,7 +3,8 @@ package admin
 import "github.com/guttenbergovitz/umlaut/internal/ui"
 
 templ auditBody(v auditView) {
-	@ui.Panel(ui.PanelProps{ID: "audit", Title: "Audit log", Body: auditControls(v)})
+	@pageTitle("Audit log")
+	@ui.Panel(ui.PanelProps{ID: "audit", Title: "Events", Body: auditControls(v)})
 }
 
 templ auditControls(v auditView) {
