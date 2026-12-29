@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.53.0
 
 - **Navigation menus:** a `menu` field holds a site menu as a tree of links to records or addresses, with labels in
   each language. The panel moves items with buttons, by keyboard and on a phone. A linked record cannot be deleted, and
