@@ -3,6 +3,7 @@ package admin
 import "github.com/guttenbergovitz/umlaut/internal/ui"
 
 templ accountBody(v accountView) {
+	@pageTitle("My account")
 	@ui.Panel(ui.PanelProps{ID: "account-password", Title: "Change password", Body: accountPasswordForm(v)})
 	@ui.Panel(ui.PanelProps{ID: "account-second-factor", Title: "Second factor", Body: accountSecondFactor(v)})
 	@ui.Panel(ui.PanelProps{ID: "account-tokens", Title: "My tokens", Body: accountTokens(v)})
@@ -68,5 +69,7 @@ templ accountTokens(v accountView) {
 		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
 		@ui.Button(ui.ButtonProps{Label: "Issue token", Variant: ui.ButtonPrimary, Symbol: "plus", Submit: true})
 	</form>
-	@ui.DataTable(ui.TableProps{Class: "ui-table", Headers: []string{"Token", "Issued", "State", ""}, Body: tokenRows(tokensView{CSRF: v.CSRF, Rows: v.Rows})})
+	if len(v.Rows) > 0 {
+		@ui.DataTable(ui.TableProps{Class: "ui-table", Headers: []string{"Token", "Issued", "State", ""}, Body: tokenRows(tokensView{CSRF: v.CSRF, Rows: v.Rows})})
+	}
 }

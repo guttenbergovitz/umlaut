@@ -74,9 +74,9 @@ func (h *handler) revisionsPage(w http.ResponseWriter, r *http.Request) {
 		v.Rows = append(v.Rows, revisionRow{
 			Seq:     rv.Seq,
 			Author:  rv.Author,
-			When:    rv.CreatedAt.UTC().Format("2006-01-02 15:04 UTC"),
+			When:    rv.CreatedAt.UTC().Format(shownTime),
 			Status:  revisionStatus(rv),
-			Title:   label(t.coll, content.Record{Data: rv.Data}, t.rules),
+			Title:   label(t.coll, content.Record{ID: id, Type: typ, Data: rv.Data}, t.rules),
 			Changes: h.revisionChanges(ctx, s, t, rv, rec),
 		})
 	}

@@ -61,12 +61,12 @@ templ shellBody(p ShellProps) {
 		</div>
 	</div>
 	@templ.Raw(commandPaletteHTML)
-	<dialog class="record-drawer" data-record-drawer aria-labelledby="record-drawer-title">
-		<header class="record-drawer-head">
+	<dialog class="ui-dialog ui-dialog--drawer ui-drawer record-drawer" data-record-drawer aria-labelledby="record-drawer-title">
+		<header class="ui-drawer__header">
 			<h2 id="record-drawer-title" class="record-drawer-title">Related record</h2>
-			<form method="dialog"><button class="ui-button ui-button-secondary" value="close">Close</button></form>
+			<form method="dialog"><button class="button button-secondary" value="close">Close</button></form>
 		</header>
-		<div class="record-drawer-body" data-record-drawer-content></div>
+		<div class="ui-drawer__body record-drawer-body" data-record-drawer-content></div>
 	</dialog>
 	@mediaDrawer()
 }
@@ -79,7 +79,7 @@ templ mediaDrawer() {
 				<h2 id="media-drawer-title">Choose or upload media</h2>
 				<p class="field-note">New uploads start as drafts. Unsaved edits stay.</p>
 			</div>
-			<form method="dialog"><button class="ui-button ui-button-secondary" value="close">Close</button></form>
+			<form method="dialog"><button class="button button-secondary" value="close">Close</button></form>
 		</header>
 		<div class="ui-drawer__body">
 			<section class="media-drawer__upload">

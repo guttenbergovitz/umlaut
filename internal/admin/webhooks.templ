@@ -3,7 +3,8 @@ package admin
 import "github.com/guttenbergovitz/umlaut/internal/ui"
 
 templ webhooksBody(v webhooksView) {
-	@ui.Panel(ui.PanelProps{ID: "webhooks", Title: "Webhook deliveries", Body: webhooksContent(v)})
+	@pageTitle("Webhooks")
+	@ui.Panel(ui.PanelProps{ID: "webhooks", Title: "Recent deliveries", Body: webhooksContent(v)})
 }
 
 templ webhooksContent(v webhooksView) {

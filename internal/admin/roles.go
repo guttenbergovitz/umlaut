@@ -22,8 +22,11 @@ type rolesView struct {
 	CSRF  string
 	Alert string
 	Roles []roleRow
-	Types []string
+	Types []grantedType
 }
+
+// grantedType is a content type or form a role can be granted something on.
+type grantedType struct{ Key, Name string }
 
 // roleRow is one role on the roles page. Built-in roles cannot be deleted.
 type roleRow struct {
@@ -117,7 +120,7 @@ func (h *handler) roleTypePage(w http.ResponseWriter, r *http.Request) {
 	}
 	v := roleTypeView{
 		Path: "/admin/roles/" + slug + "/types/" + typ, CSRF: s.csrf,
-		Heading: "Permissions of " + slug + " on " + typ, Role: slug, Type: typ,
+		Heading: "Permissions of " + slug + " on " + h.typeName(typ), Role: slug, Type: typ,
 	}
 	for _, act := range actions {
 		scope := grants[act]
@@ -211,7 +214,10 @@ func (h *handler) renderRoles(w http.ResponseWriter, r *http.Request, status int
 		h.fail(w, r, "", fmt.Errorf("list roles: %w", err))
 		return
 	}
-	v := rolesView{Path: "/admin/roles", CSRF: s.csrf, Alert: alert, Types: append(h.data.TypeNames(), h.formKeys()...)}
+	v := rolesView{Path: "/admin/roles", CSRF: s.csrf, Alert: alert}
+	for _, key := range append(h.data.TypeNames(), h.formKeys()...) {
+		v.Types = append(v.Types, grantedType{Key: key, Name: h.typeName(key)})
+	}
 	for _, b := range identity.BuiltinRoles() {
 		v.Roles = append(v.Roles, roleRow{Slug: b.Slug, Name: b.Name, Description: b.Description, BuiltIn: true})
 	}

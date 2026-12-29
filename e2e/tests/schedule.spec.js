@@ -9,10 +9,12 @@ test('an editor schedules and cancels a publication deadline at desktop and view
   await page.getByRole('link', { name: 'Schedule', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/records/${rec.id}/schedule$`));
 
-  const future = new Date(Date.now() + 60 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const future = new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 16);
   await page.locator('input[name="publish_at"]').fill(future);
   await page.getByRole('button', { name: 'Save schedule' }).click();
-  await expect(page.locator('[data-schedule-publish-at]')).toHaveText(future);
+  await expect(page.locator('[data-schedule-publish-at]')).toHaveText(/\d{4}, \d\d:\d\d UTC/);
+  await expect(page.locator('[data-schedule-publish-at] time')).toHaveAttribute('datetime', `${future}:00Z`);
+  await expect(page.locator('input[name="publish_at"]')).toHaveValue(future);
   await expect(page.locator('[data-schedule-pinned]')).not.toBeEmpty();
 
   // Confirm public copy is still unpublished (scheduling alone never publishes).

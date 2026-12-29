@@ -146,7 +146,6 @@
 .panel > .new-token,
 .panel > .new-totp,
 .panel > .recovery-codes { margin: var(--space-medium); }
-.panel td > a + a { margin-left: 12px; }
 
 .api-dialog { width: min(48rem, calc(100vw - 2rem)); }
 .api-json {
@@ -191,3 +190,36 @@
 }
 .form-definition > p { margin: var(--space-small) 0; }
 .form-definition > .configured { margin-inline: 0; }
+
+/* Text colours of the kit that miss the 4.5:1 contrast of WCAG AA on its own surfaces, darkened or
+   lightened just enough. */
+:root { --muted: #6b5f53; --accent-hover: #8a5433; --accent-action: #8a5433; --accent-action-hover: #74472c; }
+:root[data-theme='dark'] { --muted: #b8aa93; --danger: #cf8d8a; }
+:root[data-theme='royal'] { --muted: #b3a6bb; --danger: #dc9aa4; }
+.eyebrow { color: var(--accent-action); }
+.rich-button.rich-button--text[aria-pressed='true'], .rich-button.rich-button--text.is-active { color: var(--text-strong); }
+
+/* The kit's smallest text is 10 px. */
+.record-date, .field-note, .login-footer, .panel-header span, .record-list time, .dashboard-type-row__counts, .ui-command-dialog__group { font-size: 12px; }
+
+/* The links to a role's types wrap instead of widening the table. */
+.role-types { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.role-types a { padding-block: 2px; }
+
+.schedule-summary { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: var(--space-medium); }
+.schedule-summary dt { color: var(--muted); }
+.schedule-summary dd { margin: 0; }
+
+/* Phones: iOS zooms the page when a field with smaller text takes the focus, a finger needs a larger
+   box to tick, and there is no keyboard to press a shortcut on. */
+@media (max-width: 800px) {
+  .ui-input, .ui-select, .reference-search, input:not([type='checkbox'], [type='radio']), select, textarea { font-size: 16px; }
+  .admin-main input:is([type='checkbox'], [type='radio']) { width: 24px; height: 24px; }
+  .record-title, .reference-open { display: inline-block; padding-block: 3px; }
+  .ui-command-trigger .ui-kbd { display: none; }
+  .api-dialog, .api-dialog * { min-width: 0; }
+  .api-dialog { overflow-wrap: anywhere; }
+  /* The fixed bar with Save would cover the end of the open menu. */
+  body:has(.publish-primary button) .admin-navigation[open] { max-height: calc(100dvh - 170px); }
+}
+.ui-badge, .badge { white-space: nowrap; }

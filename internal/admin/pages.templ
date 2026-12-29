@@ -2,6 +2,13 @@ package admin
 
 import "github.com/guttenbergovitz/umlaut/internal/ui"
 
+// pageTitle heads a page whose content is panels; a page with its own actions writes its own header.
+templ pageTitle(title string) {
+	<div class="page-header">
+		<div class="page-heading"><h1>{ title }</h1></div>
+	</div>
+}
+
 templ loginPage(v loginView) {
 	@ui.Login(ui.LoginProps{
 		Eyebrow: "Editorial workspace",
