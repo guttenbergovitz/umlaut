@@ -88,3 +88,4 @@ Status meanings: **Accepted** settles the design, **Proposed** is a proposal awa
 | [0074](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0074-change-notification-webhooks.md) | Change-notification webhooks | Accepted |
 | [0075](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0075-snapshot-delivery-contract-and-richtext-html.md) | Snapshot delivery contract and rich-text HTML map | Accepted |
 | [0076](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0076-json-merge-patch-and-legacy-put-deprecation.md) | JSON Merge Patch with legacy PUT kept during deprecation | Accepted |
+| [0077](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0077-navigation-menus.md) | Navigation menus as one tree in a field | Accepted |
