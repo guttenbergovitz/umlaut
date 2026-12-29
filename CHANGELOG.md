@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.56.0
 
 - **Content used on many pages:** a call to action or a notice is a record of its own, chosen in a block. The model
   guide shows how to declare it and the site guide has the function that reads it. The model format is unchanged
