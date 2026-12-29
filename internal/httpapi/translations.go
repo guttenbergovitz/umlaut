@@ -17,7 +17,7 @@ func (h *handler) translationRecord(w http.ResponseWriter, r *http.Request) (con
 		writeServiceError(w, err)
 		return content.Record{}, nil, false
 	}
-	rec, err := h.svc.Get(r.Context(), typ, id, false)
+	rec, err := h.stored(r.Context(), typ, id)
 	if err != nil {
 		writeServiceError(w, err)
 		return content.Record{}, nil, false

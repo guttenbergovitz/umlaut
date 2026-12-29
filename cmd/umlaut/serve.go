@@ -192,7 +192,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	if err != nil {
 		return app{}, err
 	}
-	api := httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN"), httpapi.TrustedProxies(proxies...), httpapi.PreviewSecret(previewSecret), httpapi.RateLimits(rateLimits))
+	api := httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN"), httpapi.TrustedProxies(proxies...), httpapi.PreviewSecret(previewSecret), httpapi.RateLimits(rateLimits), httpapi.Media(mediaSvc))
 	mux := http.NewServeMux()
 	ssoCfg, ssoOn, err := oidc.ConfigFromEnv(getenv)
 	if err != nil {

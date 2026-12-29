@@ -453,6 +453,15 @@ func (s *Service) refProblems(ctx context.Context, coll schema.Collection, data 
 // refers to itself does not block its own delete. The first blocker in name order is
 // reported.
 func (s *Service) Delete(ctx context.Context, typ, id string) error {
+	return s.remove(ctx, typ, id, false)
+}
+
+// Purge is Delete for a record in the trash only. Any other record is refused with ErrNotTrashed.
+func (s *Service) Purge(ctx context.Context, typ, id string) error {
+	return s.remove(ctx, typ, id, true)
+}
+
+func (s *Service) remove(ctx context.Context, typ, id string, trashedOnly bool) error {
 	if _, err := s.collection(typ); err != nil {
 		return err
 	}
@@ -469,6 +478,9 @@ func (s *Service) Delete(ctx context.Context, typ, id string) error {
 	prev, err := s.repo.Get(ctx, typ, id)
 	if err != nil {
 		return err
+	}
+	if trashedOnly && prev.DeletedAt == nil {
+		return ErrNotTrashed
 	}
 	if err := s.checkDeleteBlockers(ctx, typ, id); err != nil {
 		return err
@@ -542,7 +554,7 @@ func (s *Service) Trash(ctx context.Context, typ, id string) (Record, error) {
 }
 
 // RestoreFromTrash restores a trashed record as a draft and re-claims its slugs.
-// If another record took one of its slugs while trashed, it returns a SlugClaimedError.
+// If another record took one of its slugs while trashed, it returns a ValidationError.
 func (s *Service) RestoreFromTrash(ctx context.Context, typ, id string) (Record, error) {
 	coll, err := s.collection(typ)
 	if err != nil {
@@ -559,6 +571,14 @@ func (s *Service) RestoreFromTrash(ctx context.Context, typ, id string) (Record,
 	}
 	if rec.DeletedAt == nil {
 		return Record{}, ErrNotFound
+	}
+	// A slug that is only public still, after its record's draft moved on, is taken too.
+	used, err := s.slugProblems(ctx, typ, "", coll, rec.Data)
+	if err != nil {
+		return Record{}, err
+	}
+	if len(used) > 0 {
+		return Record{}, &ValidationError{Errors: used}
 	}
 	rec.DeletedAt = nil
 	rec.Published = false
@@ -588,6 +608,27 @@ func (s *Service) ListTrash(ctx context.Context, typ string) ([]Record, error) {
 		}
 	}
 	return trashed, nil
+}
+
+// TrashPage returns one page of trashed records in ID order. Only the page fields and OwnedBy of q apply.
+// ponytail: reads every record of the type, as ListTrash does; an index when a type grows large.
+func (s *Service) TrashPage(ctx context.Context, typ string, q ListQuery) (Page, error) {
+	coll, err := s.collection(typ)
+	if err != nil {
+		return Page{}, err
+	}
+	plan, err := planList(coll, ListQuery{Pattern: "all", Limit: q.Limit, Cursor: q.Cursor})
+	if err != nil {
+		return Page{}, err
+	}
+	recs, err := s.ListTrash(ctx, typ)
+	if err != nil {
+		return Page{}, err
+	}
+	if q.OwnedBy != "" {
+		recs = slices.DeleteFunc(recs, func(r Record) bool { return r.CreatedBy != q.OwnedBy })
+	}
+	return plan.page(recs), nil
 }
 
 // Reference is one place a record is used: a record of a type, through one of its fields.
