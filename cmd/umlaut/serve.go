@@ -28,6 +28,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/httpapi"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 	"github.com/guttenbergovitz/umlaut/internal/identity/memory"
+	"github.com/guttenbergovitz/umlaut/internal/identity/password"
 	"github.com/guttenbergovitz/umlaut/internal/media"
 	"github.com/guttenbergovitz/umlaut/internal/media/derive"
 	"github.com/guttenbergovitz/umlaut/internal/oidc"
@@ -63,6 +64,10 @@ func buildServer(args []string, getenv func(string) string) (string, http.Handle
 	}
 	return a.addr, a.handler, a.cleanup, nil
 }
+
+// appPasswordCost defaults to production Argon2id parameters; tests override it via TestMain
+// using password.Minimal() so test logins do not run 64 MiB KDF rounds.
+var appPasswordCost = password.Default
 
 func buildApp(args []string, getenv func(string) string) (app, error) {
 	if err := checkAdminToken(getenv("UMLAUT_ADMIN_TOKEN")); err != nil {
@@ -156,7 +161,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	if err != nil {
 		return app{}, err
 	}
-	ids := identity.NewService(idRepo, identity.WithTOTPKey(totpKey))
+	ids := identity.NewService(idRepo, identity.WithTOTPKey(totpKey), identity.WithPasswordCost(appPasswordCost))
 	if err = bootstrapAdmin(context.Background(), ids, getenv); err != nil {
 		return app{}, err
 	}

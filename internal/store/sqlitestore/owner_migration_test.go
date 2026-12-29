@@ -10,6 +10,7 @@ import (
 // A database written before records had an owner must open, keep its records, and take new
 // records with an owner.
 func TestOpen_AddsTheOwnerColumnToAnExistingDatabase(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "old.db")
 	old, err := sql.Open("sqlite3", path)
 	if err != nil {

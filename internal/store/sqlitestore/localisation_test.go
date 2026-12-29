@@ -11,6 +11,7 @@ import (
 )
 
 func TestSQLite_PersistsTranslationsAndResolvesLocales(t *testing.T) {
+	t.Parallel()
 	store, err := sqlitestore.Open(filepath.Join(t.TempDir(), "umlaut.db"))
 	if err != nil {
 		t.Fatal(err)

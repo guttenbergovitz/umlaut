@@ -9,6 +9,7 @@ import (
 )
 
 func TestSQLiteWebhookHistory_RunHistoryContract(t *testing.T) {
+	t.Parallel()
 	contracttest.RunHistory(t, func(t *testing.T) webhook.HistoryStore {
 		s, err := sqlitestore.Open(t.TempDir() + "/wh.db")
 		if err != nil {

@@ -9,6 +9,7 @@ import (
 )
 
 func TestOwnerContract(t *testing.T) {
+	t.Parallel()
 	contracttest.RunSingleton(t, newContentRepo)
 	contracttest.RunDelete(t, newContentRepo)
 	contracttest.RunOwner(t, func(t *testing.T) content.Repository {
