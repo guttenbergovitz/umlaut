@@ -76,14 +76,21 @@ Scope context every agent needs:
   3. `feat/snapshot-public-media` (stacked on 2) — ADR 0069 public media on snapshot (`umlaut-ic8.2` closed);
   4. `feat/schema-cli-gate` (stacked on 3) — ADR 0071 DynamoDB schema gate + `umlaut schema apply`/`reconcile` CLI
      (`umlaut-ic8.4` closed; header `Accepted` in contract commit `d41a8e5`);
-  5. `feat/lambda-edge-ses` (IN PROGRESS, stacked on 4) — ADR 0072 Lambda CloudFront/WAF origin secret, Secrets
-     Manager, OIDC env, public forms boundary and SES v2 mail, plus synchronous password-reset mail closing
-     `umlaut-02c` (`umlaut-ic8.5`).
-  Waves 1–4 are BUILT; waves 1–5 live only on local stacked branches awaiting batch merge `--no-ff` and push
+  5. `feat/lambda-edge-ses` (stacked on 4) — ADR 0072 Lambda CloudFront/WAF origin secret, Secrets
+     Manager, OIDC env, public forms boundary and SES v2 mail, plus synchronous password-reset mail
+     (`umlaut-ic8.5` and `umlaut-02c` closed; contract commit `236f224`).
+  All five waves (1–5) are BUILT on local stacked branches; the stack awaits batch merge `--no-ff` and push
   approval from the owner (then merge in order 1 -> 2 -> 3 -> 4 -> 5 into develop, then main). Webhooks and scheduled publication share the post-commit
   public-change seam with snapshot sync (outside the write lock). **Only the human owner may accept further
   ADRs or close `umlaut-ic8.1` (AWS account + budget consent)** — an agent must never self-accept a future
   Proposed ADR. Beads are LOCAL-ONLY (never `bd dolt push` or push `refs/dolt/*`).
+- **IaC verification and AWS state:** `deploy/lambda.yaml` passes `cfn-lint` `1.64.0` (pinned step in CI `check`
+  with `--ignore-checks W3002` for `aws cloudformation package`). DynamoDB transactions need
+  `GetItem`/`PutItem`/`UpdateItem`/`DeleteItem`/`ConditionCheckItem` IAM actions — there is **no**
+  `dynamodb:TransactWriteItems` IAM action (verified against AWS IAM docs). Secrets Manager secrets use
+  `!Sub "{{resolve:secretsmanager:${Secret}:SecretString}}"` (`Ref` = ARN; `GetAtt .Arn` is invalid for
+  SecretsManager::Secret — `GetAtt Id` is ARN). WAFv2 `Scope: CLOUDFRONT` WebACLs deploy in `us-east-1` and have
+  fixed monthly cost (~$5 base). Templates have **not** been deployed to a real AWS account yet (`umlaut-ic8.1`).
 - **External SSGs own consumer pages, umlaut owns the delivery contract (owner decision 2026-12-28).**
   Astro/Hugo/Eleventy projects own HTML templates, CSS, URL structure and builds — umlaut never builds
   consumer themes or page renderers. The snapshot delivery contract (ADR 0075) is fixed by JSON Schemas +

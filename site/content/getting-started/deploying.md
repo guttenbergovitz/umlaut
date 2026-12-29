@@ -35,7 +35,7 @@ bin/umlaut serve \
 
 ### Schema changes, backups and admin CLI on SQLite
 
-- Breaking model changes refuse start (`--accept-schema-change` overrides after you check the data). **The schema gate currently runs on SQLite `--db` only**; on DynamoDB it is not implemented (Proposed ADR 0071).
+- Breaking model changes refuse start on both SQLite (`--db`) and DynamoDB (`--dynamodb-prefix`). `--accept-schema-change` (or `UMLAUT_ACCEPT_SCHEMA_CHANGE=true`) overrides after you check the data (ADR 0010, ADR 0071).
 - Back up the SQLite file consistently (for example with SQLite's online backup API or by stopping the writer process before copying the file) together with `UMLAUT_MEDIA_PATH`. Revisions and uploads are part of the same dataset.
 - `umlaut admin reset-password --db …` and `umlaut admin set-email --db …` **work only with SQLite `--db`**. On a DynamoDB installation use the panel and REST user management instead.
 
@@ -44,14 +44,14 @@ bin/umlaut serve \
 The intended production topology has two separate public surfaces:
 
 - **Public site (static):** HTML built by your external SSG from snapshots and media, served from S3 + CloudFront. Visitors never invoke CMS code or DynamoDB.
-- **Editor plane (on demand):** the umlaut binary running on AWS Lambda behind a function URL, using DynamoDB for records, identity, forms submissions and shared sign-in state (ADR 0054), S3 for media originals and snapshot objects, and SES/SMTP for mail.
+- **Editor plane (on demand):** the umlaut binary running on AWS Lambda behind CloudFront with AWS WAF and an origin-verification header (ADR 0072; Function URL direct calls answer `403`), using DynamoDB for records, identity and shared sign-in state (ADR 0054), S3 for private media originals and the public snapshot/media objects, and SES v2 (or SMTP) for mail.
 
 ### What exists today
 
 All templates and code below are in the repository and pass `cfn-lint` / local verification, **but have never been deployed to a real AWS account**:
 
 - [`deploy/public-snapshot.yaml`](https://github.com/guttenbergovitz/umlaut/blob/main/deploy/public-snapshot.yaml) — private S3 snapshot bucket, CloudFront with Origin Access Control, and a least-privilege writer policy.
-- [`deploy/lambda.yaml`](https://github.com/guttenbergovitz/umlaut/blob/main/deploy/lambda.yaml) — Lambda function (`provided.al2023`, arm64) behind a public Function URL using the public Lambda Web Adapter layer, DynamoDB identity table with TTL enabled, private media S3 bucket, IAM role and parameters.
+- [`deploy/lambda.yaml`](https://github.com/guttenbergovitz/umlaut/blob/main/deploy/lambda.yaml) — admin Lambda (`provided.al2023`, arm64) using the Lambda Web Adapter layer behind CloudFront + WAF, non-HTTP `worker` Lambda for SQS webhook batches and `rate(1 minute)` EventBridge scheduled-publication runs, webhook SQS queue + DLQ, DynamoDB identity table with TTL, private media S3 bucket, Secrets Manager resources and IAM roles without table-creation rights. The stack also carries the accepted WAF fixed monthly fee (~$5/month base plus usage) and deploys its CloudFront-scope WAF in `us-east-1`.
 - [`deploy/run.sh`](https://github.com/guttenbergovitz/umlaut/blob/main/deploy/run.sh) and `task build:lambda` — package the binary and YAML files for Lambda. `task demo:up` exercises the application on LocalStack with S3, DynamoDB and SMTP.
 
 Deployment commands and parameter details are maintained in
@@ -60,24 +60,25 @@ Deployment commands and parameter details are maintained in
 1. Deploy `public-snapshot.yaml` (`aws cloudformation deploy`).
 2. Build the function with `task build:lambda SCHEMA=… FORMS=… PRESETS=…` and package/upload it with `aws cloudformation package`.
 3. Deploy `deploy/dist/packaged.yaml` with `AdminUsername`, `AdminPassword`, `SnapshotBucket` and `SnapshotWriterPolicyArn`.
-4. Create DynamoDB tables (currently documented via running `serve --dynamodb-ensure-tables` once from a machine with table-creation permissions) and, after model changes, reconcile public copy and slug claims.
+4. Run `umlaut schema apply --schema … --dynamodb-prefix …` from CI or your release machine with table-management credentials (non-HTTP CLI, creates tables and missing GSIs, saves baseline after the schema gate), then after model changes run `umlaut schema reconcile` once.
 
-### Known limitations of the AWS templates today — do not skip this list
+### AWS templates state today — verified locally, not yet deployed to real AWS
 
-Before putting real editors or a production domain on these templates, know what is still open:
+Built and verified by unit tests, LocalStack integration tests, `cfn-lint` and CI (see ADRs 0069–0074, all accepted on 2026-12-28):
 
-| Area | Current state on `deploy/` | Planned change (status) |
-| --- | --- | --- |
-| Public images and files | Snapshot writes JSON/Markdown only. `/media/...` URLs are served dynamically by Lambda from private S3 originals with local `/tmp` derivative cache. Public visitors using those URLs would invoke Lambda and the CMS. | Publish media onto public S3/CloudFront: [Proposed ADR 0069](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0069-public-media-on-the-static-snapshot-plane.md). |
-| Edge protection (WAF) | Function URL has `AuthType: NONE` and is reachable directly from the internet; no WAF or CloudFront in front of the admin URL (AWS WAF does not attach to Function URLs directly). | CloudFront + WAF in front of the Function URL with origin-secret checks, noting WAF's fixed monthly fee: [Proposed ADR 0072](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0072-lambda-edge-secrets-forms-and-mail.md). |
-| OIDC configuration | The function template does not pass `UMLAUT_OIDC_*` environment variables; you must add them manually for SSO (local password login is the default). | Wire OIDC variables and Secrets Manager references in the template: Proposed ADR 0072. |
-| Secrets | Admin password, SMTP URL (with password), TOTP key and tokens are passed as plain `NoEcho` CloudFormation parameters into Lambda environment variables. | Secrets Manager references: Proposed ADR 0072. |
-| Schema gate & tables | Breaking-change schema gate does not run on DynamoDB. New collection tables and GSIs are provisioned manually/by hand, outside CloudFormation. | DynamoDB gate and explicit CLI/IaC provisioning: [Proposed ADR 0071](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0071-dynamodb-schema-gate-and-provisioning.md). |
-| Publish fan-out | Every publish synchronously rewrites the entire type's snapshot objects in S3 **inside the global write lock** (60 s lease, 30 s Lambda timeout). Partial S3 failure returns an error after the DB commit. | Incremental delta sync outside the lock with dirty markers: [Proposed ADR 0070](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0070-incremental-snapshot-synchronisation.md). |
-| Password reset mail | Sent in a goroutine after the HTTP response; Lambda can freeze the instance before the mail is sent. | Send before response via SES API (or queue): Proposed ADR 0072. |
-| Slug claim atomicity | On DynamoDB slug claims are written before the record update with best-effort rollback on failure. | Single conditional transaction: scheduled early on the contributor roadmap. |
-| Upload size | Function URL request limit caps uploads at 4 MiB (`UMLAUT_MEDIA_MAX_BYTES` is set accordingly in the template). | Larger uploads would need direct-to-S3 presigned URLs (own ADR if required). |
-| Public forms on Lambda | Forms run inside the editor Lambda (ADR 0059), so form submissions hit the editor Function URL and require `FormsOrigins`. | Explicit forms boundary at the edge: Proposed ADR 0072. |
-| Cost evidence | DynamoDB RCU/WCU and per-publish latency have **not** been measured on real AWS. | Measurement milestone once an owner AWS account is provided (roadmap). |
+| Area | State in `deploy/` and code |
+| --- | --- |
+| Public media and images | Preset `.webp` variants and originals of **published** media are written to the public snapshot bucket under versioned `media/<id>/<version>/` keys and referenced from `assets` and `html` in snapshots (ADR 0069). Pass `SnapshotPublicUrl` (`https://` + public `DistributionDomainName`) for absolute CDN URLs. |
+| Edge protection and WAF | Admin `CloudFront` distribution with `CachingDisabled` for panel/API, WAF `AWSManagedRulesCommonRuleSet` plus a rate-based IP rule on `POST` to login/auth/forms, and `X-Umlaut-Origin-Secret` checked in constant time (direct Function URL requests get `403`). Accepts WAF's fixed monthly cost (~$5 base + usage) and `us-east-1` WAF scope placement (ADR 0072). |
+| OIDC and break-glass | Stack parameters wire all `UMLAUT_OIDC_*` env variables. Local password break-glass login remains per ADR 0047. |
+| Secrets | Origin verification secret is generated in Secrets Manager; non-empty secret parameters become Secrets Manager secrets referenced via dynamic references in Lambda env. Operators with `lambda:GetFunctionConfiguration` can read resolved env values — restrict that permission. |
+| Schema gate & provisioning | ADR 0010 breaking-change gate runs on both SQLite and DynamoDB (baseline in `<prefix>_identity`, saved after successful build). Explicit non-HTTP CLI `umlaut schema apply` (tables/GSIs, GSI backfill and item-key backfill) and `umlaut schema reconcile` run from CI/release credentials — never via a laptop `serve` + Ctrl-C. |
+| Publish fan-out and webhooks | Incremental per-record snapshot deltas outside the write lock with dirty markers and `public_copy_pending` (ADR 0070); HMAC change webhooks on public transitions via synchronous SQS handoff before HTTP return and a non-LWA worker Lambda with DLQ (ADR 0074). |
+| Scheduled publication | Pinned-revision schedule with `schedule_version` CAS, expiry-wins and approval checks; EventBridge `rate(1 minute)` rule to worker on AWS, 5 s ticker locally (ADR 0073). |
+| Slug claim atomicity | Atomic slug claims and schedule/claim writes in single DynamoDB transactions with condition checks. |
+| Password reset and form mail | Password reset sent synchronously before response (fixes freeze loss risk `umlaut-02c`) with a 500 ms non-enumeration timing floor. Form mail sent synchronously after persistence with a bounded timeout. SES v2 over HTTPS via IAM (`SesRegion`) or SMTP locally (`SmtpUrl`). |
+| Public forms boundary | Public `/api/v1/forms/` on Lambda is off unless both `EnablePublicForms=true` and `FormsOrigins` are set; only declared forms routes exist (body limit, honeypot, per-IP limit and WAF rate rule). |
+| Upload size | Upload limit on the stack is 4 MiB (`UMLAUT_MEDIA_MAX_BYTES`), set conservatively for Function URL origins (CloudFront allows larger bodies up to its own limits; revisit upload cap only with direct-to-S3 presigned URLs if larger files are needed). |
+| Real AWS measurements | The templates have **not** been deployed to a real AWS account yet; DynamoDB RCU/WCU, WAF region deployment details and end-to-end timings still need measurement on a customer AWS account once one is provided. |
 
 If you are adopting umlaut today, SQLite self-hosting (or local Docker on LocalStack) is the path that runs end to end without unverified cloud steps. AWS deployment is an active milestone, not a finished turnkey release.

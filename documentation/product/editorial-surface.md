@@ -47,24 +47,25 @@ Scope decisions follow ADR 0051 (AWS-first, landing-page estates), not full refe
   singleton routes, signed preview URLs and consumer-site draft preview, static JSON/Markdown/`llms.txt`
   public snapshot to directory or S3 with optional localisation paths.
 
+## Built on local stacked branches — awaiting real-AWS proof
+
+Implemented and verified locally and on LocalStack in 2026-12-28/29 stacked branches (ADRs 0069–0075 all Accepted; merge to `develop`/`main` pending batch approval; **not yet run against a real AWS account**):
+
+- Public media on the static snapshot plane (ADR 0069): published preset WebP variants and originals in the public snapshot bucket with `assets` maps and public `html` URLs.
+- Atomic DynamoDB slug claims and panel publish/discard/restore pinning (`If-Match`, `umlaut-ap5`), `412 precondition-failed` problem type, Secure session cookie behind trusted proxies, and JSON Merge Patch (`application/merge-patch+json`) with `PUT` deprecated (ADR 0076).
+- Incremental snapshot delta outside the write lock (ADR 0070), snapshot contract and `snapshot_version` + `html` map (ADR 0075).
+- Change-notification webhooks (ADR 0074) and pinned scheduled publication/expiry (ADR 0073).
+- DynamoDB schema gate and non-HTTP `schema apply`/`reconcile` CLI (ADR 0071), Lambda CloudFront/WAF origin secret, Secrets Manager dynamic references, OIDC env, public forms opt-in and SES v2 mail with synchronous password-reset delivery (ADR 0072).
+
 ## Confirmed gaps still open
 
-Checked against code and `parity.md` on 2026-12-28 (old wave table removed — it listed 11 shipped
-features as missing):
+Checked against code and `parity.md` on 2026-12-29:
 
-- Public media objects on the static snapshot plane — images today are served dynamically by the server
-  from `/media/...`, not from public S3/CloudFront snapshot output (Proposed ADR 0069, `umlaut-ic8.2`).
-- Panel Publish, Discard and Restore do not pin the draft revision seen by the editor (`umlaut-ap5`);
-  full JSON Merge Patch partial updates promised by ADR 0040 are not in REST (`umlaut-32q`).
+- Deployment run on a **real AWS account** with public pages and media served from S3 + CloudFront — milestone `umlaut-ic8` (requires owner AWS account and budget consent, `umlaut-ic8.1`).
 - Public slug lookup route `GET /api/v1/{type}/by-slug/{slug}` from ADR 0038 (`umlaut-w2f`, `parity.md`).
 - Navigation menus managed as content (`umlaut-1ro.11`, needs ADR — scheduled with first real site).
-- Model-level `read_only` fields and date precision/`not_before` rules (`qah.8`, `qah.7`), `json` field
-  (`qah.10` for json only), reusable content components (`qah.17`), schema split across files.
-- Localised list results without underfilling pages, record scope per action (`none`/`own`/`all`) and
-  `umlaut-8wp` permission refinements — see open checkboxes in [parity.md](parity.md).
-- Scheduled publication (`umlaut-tdt.18`, deferred — EventBridge Scheduler + ADR) and webhooks
-  (`umlaut-8xo.4`, `umlaut-tdt.29` — wait for a concrete receiver).
-- Deployment that has run on real AWS with media on the static public plane — milestone `umlaut-ic8`.
+- Model-level `read_only` fields and date precision/`not_before` rules (`qah.8`, `qah.7`), `json` field (`qah.10` for json only), reusable content components (`qah.17`), schema split across files.
+- Localised list results without underfilling pages, record scope per action (`none`/`own`/`all`) and `umlaut-8wp` permission refinements — see open checkboxes in [parity.md](parity.md).
 
 ## Not planned
 

@@ -89,7 +89,7 @@ two stacked Gitflow branches awaiting batch merge/push approval:
    `rate(1 minute)` rule to `WorkerFunction` on AWS, 5 s ticker + start-up pass locally, and non-HTTP CLI
    `umlaut worker schedules`. Reference: `documentation/reference/scheduled-publication.md`.
 
-### Public-plane architecture — Structural fixes for S3 snapshot and AWS runtime (ADRs 0069–0072 accepted; ADRs 0069 and 0071 built on local branches)
+### Public-plane architecture — Structural fixes for S3 snapshot and AWS runtime (ADRs 0069–0072 all built on local branches)
 
 **Shipped from this section (owner-accepted 2026-12-28):**
 - **ADR 0075 — Snapshot delivery contract and rich-text HTML map (`umlaut-8wq`, `umlaut-hra`):**
@@ -124,11 +124,24 @@ does not build consumer themes or page renderers.
   and `gk_`/`gs_` key backfill on existing records, gate before baseline save) and `umlaut schema reconcile`
   (`SyncPublic` + `ClaimExisting` under installation write lock). Runtime Lambda IAM has no table management
   permissions (tested); `deploy/README.md` uses CI/release provisioning instead of Ctrl-C.
-- **ADR 0072 — Lambda edge, secrets, OIDC, forms boundary and mail (`umlaut-ic8.5`, plus `umlaut-02c`):**
-   WAF on CloudFront/API Gateway in front of Function URL (noting WAF's fixed monthly cost), origin
-   verification so raw Function URL cannot bypass WAF, Secrets Manager, `UMLAUT_OIDC_*` env in template,
-   explicit public-forms topology (amends ADR 0051 for forms POSTs only), SES API mail transport and
-   removal of post-response reset-mail goroutine (`umlaut-02c`).
+- **ADR 0072 — Lambda edge, secrets, OIDC, forms boundary and mail (`umlaut-ic8.5` and `umlaut-02c`, BUILT on
+  local branch `feat/lambda-edge-ses`):** CloudFront distribution (`CachingDisabled` for panel/API,
+  `AllViewer` origin request policy) in front of the Function URL with `X-Umlaut-Origin-Secret` header from
+  generated Secrets Manager secret (verified constant-time in `behindFunctionURL` middleware; direct
+  Function URL calls get 403 and header stripped on success). `WafWebACL` (Scope CLOUDFRONT) with
+  `AWSManagedRulesCommonRuleSet` and IP rate-based Block rule on POST login/auth/forms. Fixed WAF monthly
+  cost and us-east-1 WAF placement documented in stack Description and `deploy/README.md`; `AdminUrl`
+  output points at CloudFront. Secrets (`AdminPassword`, `AdminToken`, `SmtpUrl`, `TotpKey`, `PreviewSecret`,
+  `OidcClientSecret`) via Secrets Manager resources + `Fn::If` dynamic references; all 6 `UMLAUT_OIDC_*`
+  env entries. Public forms opt-in on Lambda via `EnablePublicForms` + `FormsOrigins` (unmounted otherwise).
+  SES v2 mailer `internal/sesmail` (new `service/sesv2` module, IAM `ses:SendEmail`/`ses:SendRawEmail` scoped to
+  `identity/*` ARNs) selected via `UMLAUT_SES_REGION` (+ `UMLAUT_SMTP_FROM`). Password reset mail now sent
+  synchronously before response with bounded context and 500 ms minimum timing floor (closes `umlaut-02c`);
+  form mail also bounded-timeout before response. IAM table-management actions verified absent in runtime
+  roles and non-existent `dynamodb:TransactWriteItems` IAM action removed (verified against AWS IAM docs).
+  Templates pass `cfn-lint` with pinned `1.64.0` (added to CI `check` job). Real AWS account verification
+  (`umlaut-a6m`, `umlaut-jw8`, `umlaut-34n`) still requires owner AWS account + budget consent (`umlaut-ic8.1`).
+
 Remaining order (owner-accepted 2026-12-28): `umlaut-ic8.5` (Lambda edge/WAF, secrets, OIDC, forms
 boundary and SES mail — final wave on `feat/lambda-edge-ses`, closing `umlaut-02c` too).
 Each starts contract/ADR alignment first and is tested against LocalStack (CI `localstack` job).

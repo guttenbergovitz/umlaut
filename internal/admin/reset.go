@@ -22,10 +22,30 @@ type Mailer interface {
 // WithPasswordReset turns on the reset pages (ADR 0048). baseURL is the panel's public address;
 // links are built from it and never from the request.
 func WithPasswordReset(m Mailer, baseURL string) Option {
-	return func(h *handler) { h.mailer, h.baseURL = m, strings.TrimRight(baseURL, "/") }
+	return func(h *handler) {
+		h.mailer, h.baseURL = m, strings.TrimRight(baseURL, "/")
+		if h.resetFloor <= 0 {
+			h.resetFloor = defaultResetFloor
+		}
+	}
 }
 
-const resetPath = "/admin/password-reset"
+// WithResetFloor overrides the minimum password-reset response latency floor (ADR 0072).
+// Non-positive values keep the default 500ms floor; provided for tests.
+func WithResetFloor(d time.Duration) Option {
+	return func(h *handler) {
+		if d > 0 {
+			h.resetFloor = d
+		} else {
+			h.resetFloor = defaultResetFloor
+		}
+	}
+}
+
+const (
+	resetPath         = "/admin/password-reset"
+	defaultResetFloor = 500 * time.Millisecond
+)
 
 func (h *handler) resetRoutes(mux *http.ServeMux) {
 	if h.mailer == nil {
@@ -49,9 +69,11 @@ func (h *handler) resetRequestForm(w http.ResponseWriter, r *http.Request) {
 	h.resetPage(w, r, http.StatusOK, ui.LoginProps{Heading: "Reset your password.", Intro: "We will mail a link that works for 30 minutes.", Body: resetRequestForm()})
 }
 
-// requestReset answers the same for every account, and does the work after the answer, so neither
-// the text nor the time it takes says whether the account exists.
+// requestReset answers the same body and comparable timing for every account. Reset mail is sent
+// synchronously BEFORE writing the response so Lambda cannot freeze with an unsent message (umlaut-02c,
+// ADR 0072), and a minimum response-time floor keeps timing from enumerating accounts.
 func (h *handler) requestReset(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "malformed form", http.StatusBadRequest)
 		return
@@ -70,13 +92,24 @@ func (h *handler) requestReset(w http.ResponseWriter, r *http.Request) {
 		h.resetPage(w, r, http.StatusTooManyRequests, ui.LoginProps{Heading: "Reset your password.", Error: "Too many requests. Wait and try again.", Body: resetRequestForm()})
 		return
 	}
-	// ponytail: a goroutine, lost if the process stops or a Lambda freezes; queue it if that happens.
-	go h.sendResetLinks(context.WithoutCancel(r.Context()), who)
+	// Finish within a bounded budget before returning to Lambda Web Adapter (client disconnect does not
+	// abandon an already-accepted reset request mid-send).
+	floor := h.resetFloor
+	if floor <= 0 {
+		floor = defaultResetFloor
+	}
+	workCtx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 10*time.Second)
+	h.sendResetLinks(workCtx, who)
+	cancel()
+	if rem := floor - time.Since(start); rem > 0 {
+		timer := time.NewTimer(rem)
+		<-timer.C
+	}
 	h.resetPage(w, r, http.StatusOK, ui.LoginProps{Heading: "Check your mail.", Intro: "If an account with an e-mail address matches, a link is on its way.", Body: backToSignIn()})
 }
 
 func (h *handler) sendResetLinks(ctx context.Context, who string) {
-	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	grants, err := h.accounts.RequestReset(ctx, who)
 	if err != nil {

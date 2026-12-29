@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -17,6 +18,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	awscfg "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 
 	"github.com/guttenbergovitz/umlaut/internal/admin"
 	"github.com/guttenbergovitz/umlaut/internal/content"
@@ -28,6 +32,7 @@ import (
 	"github.com/guttenbergovitz/umlaut/internal/media/derive"
 	"github.com/guttenbergovitz/umlaut/internal/oidc"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
+	"github.com/guttenbergovitz/umlaut/internal/sesmail"
 	"github.com/guttenbergovitz/umlaut/internal/smtpmail"
 	"github.com/guttenbergovitz/umlaut/internal/snapshot"
 	"github.com/guttenbergovitz/umlaut/internal/store/dynamostore"
@@ -237,9 +242,19 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		if ferr = checkFormMail(set, mailer); ferr != nil {
 			return app{}, ferr
 		}
-		mux.Handle("/api/v1/forms/", forms.Handler(set, formStore, forms.Options{
-			Origins: splitList(getenv("UMLAUT_FORMS_ORIGINS")), Proxies: proxies, Mail: mailer, Limits: rateLimits,
-		}))
+		mountPublicForms := true
+		if getenv("AWS_LAMBDA_FUNCTION_NAME") != "" {
+			// On production Lambda stacks public forms need explicit opt-in and FormsOrigins (ADR 0072).
+			if getenv("UMLAUT_PUBLIC_FORMS_ENABLED") != "true" || strings.TrimSpace(getenv("UMLAUT_FORMS_ORIGINS")) == "" {
+				mountPublicForms = false
+				slog.Warn("public forms endpoints not mounted on Lambda: require UMLAUT_PUBLIC_FORMS_ENABLED=true and non-empty UMLAUT_FORMS_ORIGINS")
+			}
+		}
+		if mountPublicForms {
+			mux.Handle("/api/v1/forms/", forms.Handler(set, formStore, forms.Options{
+				Origins: splitList(getenv("UMLAUT_FORMS_ORIGINS")), Proxies: proxies, Mail: mailer, Limits: rateLimits,
+			}))
+		}
 		adminOpts = append(adminOpts, admin.WithForms(set, formStore))
 	}
 	mux.Handle("/admin/", admin.New(ids, svc, proxies, adminOpts...))
@@ -259,7 +274,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	}
 	var root http.Handler = mux
 	if getenv("AWS_LAMBDA_FUNCTION_NAME") != "" {
-		root = behindFunctionURL(mux)
+		root = behindFunctionURLWithSecret(getenv("UMLAUT_ORIGIN_SECRET"), mux)
 	}
 	if getenv("AWS_LAMBDA_FUNCTION_NAME") == "" {
 		// Local single-process runner (ADR 0073): checks on start and every 5 s, drains on cleanup.
@@ -275,8 +290,28 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	return app{addr: *addr, handler: root, cleanup: cleanup, media: mediaSvc}, nil
 }
 
-// newMailer builds the mail sender, or none when no server is configured.
-func newMailer(getenv func(string) string) (*smtpmail.Mailer, error) {
+type mailSender interface {
+	Send(ctx context.Context, to []string, subject, body string) error
+}
+
+// newMailer builds the mail sender: SES v2 API over HTTPS when UMLAUT_SES_REGION is set (Lambda, ADR 0072),
+// or SMTP when UMLAUT_SMTP_URL is set (local Mailpit and non-AWS deployments); nil when neither is set.
+func newMailer(getenv func(string) string) (mailSender, error) {
+	if region := getenv("UMLAUT_SES_REGION"); region != "" {
+		from := getenv("UMLAUT_SMTP_FROM")
+		if from == "" {
+			return nil, errors.New("serve: UMLAUT_SES_REGION needs UMLAUT_SMTP_FROM (verified SES sender address)")
+		}
+		cfg, err := awscfg.LoadDefaultConfig(context.Background(), awscfg.WithRegion(region))
+		if err != nil {
+			return nil, fmt.Errorf("serve: SES mail config: %w", err)
+		}
+		m, err := sesmail.NewWithClient(sesv2.NewFromConfig(cfg), from)
+		if err != nil {
+			return nil, err
+		}
+		return m, nil
+	}
 	server := getenv("UMLAUT_SMTP_URL")
 	if server == "" {
 		return nil, nil
@@ -290,7 +325,7 @@ func newMailer(getenv func(string) string) (*smtpmail.Mailer, error) {
 
 // checkFormMail stops the start when a form promises mail that cannot be sent, instead of losing
 // notifications quietly.
-func checkFormMail(set *forms.Set, mailer *smtpmail.Mailer) error {
+func checkFormMail(set *forms.Set, mailer mailSender) error {
 	for _, key := range set.Keys() {
 		if f, _ := set.Get(key); len(f.Notify) > 0 && mailer == nil {
 			return fmt.Errorf("serve: form %s has notify, so UMLAUT_SMTP_URL and UMLAUT_SMTP_FROM must be set", key)

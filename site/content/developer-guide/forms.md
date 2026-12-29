@@ -59,7 +59,8 @@ UMLAUT_SMTP_URL=smtp://user:password@smtp.example.org:587   # smtps:// for TLS f
 UMLAUT_SMTP_FROM=cms@example.org
 ```
 
-- umlaut does not start if a form has `notify` and `UMLAUT_SMTP_URL` is empty.
+- umlaut does not start if a form has `notify` and neither `UMLAUT_SMTP_URL` nor `UMLAUT_SES_REGION` (with `UMLAUT_SMTP_FROM`) is configured. With `UMLAUT_SES_REGION` set, mail is sent through Amazon SES v2 HTTPS API using IAM credentials (no SMTP password needed); without it SMTP via `UMLAUT_SMTP_URL` is used.
+- **On AWS Lambda** public `/api/v1/forms/` endpoints are mounted only when the stack enables them explicitly (`EnablePublicForms=true` and non-empty `FormsOrigins` — ADR 0072). Without that opt-in they are not exposed at all on Lambda. Local `serve` is unchanged.
 - Special characters in the user or password are percent-encoded. Amazon SES works with its SMTP
   credentials.
 - TLS is required unless the server is on the same machine.

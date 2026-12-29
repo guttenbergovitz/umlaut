@@ -17,7 +17,6 @@ import (
 
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
-	"github.com/guttenbergovitz/umlaut/internal/smtpmail"
 	"github.com/guttenbergovitz/umlaut/internal/webauth"
 )
 
@@ -33,7 +32,7 @@ type Options struct {
 	// Limits counts submissions per client address; nil counts in this process.
 	Limits identity.RateLimitStore
 	// Mail sends the notifications of forms that name recipients.
-	Mail *smtpmail.Mailer
+	Mail MailSender
 	// Now is the clock; nil uses the system one.
 	Now func() time.Time
 }
@@ -161,10 +160,13 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	// The submission is kept already, so a mail failure is logged and the visitor is not told.
-	// ponytail: sent while the visitor waits, no retry; queue it if a slow server becomes a problem.
+	// The submission is persisted already, so a mail failure is logged and the visitor is not told.
+	// Sent synchronously before the response (with a bounded timeout) so Lambda cannot freeze mid-send.
 	if h.Mail != nil && len(form.Notify) > 0 {
-		if err := notify(context.WithoutCancel(ctx), h.Mail, form, submission); err != nil {
+		mctx, mcancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+		err := notify(mctx, h.Mail, form, submission)
+		mcancel()
+		if err != nil {
 			slog.ErrorContext(ctx, "form notification", "form", form.Key, "err", err)
 		}
 	}

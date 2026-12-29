@@ -25,7 +25,7 @@ weight: 10
 
 ## Lambda runtime behavior
 
-When environment variable `AWS_LAMBDA_FUNCTION_NAME` is set (as on AWS Lambda), `serve` applies a Function URL middleware that restores client IP from the Lambda request context (deleting spoofable `X-Forwarded-For`/`X-Real-Ip` headers) and marks requests as HTTPS so session cookies are `Secure`. On non-Lambda reverse proxies see [Deploying umlaut](../../getting-started/deploying/) for TLS and cookie behavior.
+When environment variable `AWS_LAMBDA_FUNCTION_NAME` is set (as on AWS Lambda), `serve` applies a Function URL middleware that restores client IP from the Lambda request context (deleting spoofable `X-Forwarded-For`/`X-Real-Ip` headers) and marks requests as HTTPS so session cookies are `Secure`. When `UMLAUT_ORIGIN_SECRET` is non-empty (set by the stack from Secrets Manager), it first verifies the `X-Umlaut-Origin-Secret` header in constant time and answers `403` without running the app if missing/wrong (so direct Function URL requests cannot bypass CloudFront/WAF), then deletes that header. On Lambda public `/api/v1/forms/` endpoints are mounted only with `UMLAUT_PUBLIC_FORMS_ENABLED=true` and non-empty `UMLAUT_FORMS_ORIGINS` (ADR 0072). On non-Lambda reverse proxies see [Deploying umlaut](../../getting-started/deploying/) for TLS and cookie behavior.
 
 ## Environment variables
 
@@ -44,7 +44,10 @@ When environment variable `AWS_LAMBDA_FUNCTION_NAME` is set (as on AWS Lambda), 
 | `UMLAUT_WEBHOOK_QUEUE_URL` | SQS queue URL for durable webhook handoff on Lambda (set by the stack); without it local `serve` uses a bounded in-process worker pool |
 | `UMLAUT_FORMS_ORIGINS` | sites whose pages may post submissions, comma-separated |
 | `UMLAUT_SMTP_URL` | mail server, `smtp://user:password@host:587` or `smtps://`; needed for form notifications and password reset |
-| `UMLAUT_SMTP_FROM` | sender address of that mail |
+| `UMLAUT_SMTP_FROM` | sender address for mail (shared by SMTP and SES v2; required when `UMLAUT_SES_REGION` is set) |
+| `UMLAUT_SES_REGION` | when set, send mail via Amazon SES v2 HTTPS API (port 443, IAM credentials) in this region instead of `UMLAUT_SMTP_URL` (ADR 0072); verify the sender identity in SES |
+| `UMLAUT_ORIGIN_SECRET` | expected value of the `X-Umlaut-Origin-Secret` header on Lambda (set via Secrets Manager dynamic reference on the stack); requests without it get `403` |
+| `UMLAUT_PUBLIC_FORMS_ENABLED` | on Lambda only (`AWS_LAMBDA_FUNCTION_NAME` set): `true` (with non-empty `UMLAUT_FORMS_ORIGINS`) enables mounting public `/api/v1/forms/` routes; off by default on stacks |
 | `UMLAUT_PUBLIC_BASE_URL` | the panel's https address; with a mail server, turns on password reset |
 | `UMLAUT_MEDIA_S3_BUCKET` | keep uploaded originals in this S3 bucket instead of a folder |
 | `UMLAUT_MEDIA_S3_PREFIX` | key prefix inside that bucket |

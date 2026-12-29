@@ -133,7 +133,7 @@ Forms are in scope per ADR 0059. Lists use declared access patterns instead.
 - [x] Sign-in rate limit: 10 failures per 15 minutes per address and per login, same as the reference
 - [x] Forwarded client address believed only from configured proxies
 - [x] Last active administrator cannot be disabled or demoted
-- [x] Password reset by e-mail
+- [x] Password reset by e-mail — sent synchronously before HTTP response with a 500 ms minimum timing floor so Lambda freeze cannot drop it (`umlaut-02c` fixed, ADR 0072)
 - [x] Two-factor sign-in with a one-time code
 - [x] Optional single sign-on through OpenID Connect, with local break-glass login
 - [x] Command-line tools: reset an admin password (`umlaut admin reset-password --password-stdin`)
@@ -180,6 +180,7 @@ Forms are in scope per ADR 0059. Lists use declared access patterns instead.
 
 - [x] Change-notification webhooks on public-change events only (ADR 0074): config YAML with JSON Schema (`contracts/webhooks.schema.json`), HMAC `X-Umlaut-Signature` and monotonic `version`, SQS handoff before HTTP return and separate non-LWA worker Lambda with DLQ on AWS, bounded in-process worker pool locally, 100-row redacted history at `/admin/webhooks` (no URLs/bodies/secrets, no replay).
 - [x] Public media on the static snapshot plane (ADR 0069): published preset WebP variants and originals materialised into versioned `media/<id>/<version>/...` keys in the public snapshot bucket/dir, `assets` map in record JSON (JSON Schema + golden), public URLs in rich-text `html` (`WithMediaURL`) and `UMLAUT_SNAPSHOT_PUBLIC_URL` base URL config; unpublished/trashed media never published publicly, superseded versions cleaned on full `media` sync
+- [x] Lambda edge protection, Secrets Manager and SES v2 mail (ADR 0072): CloudFront + WAF in front of Function URL with origin secret check (403 for direct calls), secrets in Secrets Manager with dynamic references, OIDC env wired in template, public forms opt-in on Lambda (`EnablePublicForms` + `FormsOrigins`), SES v2 mailer selected by `UMLAUT_SES_REGION`; `lambda.yaml` passes `cfn-lint` 1.64.0 (templates not yet deployed to a real AWS account)
 
 ## 9. Quality
 

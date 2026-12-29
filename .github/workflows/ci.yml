@@ -36,6 +36,9 @@ jobs:
       - name: Run every quality gate
         run: task check
 
+      - name: Lint CloudFormation templates with pinned cfn-lint
+        run: pipx run --spec cfn-lint==1.64.0 cfn-lint deploy/lambda.yaml deploy/public-snapshot.yaml --ignore-checks W3002
+
   docs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
