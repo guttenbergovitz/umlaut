@@ -31,6 +31,9 @@ func RecordLabel(coll schema.Collection, rec Record) string {
 			return v
 		}
 	}
+	if coll.Singleton {
+		return schema.DisplayName(coll.Name, rec.Type)
+	}
 	return rec.ID
 }
 

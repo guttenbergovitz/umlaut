@@ -63,7 +63,7 @@ func (h *handler) trashPage(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	v.Title = h.typeName(typ)
-	h.page(w, r, http.StatusOK, typ, v.Title+" · Trash", trashBody(v))
+	h.page(w, r, http.StatusOK, v.Title+" · Trash", typ, trashBody(v))
 }
 
 func (h *handler) trashRecord(w http.ResponseWriter, r *http.Request) {

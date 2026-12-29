@@ -312,7 +312,7 @@ func (h *handler) decorate(ctx context.Context, t target, typ, id string, rec co
 		canDelete, canDuplicate = false, false
 	}
 	v.setStatus("/admin/"+typ+"/"+id, rec.Published, canPublish)
-	v.setActions(typ, id, canEdit, canDelete, canDuplicate)
+	v.setActions(typ, id, canEdit && rec.Published && unpublishedChanges(rec), canDelete, canDuplicate)
 	if t.coll.Singleton {
 		v.DeleteAction, v.DeleteLabel = "/admin/"+typ+"/"+id+"/delete", "Delete"
 	}

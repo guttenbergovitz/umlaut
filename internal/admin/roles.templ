@@ -6,13 +6,19 @@ import (
 )
 
 templ rolesBody(v rolesView) {
-	@ui.Panel(ui.PanelProps{ID: "roles", Title: "Roles", Body: rolesControls(v)})
-}
-
-templ rolesControls(v rolesView) {
+	@pageTitle("Roles")
 	if v.Alert != "" {
 		@ui.Alert(ui.AlertProps{Message: v.Alert})
 	}
+	@ui.Panel(ui.PanelProps{ID: "roles", Title: "All roles", Body: rolesList(v)})
+	@ui.Panel(ui.PanelProps{ID: "add-role", Title: "Add role", Body: rolesControls(v)})
+}
+
+templ rolesList(v rolesView) {
+	@ui.DataTable(ui.TableProps{Class: "ui-table list", Headers: []string{"Name", "Slug", "Permissions", "Actions"}, Body: roleRows(v)})
+}
+
+templ rolesControls(v rolesView) {
 	<form method="post" action={ templ.SafeURL(v.Path) } class="role-create">
 		<input type="hidden" name="csrf_token" value={ v.CSRF }/>
 		@ui.TextField(ui.TextFieldProps{ID: "slug", Caption: "Slug", Type: "text", Required: true})
@@ -20,18 +26,19 @@ templ rolesControls(v rolesView) {
 		@ui.TextField(ui.TextFieldProps{ID: "description", Caption: "Description", Type: "text"})
 		@ui.Button(ui.ButtonProps{Label: "Create role", Variant: ui.ButtonPrimary, Symbol: "plus", Submit: true})
 	</form>
-	@ui.DataTable(ui.TableProps{Class: "ui-table list", Headers: []string{"Slug", "Name", "Permissions", "Actions"}, Body: roleRows(v)})
 }
 
 templ roleRows(v rolesView) {
 	for _, role := range v.Roles {
 		<tr>
-			<td>{ role.Slug }</td>
 			<td>{ role.Name }</td>
+			<td>{ role.Slug }</td>
 			<td>
-				for _, typ := range v.Types {
-					<a href={ templ.SafeURL("/admin/roles/" + role.Slug + "/types/" + typ) }>{ typ }</a>
-				}
+				<div class="role-types">
+					for _, typ := range v.Types {
+						<a href={ templ.SafeURL("/admin/roles/" + role.Slug + "/types/" + typ.Key) }>{ typ.Name }</a>
+					}
+				</div>
 			</td>
 			<td>
 				if role.BuiltIn {
@@ -48,7 +55,8 @@ templ roleRows(v rolesView) {
 }
 
 templ roleTypeBody(v roleTypeView) {
-	@ui.Panel(ui.PanelProps{ID: "role-type", Title: v.Heading, Body: roleTypeForm(v)})
+	@pageTitle(v.Heading)
+	@ui.Panel(ui.PanelProps{ID: "role-type", Title: "Permissions", Body: roleTypeForm(v)})
 }
 
 templ roleTypeForm(v roleTypeView) {
