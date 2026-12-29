@@ -56,9 +56,7 @@ Take in order, one item per branch from `develop`.
 
 1. **Smaller ready items (P2/P3, between larger items):** `umlaut-qf1` (optional structured
    error paths for nested block fields; P3), `umlaut-5f0` (fuzz parsers; P3). `umlaut-po2` (real IdP OIDC
-   test) needs a real IdP and fits naturally in the AWS-first milestone. Legacy residuals `tdt.21` and
-   `tdt.32` are narrowed in beads to verification/confirmation of already-built features —
-   confirm with owner and close or finish their small remaining criterion, do not rebuild them.
+   test) needs a real IdP and fits naturally in the AWS-first milestone.
 
 
 ### Editor priorities — Change webhooks and scheduled publication (Accepted ADRs 0074 and 0073)
