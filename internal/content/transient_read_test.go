@@ -3,6 +3,7 @@ package content_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -99,5 +100,44 @@ func TestReconcilePublic_ReadErrorKeepsMarkerAndNeverRemovesPublishedRecord(t *t
 	}
 	if jobs := pendingJobs(t, repo.MemoryRepository); len(jobs) != 0 {
 		t.Fatalf("pending after retry = %+v", jobs)
+	}
+}
+
+// failingListRepo fails to list pending jobs.
+type failingListRepo struct{ *content.MemoryRepository }
+
+func (failingListRepo) PendingPublicSync(context.Context, int) ([]content.PublicSyncJob, error) {
+	return nil, errThrottled
+}
+
+func TestReconcilePublic_ReportsFailureToListPendingJobs(t *testing.T) {
+	svc := content.NewService(&schema.Model{}, failingListRepo{content.NewMemoryRepository()})
+	svc.SetPublisher(&spyDeltaPublisher{})
+	if err := svc.ReconcilePublic(t.Context()); !errors.Is(err, errThrottled) {
+		t.Fatalf("ReconcilePublic = %v, want the listing error", err)
+	}
+}
+
+func TestReconcilePublic_ClearsMarkersPerBatchSoABacklogMakesProgress(t *testing.T) {
+	svc, repo, spy := newFailingGetService(t)
+	ctx := t.Context()
+	const backlog = 60
+	for i := range backlog {
+		job := content.PublicSyncJob{Type: "articles", ID: fmt.Sprintf("r%03d", i), Version: 1, Remove: true}
+		if err := repo.PutPublicSync(ctx, job); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The run is cut off after its first batch, as a worker Lambda timeout does.
+	calls := 0
+	spy.onDelta = func() {
+		calls++
+		spy.setFail(calls > 1)
+	}
+	if err := svc.ReconcilePublic(ctx); err == nil {
+		t.Fatal("ReconcilePublic hid the failed batches")
+	}
+	if left := len(pendingJobs(t, repo.MemoryRepository)); left == 0 || left >= backlog {
+		t.Fatalf("%d of %d markers left, want some cleared", left, backlog)
 	}
 }

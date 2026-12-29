@@ -206,8 +206,9 @@ set (as on Lambda). `SyncPublic` rewrites all types from stored records and is a
   transaction as the record change and cleared only after S3 confirms the write. If public delivery
   fails after the database commit, the API still returns `200` with `published: true` and
   `public_copy_pending: true` (for unpublish/trash: `published: false` and `public_copy_pending: true`),
-  and the marker is retried on the next publish of any record, on `Service.ReconcilePublic` (delta drain)
-  or on `Service.SyncPublic` (full reconcile of all types). Hard delete attempts removal immediately
+  and the marker is retried on the next publish of any record, on every scheduled run
+  (`Service.ReconcilePublic`: every 5 seconds in local `serve`, every minute in the worker Lambda, and in
+  `umlaut worker schedules`) or on `Service.SyncPublic` (full reconcile of all types). Hard delete attempts removal immediately
   and stores a tombstone job if that fails.
 - **Format compatibility:** delta output is validated against the same JSON Schemas in
   `contracts/snapshot/` as full `Sync` output.
