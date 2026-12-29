@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.55.0
 
 - **Breaking: `DELETE` in the API moves a record to the trash.** It used to erase the record. A script that must erase
   data now calls `DELETE` and then `POST /api/v1/{type}/{id}/purge`. A singleton is still removed for good (ADR 0078).
