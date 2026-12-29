@@ -98,3 +98,4 @@ Routine implementation choices do not need one.
 | 0074 | Change-notification webhooks | Accepted |
 | 0075 | Snapshot delivery contract and rich-text HTML map | Accepted |
 | 0076 | JSON Merge Patch with legacy PUT kept during deprecation | Accepted |
+| 0077 | Navigation menus as one tree in a field | Accepted |
