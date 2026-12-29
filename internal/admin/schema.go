@@ -76,18 +76,24 @@ func describeType(name string, coll schema.Collection) schemaType {
 
 // fieldType names a field's type, with its target for a relation.
 func fieldType(f schema.Field) string {
+	if f.Type == schema.Menu && len(f.To) > 0 {
+		return "menu → " + strings.Join(f.To, ", ")
+	}
 	if f.Type != schema.Relation {
 		return string(f.Type)
 	}
 	if f.Multiple {
-		return "relation → " + f.To + " (many)"
+		return "relation → " + f.Target() + " (many)"
 	}
-	return "relation → " + f.To
+	return "relation → " + f.Target()
 }
 
 // fieldDetail says what the field holds beyond its type: its limits, its options, its sub-fields.
 func fieldDetail(f schema.Field) string {
 	var parts []string
+	if f.Type == schema.Menu {
+		parts = append(parts, fmt.Sprintf("%d levels", f.Depth()))
+	}
 	if f.MaxLength > 0 {
 		parts = append(parts, fmt.Sprintf("max %d characters", f.MaxLength))
 	}

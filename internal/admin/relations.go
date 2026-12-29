@@ -65,7 +65,6 @@ func relationFields(coll schema.Collection, rules map[string]identity.FieldRule)
 	out := map[string]schema.Field{}
 	for name, f := range coll.Fields {
 		if (f.Type == schema.Relation || f.IsMediaRef()) && !f.Hidden && rules[name] != identity.FieldHidden {
-			f.To = f.Target()
 			out[name] = f
 		}
 	}
@@ -133,7 +132,7 @@ func (h *handler) relationViews(ctx context.Context, s session, coll schema.Coll
 // picker builds one reference field of a form: the field named name, shown under its label or
 // caption, with sel chosen.
 func (h *handler) picker(ctx context.Context, s session, name, caption string, f schema.Field, readOnly bool, sel []string) (relationView, error) {
-	rv := relationView{Name: name, Caption: required(f.DisplayLabel(caption), f), Multiple: f.Multiple, ReadOnly: readOnly, Target: f.To}
+	rv := relationView{Name: name, Caption: required(f.DisplayLabel(caption), f), Multiple: f.Multiple, ReadOnly: readOnly, Target: f.Target()}
 	// The admin script narrows the library and the upload dialog by these suffixes.
 	switch {
 	case len(f.Accept) > 0:
@@ -147,21 +146,21 @@ func (h *handler) picker(ctx context.Context, s session, name, caption string, f
 		}
 	}
 	if !rv.ReadOnly {
-		switch _, err := h.loadTarget(ctx, s, f.To, identity.ActionRead); {
+		switch _, err := h.loadTarget(ctx, s, f.Target(), identity.ActionRead); {
 		case errors.Is(err, errNotAllowed) || errors.Is(err, errUnknownType):
 			// The viewer cannot choose from this type, so the stored choices stay as they are.
 			rv.ReadOnly = true
 		case err != nil:
 			return rv, err
 		default:
-			if rv.CanCreate, rv.NewFields, err = h.newRelatedFields(ctx, s, name, f.To); err != nil {
+			if rv.CanCreate, rv.NewFields, err = h.newRelatedFields(ctx, s, name, f.Target()); err != nil {
 				return rv, err
 			}
 		}
 	}
 	// The script searches for new choices itself; the page needs names for the chosen ones only.
 	ids := slices.DeleteFunc(slices.Clone(sel), func(id string) bool { return id == "" })
-	labels, err := h.labelsOf(ctx, s, f.To, ids)
+	labels, err := h.labelsOf(ctx, s, f.Target(), ids)
 	if err != nil {
 		return rv, err
 	}
@@ -268,12 +267,17 @@ func distinctIDs(vals []string) []any {
 	return out
 }
 
-// formRelations builds the relation fields of a form from what was posted and what is stored, and
+// formRelations builds the relation and menu fields of a form from what was posted and what is stored, and
 // attaches the save errors that name them.
 func (h *handler) formRelations(ctx context.Context, s session, t target, v *editorView, posted, stored map[string]any, verr *content.ValidationError) ([]relationView, error) {
 	if err := h.sectionPickers(ctx, s, v); err != nil {
 		return nil, err
 	}
+	menus, err := h.menuViews(ctx, s, t, posted, stored, verr)
+	if err != nil {
+		return nil, err
+	}
+	v.Menus = menus
 	rels, err := h.relationViews(ctx, s, t.coll, t.rules, relationSelection(t.coll, t.rules, posted, stored))
 	if err != nil {
 		return nil, err

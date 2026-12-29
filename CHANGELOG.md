@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Navigation menus:** a `menu` field holds a site menu as a tree of links to records or addresses, with labels in
+  each language. The panel moves items with buttons, by keyboard and on a phone. A linked record cannot be deleted, and
+  the site guide has the function that turns a menu into links (ADR 0077). An older release refuses a model that uses
+  the field.
+- Fixed: the only record of a singleton could not be created in the panel, because its form redirected to itself.
+
 ## v0.52.0
 
 - **Scheduled publication:** a record can be published and taken down at a set time (UTC), from its Schedule page or

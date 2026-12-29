@@ -68,7 +68,8 @@ Schema: `contracts/snapshot/record.schema.json` (optional `locale` key appears o
 
 - `data` — published field values (`live`). Unchanged by ADR 0075: block entries have `"type"` and that
   block's fields at the same object level; relations and media fields hold record IDs (lists of IDs when
-  `multiple: true`); group values are objects. See
+  `multiple: true`); group values are objects; a menu is its stored tree with record IDs
+  (`contracts/snapshot/menu.example.json`). See
   [Build a site with umlaut](https://guttenbergovitz.github.io/umlaut/developer-guide/building-a-site/)
   for the full field-value table.
 - `locale` — present only on `<type>/<locale>/<id>.json`. `data` is the resolved locale view (localised

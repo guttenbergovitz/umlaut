@@ -160,8 +160,8 @@ Milestone `umlaut-ic8` is done only when all of these hold on real AWS:
    running `serve` against cloud tables) and ADR 0072 ingress/secrets/OIDC settings. Close `umlaut-a6m`.
 2. A realistic consumer site (`umlaut-8wq` output or a real Hugo site) renders a page built in the
    panel with sections/blocks, an image from the library, rich text with an image, a relation, a
-   locale translation and **navigation menus** (`umlaut-1ro.11`, which gets its own ADR before code —
-   menus belong to site structure and land naturally here). Static HTML is published and served from
+   locale translation and **navigation menus** (built as the `menu` field, ADR 0077; here a real
+   site renders one). Static HTML is published and served from
    the public CloudFront distribution (`umlaut-jw8` closed).
 3. A user with the `editor` role (not only admin) edits a published page, requests approval, and a
    second user approves and publishes it; visitors see the new HTML and images within the documented

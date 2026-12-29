@@ -39,6 +39,10 @@ create homepage "{\"title\":\"Home\",\"sections\":[
   {\"type\":\"hero\",\"heading\":\"Welcome\"},
   {\"type\":\"prose\",\"body\":{\"type\":\"doc\",\"content\":[$(text 'A page built from sections.')]}},
   {\"type\":\"featured\",\"heading\":\"Read next\",\"articles\":[\"$spring\"]}]}" >/dev/null
-create pages '{"title":"About us"}' >/dev/null
+about=$(create pages '{"title":"About us"}')
+create main_menu "{\"items\":[
+  {\"label\":{\"en\":\"About\",\"pl\":\"O nas\"},\"record\":{\"type\":\"pages\",\"id\":\"$about\"},
+   \"children\":[{\"record\":{\"type\":\"articles\",\"id\":\"$spring\"}}]},
+  {\"label\":{\"en\":\"Contact\",\"pl\":\"Kontakt\"},\"url\":\"/contact\"}]}" >/dev/null
 create settings '{"title":"Demo site"}' >/dev/null
 echo "demo content created"
