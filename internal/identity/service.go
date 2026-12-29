@@ -364,10 +364,7 @@ func (s *Service) Scope(ctx context.Context, u User, typ string, act Action) (Sc
 	if sc, ok := grants[act]; ok {
 		return sc, nil
 	}
-	if sc, ok := builtinDefaults[fresh.Role][act]; ok {
-		return sc, nil
-	}
-	return ScopeNone, nil
+	return DefaultScope(fresh.Role, act), nil
 }
 
 func (s *Service) isLastActiveAdmin(ctx context.Context, u User) bool {
