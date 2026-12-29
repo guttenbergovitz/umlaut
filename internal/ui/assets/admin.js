@@ -526,6 +526,8 @@ document.querySelectorAll('form').forEach(form => form.addEventListener('submit'
 }));
 
 const referenceLabels = JSON.parse(document.querySelector('[data-reference-labels]')?.textContent || '{}');
+// The IDs of chosen records that visitors cannot see (ADR 0079).
+const referenceDrafts = new Set();
 let referenceCount = 0;
 
 function copyFieldFeedback(from, to) {
@@ -539,6 +541,8 @@ function enhanceReference(picker) {
   if (picker.dataset.ready !== undefined) return;
   picker.dataset.ready = '';
   const value = picker.querySelector('[data-reference-value]');
+  const draftMark = picker.querySelector('[data-reference-draft]');
+  if (draftMark && !draftMark.hidden) referenceDrafts.add(value.value);
   const listId = `reference-options-${++referenceCount}`;
   const search = document.createElement('input');
   search.type = 'text';
@@ -614,6 +618,7 @@ function enhanceReference(picker) {
   const showSelection = () => {
     search.value = value.value ? label(value.value) : '';
     open.hidden = clear.hidden = !value.value;
+    if (draftMark) draftMark.hidden = !referenceDrafts.has(value.value);
     if (editButton) editButton.hidden = !value.value;
     open.href = `/admin/records/${encodeURIComponent(value.value)}/edit`;
     picker.classList.toggle('has-value', value.value !== '');
@@ -641,6 +646,8 @@ function enhanceReference(picker) {
   const choose = option => {
     value.value = option.id;
     referenceLabels[option.id] = option.label;
+    // The picker's list says draft; the drawer answers with the saved record's status.
+    referenceDrafts[option.draft || option.status === 'draft' ? 'add' : 'delete'](option.id);
     close();
     showSelection();
     value.dispatchEvent(new Event('change', { bubbles: true }));

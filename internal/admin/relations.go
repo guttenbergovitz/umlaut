@@ -17,6 +17,8 @@ type pick struct {
 	ID       string
 	Label    string
 	Selected bool
+	// Draft marks a chosen record that visitors cannot see (ADR 0079).
+	Draft bool
 }
 
 // relationView is one relation field of the record form. A read-only relation lists its stored
@@ -83,12 +85,14 @@ func hiddenFields(rules map[string]identity.FieldRule) []string {
 	return out
 }
 
-// labelsOf names records of a type for the viewer. A record the viewer may not read shows its ID,
-// so a label cannot reveal it exists.
-func (h *handler) labelsOf(ctx context.Context, s session, typ string, ids []string) (map[string]string, error) {
-	out := map[string]string{}
+// chosen names the chosen records of a type for the viewer, in the order of ids. A record the viewer
+// may not read shows its ID and no mark, so nothing tells whether it exists.
+func (h *handler) chosen(ctx context.Context, s session, typ string, ids []string) ([]pick, error) {
+	out := make([]pick, 0, len(ids))
 	for _, id := range ids {
-		out[id] = id
+		if id != "" {
+			out = append(out, pick{ID: id, Label: id, Selected: true})
+		}
 	}
 	tgt, err := h.loadTarget(ctx, s, typ, identity.ActionRead)
 	if errors.Is(err, errNotAllowed) || errors.Is(err, errUnknownType) {
@@ -97,15 +101,15 @@ func (h *handler) labelsOf(ctx context.Context, s session, typ string, ids []str
 	if err != nil {
 		return nil, err
 	}
-	for _, id := range ids {
-		rec, err := h.recordOf(ctx, tgt, id)
+	for i := range out {
+		rec, err := h.recordOf(ctx, tgt, out[i].ID)
 		if errors.Is(err, errNoRecord) {
 			continue
 		}
 		if err != nil {
 			return nil, err
 		}
-		out[id] = label(tgt.coll, rec, tgt.rules)
+		out[i].Label, out[i].Draft = label(tgt.coll, rec, tgt.rules), !rec.Published
 	}
 	return out, nil
 }
@@ -159,15 +163,9 @@ func (h *handler) picker(ctx context.Context, s session, name, caption string, f
 		}
 	}
 	// The script searches for new choices itself; the page needs names for the chosen ones only.
-	ids := slices.DeleteFunc(slices.Clone(sel), func(id string) bool { return id == "" })
-	labels, err := h.labelsOf(ctx, s, f.Target(), ids)
-	if err != nil {
-		return rv, err
-	}
-	for _, id := range ids {
-		rv.Picks = append(rv.Picks, pick{ID: id, Label: labels[id], Selected: true})
-	}
-	return rv, nil
+	picks, err := h.chosen(ctx, s, f.Target(), sel)
+	rv.Picks = picks
+	return rv, err
 }
 
 // sectionPickers gives every reference sub-field of the groups and blocks on the form its picker.

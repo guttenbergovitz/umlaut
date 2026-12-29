@@ -17,14 +17,20 @@ templ relationInput(r relationView, opPath string) {
 		if r.ReadOnly {
 			<ul class="relation-choices">
 				for _, p := range r.Picks {
-					<li>{ p.Label }</li>
+					<li>
+						{ p.Label }
+						if p.Draft {
+							@draftMark(p)
+						}
+					</li>
 				}
 			</ul>
 		} else {
 			if !r.Multiple {
 				<label class="field-label" for={ "rel-" + r.Name }>Choose</label>
 				<div class="reference-picker" data-reference-picker data-reference-type={ r.Target } data-reference-filter={ r.FilterJSON }>
-					<input type="hidden" id={ "rel-" + r.Name } name={ r.Name } value={ selectedPickID(r) } data-reference-value/>
+					<input type="hidden" id={ "rel-" + r.Name } name={ r.Name } value={ selectedPick(r).ID } data-reference-value/>
+					@draftMark(selectedPick(r))
 				</div>
 			} else {
 				@relationList(r)
@@ -48,19 +54,25 @@ templ relationList(r relationView) {
 	<div class="collection-field" data-collection data-field-name={ r.Name } data-next-index={ strconv.Itoa(len(r.Picks)) }>
 		<ol class="collection-list" data-collection-items>
 			for i, p := range r.Picks {
-				@relationRow(r, p.ID, i)
+				@relationRow(r, p, i)
 			}
 		</ol>
 		// The script leaves out records already in the list when this is present.
 		<input type="hidden" data-relation-state/>
 		<template>
-			@relationRow(r, "", len(r.Picks))
+			@relationRow(r, pick{}, len(r.Picks))
 		</template>
 		<button type="button" class="button button-secondary button-small" data-collection-action="add">Add</button>
 	</div>
 }
 
-templ relationRow(r relationView, id string, i int) {
+// draftMark says that visitors cannot see the chosen record. The panel script shows or hides it when
+// the choice changes.
+templ draftMark(p pick) {
+	<span class="badge" data-reference-draft hidden?={ !p.Draft }>Not public</span>
+}
+
+templ relationRow(r relationView, p pick, i int) {
 	<li class="collection-item" data-collection-item data-collection-index={ strconv.Itoa(i) }>
 		<div class="collection-item-header">
 			<strong><span data-collection-label>{ "Item " + strconv.Itoa(i+1) }</span></strong>
@@ -73,7 +85,8 @@ templ relationRow(r relationView, id string, i int) {
 		<label class="field">
 			<span class="field-label">Record</span>
 			<div class="reference-picker" data-reference-picker data-reference-type={ r.Target } data-reference-filter={ r.FilterJSON }>
-				<input type="hidden" name={ r.Name } value={ id } data-reference-value/>
+				<input type="hidden" name={ r.Name } value={ p.ID } data-reference-value/>
+				@draftMark(p)
 			</div>
 		</label>
 	</li>
