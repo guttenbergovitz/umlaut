@@ -6,7 +6,7 @@ test('admin sees the read-only webhook delivery page and its menu link, with no 
   await page.goto('/admin/audit');
   await page.getByRole('link', { name: 'Webhooks' }).click();
   await expect(page).toHaveURL(/\/admin\/webhooks$/);
-  await expect(page.getByRole('heading', { name: 'Webhook deliveries' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Webhooks', level: 1 })).toBeVisible();
   await expect(page.getByText(/defined in configuration/)).toBeVisible();
   await expect(page.locator('main form[method="post"], article form[method="post"]')).toHaveCount(0);
 });
