@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.57.1
 
 - **Schedule page:** choose the date and time instead of typing a timestamp. Times are still UTC.
 - **Clearer admin pages:** a singleton without a title is called by its type's name instead of its id; Users and Roles
