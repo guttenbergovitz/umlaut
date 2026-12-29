@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Read-only fields in the model:** `read_only: true` shows a field that nobody can change in the panel, for values
+  that an import or another system writes through the API. An older release refuses a model that uses it.
 - The record form says which fields cannot be edited when JavaScript is off. Saving there keeps their values (ADR 0081).
 
 ## v0.56.2

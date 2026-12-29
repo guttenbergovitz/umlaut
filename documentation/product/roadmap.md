@@ -176,8 +176,7 @@ Milestone `umlaut-ic8` is done only when all of these hold on real AWS:
 
 These stay out of the active queue until a real content model or customer requirement asks for them:
 
-- Field rules from `umlaut-qah` residuals: date precision/`not_before`/timezone (`qah.7`, P3), model
-  `read_only` (`qah.8`, P3). Low priority unless a model fails without them.
+- Field rules from `umlaut-qah` residuals: date precision/`not_before`/timezone (`qah.7`, P3). Low priority unless a model fails without them.
 - `json` field type (`qah.10`, P3 — scoped to an ADR for `json` only). **`location`/geocoding stays out**
   per ADR 0053 and ADR 0062 unless a concrete customer case justifies a new ADR.
 - Schema split across files (`parity.md`) — do when real projects show repeated YAML duplication, not before.

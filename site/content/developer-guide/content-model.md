@@ -90,6 +90,7 @@ Universal and cross-type options:
 Fields appear in the order written in YAML. Top-level layout options change only the panel — never stored data or the API:
 
 - `label` and `help` set the caption and hint text; `hidden: true` hides a field from the form while keeping its stored value on save.
+- `read_only: true` shows a field that nobody can change in the panel, the administrator included. Use it for a value that an import or another system writes through the API, such as a product number. Saving, translating and restoring an older version keep the present value; a copy of the record starts without it. A field that is also `required` and has no `default` means that new records can be created only through the API.
 - `placement: sidebar` puts a field in the right-hand column beside the form.
 - `tab: Name` places a field on a named editor tab (ADR 0061). Fields without `tab` sit on the first tab; tabs with validation errors show an error count.
 - `section: Name` groups neighbouring fields with the same `section` name into a collapsible box (ADR 0066).
