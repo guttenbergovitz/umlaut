@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -108,6 +110,57 @@ func TestRoles_SaveMatrixChangesGrantsAndFieldRules(t *testing.T) {
 	}
 	if rules["secret"] != identity.FieldHidden {
 		t.Errorf("secret rule = %v, want hidden", rules["secret"])
+	}
+}
+
+var selectedOption = regexp.MustCompile(`(?s)<select[^>]* name="([^"]+)"[^>]*>[^/]*?(?:<option value="[^"]*">[^<]*</option>\s*)*<option value="([^"]+)" selected`)
+
+// The page posts every row, so it has to show the rights in force: saving it unchanged keeps them.
+func TestRoles_SavingABuiltInRoleUnchangedKeepsItsRights(t *testing.T) {
+	e, _ := inbox(t)
+	ctx := context.Background()
+	cookie := signIn(t, e, "root")
+	actions := []identity.Action{
+		identity.ActionCreate, identity.ActionRead, identity.ActionUpdate, identity.ActionDelete, identity.ActionPublish, identity.ActionApprove,
+	}
+	typ := e.svc.TypeNames()[0]
+	for _, role := range []string{"editor", "viewer"} {
+		u, err := e.ids.CreateUser(ctx, e.root, role+"-user", password, role)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rights := func() (out []identity.Scope) {
+			for _, act := range actions {
+				onType, terr := e.ids.Scope(ctx, u, typ, act)
+				onForm, ferr := e.ids.GrantedScope(ctx, u, "contact", act)
+				if terr != nil || ferr != nil {
+					t.Fatal(terr, ferr)
+				}
+				out = append(out, onType, onForm)
+			}
+			return out
+		}
+		before := rights()
+		for _, name := range []string{typ, "contact"} {
+			path := "/admin/roles/" + role + "/types/" + name
+			page := e.do(t, "GET", path, nil, cookie).Body.String()
+			form := url.Values{"csrf_token": {csrfFrom(t, page)}}
+			for _, m := range selectedOption.FindAllStringSubmatch(page, -1) {
+				form.Set(m[1], m[2])
+			}
+			if form.Get("action_read") == "" {
+				t.Fatalf("no read scope on %s", path)
+			}
+			if got := e.do(t, "POST", path, form, cookie); got.Code != http.StatusSeeOther {
+				t.Fatalf("save %s = %d", path, got.Code)
+			}
+		}
+		if after := rights(); !slices.Equal(before, after) {
+			t.Errorf("%s: rights %v became %v", role, before, after)
+		}
+	}
+	if page := e.do(t, "GET", "/admin/roles/admin/types/"+typ, nil, cookie).Body.String(); strings.Contains(page, `value="none" selected`) {
+		t.Error("the administrator's page should show full access")
 	}
 }
 

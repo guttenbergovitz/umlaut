@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.56.1
+
+- Fixed: the permissions page of the built-in roles showed "none" instead of their default rights, and saving it took
+  those rights away. If you have saved that page for `editor` or `viewer`, open it again and check each action.
+
 ## v0.56.0
 
 - **Content used on many pages:** a call to action or a notice is a record of its own, chosen in a block. The model

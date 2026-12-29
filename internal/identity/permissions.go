@@ -66,6 +66,18 @@ var builtinDefaults = map[string]map[Action]Scope{
 	"viewer": {ActionRead: ScopeAll},
 }
 
+// DefaultScope is what a role may do with a content type when no grant says otherwise. Forms have no
+// defaults: see GrantedScope.
+func DefaultScope(role string, act Action) Scope {
+	if role == "admin" {
+		return ScopeAll
+	}
+	if sc, ok := builtinDefaults[role][act]; ok {
+		return sc
+	}
+	return ScopeNone
+}
+
 // BuiltinRoles lists the roles the service always provides. They are not stored, and they cannot be
 // deleted.
 func BuiltinRoles() []Role {

@@ -91,3 +91,4 @@ Status meanings: **Accepted** settles the design, **Proposed** is a proposal awa
 | [0077](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0077-navigation-menus.md) | Navigation menus as one tree in a field | Accepted |
 | [0078](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0078-rest-delete-moves-to-the-trash.md) | REST DELETE moves a record to the trash | Accepted |
 | [0079](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0079-reusable-content-is-a-record-chosen-in-a-block.md) | Reusable content is a record chosen in a block | Accepted |
+| [0080](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0080-permissions-live-only-in-the-role-matrix.md) | Permissions live only in the role matrix | Accepted |

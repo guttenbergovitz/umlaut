@@ -65,12 +65,9 @@ marked **open**.
   form save keeps the stored value.
   *Test:* a PUT that changes a read-only field returns 403 and leaves the value unchanged.
 
-## 4. Declared permissions in the content model
+## 4. Permissions in the content model
 
-- A content type may declare, per action, the roles allowed to perform it. An action not
-  declared follows the matrix above.
-- An unknown role name in the model stops the server from starting.
-  *Test:* a model with an unknown role fails to load.
+There are none. The matrix above is the only source, and the model does not name roles (ADR 0080).
 
 ## 5. Sign-in extensions (separate slices)
 

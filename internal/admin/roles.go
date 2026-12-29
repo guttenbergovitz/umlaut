@@ -121,8 +121,13 @@ func (h *handler) roleTypePage(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, act := range actions {
 		scope := grants[act]
-		if scope == "" {
+		switch {
+		case scope != "":
+		case slug != "admin" && slices.Contains(h.formKeys(), typ):
+			// The defaults do not reach submissions, so showing them would grant them on save.
 			scope = identity.ScopeNone
+		default:
+			scope = identity.DefaultScope(slug, act)
 		}
 		v.Actions = append(v.Actions, roleActionRow{Name: string(act), Value: scope})
 	}
