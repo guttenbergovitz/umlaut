@@ -25,6 +25,9 @@ A record has a draft and a published state. Saving keeps your changes as the dra
 
 If someone else saves after you opened the record, **Save**, **Publish**, **Unpublish**, **Discard** and **Restore** (from the Revisions page) refuse to apply over their newer draft. On a refused **Save**, what you typed stays in the form and saving again from that form intentionally replaces the newer draft. A refused Publish, Unpublish, Discard or Restore takes you back to the current record with a notice to read it again.
 
+The panel needs JavaScript to choose records and files and to edit formatted text and tables. Without it the form says
+so, and saving keeps those fields as they are.
+
 A page built from sections shows one line per section, with its type and first words; select it to open it.
 **Add …** puts a new section of that type at the end. **↑** and **↓** in a section's line move it, open or not.
 **Duplicate** and **Remove** are inside the open section. None of this is stored until you save.

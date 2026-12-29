@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The record form says which fields cannot be edited when JavaScript is off. Saving there keeps their values (ADR 0081).
+
 ## v0.56.2
 
 - Fixed: the AWS template sent the visitor's `Host` header to the Lambda Function URL, which expects its own domain, so
