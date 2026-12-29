@@ -1,6 +1,6 @@
 # ADR 0079: Reusable content is a record chosen in a block
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-29
 
 ## Context
