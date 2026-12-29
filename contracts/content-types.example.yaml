@@ -64,6 +64,10 @@ collections:
           - newsletter
           - {value: social, label: Social media}
         max_items: 2
+      # Shown in the panel but not editable there, for any role; the API may set it.
+      import_id:
+        type: text
+        read_only: true
       url_name:
         type: slug
         max_length: 80
