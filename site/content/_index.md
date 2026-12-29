@@ -13,8 +13,8 @@ server-rendered admin panel with page sections and blocks, drafts, revisions, ap
 and role-based permissions. Published content is written as snapshot files (JSON, Markdown and a manifest)
 to a local directory or an Amazon S3 bucket, and is also readable through a versioned REST API. Your static
 site generator (Astro, Hugo, Eleventy, or any other tool) builds HTML and serves it from static hosting.
-Snapshots are static; today public media files under `/media/...` are still served by the running umlaut
-server, with media on the public S3 plane proposed in ADR 0069.
+Published images and their variants are written next to the snapshot, so visitors do not need the umlaut
+server for them either.
 
 ## Why it is built this way
 
@@ -28,8 +28,8 @@ server, with media on the public S3 plane proposed in ADR 0069.
 - **Simple to run locally and on your own hardware.** umlaut compiles to a single Go binary with SQLite
   (no cgo required). On AWS, the DynamoDB and S3 backends pass shared contract tests against LocalStack;
   the Lambda deployment templates have never yet been run against a real AWS account.
-- **Contract-first and reviewable.** The OpenAPI contract and field schemas are checked by tests. On SQLite
-  (`--db`), breaking schema changes stop the server on startup unless `--accept-schema-change` is given.
+- **Contract-first and reviewable.** The OpenAPI contract and field schemas are checked by tests. Breaking
+  schema changes stop the server on startup unless `--accept-schema-change` is given.
 
 ## What each role gets
 
@@ -44,8 +44,7 @@ server, with media on the public S3 plane proposed in ADR 0069.
 
 umlaut does not render public pages, supply page themes, run your SSG build, or operate as a multi-tenant
 SaaS. It intentionally omits GraphQL, full-text search, arbitrary filtering, PostgreSQL/MariaDB backends
-and an embedded `bbolt` cache. Scheduling and change webhooks are prioritised and specified in Proposed
-ADRs 0073 and 0074, awaiting owner acceptance.
+and an embedded `bbolt` cache.
 
 Start with [Is umlaut for you?](getting-started/is-it-for-you/) or [Quick start](getting-started/quick-start/).
 Building an Astro, Hugo or custom frontend? Go straight to

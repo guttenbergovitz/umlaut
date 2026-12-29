@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+- **Scheduled publication:** a record can be published and taken down at a set time (UTC), from its Schedule page or
+  the API. The draft saved when it was scheduled is the one published; later edits stay a draft.
+- **Change webhooks:** a signed message is sent when a record is published, unpublished or removed. Receivers are
+  listed in a YAML file (`--webhooks`), and Webhooks in the panel shows the last deliveries.
+- **Public images:** publishing writes the images a record uses, and their variants, to the public copy. The record's
+  JSON lists their addresses in `assets`, and rich text is also given as ready HTML in `html`.
+- **Faster publishing:** only the changed record is written to the public copy. When that fails, the record stays
+  published, the API answers `public_copy_pending: true`, and the write is retried on its own.
+- **API:** `PATCH` changes only the fields it is sent. `PUT`, which replaces the whole record, still works but is
+  deprecated. A version conflict (412) has its own problem type, `precondition-failed`.
+- The panel publishes, discards and restores only the draft the editor has seen.
+- The session cookie is `Secure` behind a trusted proxy that serves HTTPS.
+- DynamoDB: a breaking model change stops the start, as on SQLite; addresses are claimed in the same transaction as
+  the record; records are read consistently, which doubles the read units of a single record.
+- `umlaut schema apply`, `umlaut schema reconcile` and `umlaut worker schedules` do that work without a server.
+- AWS templates: CloudFront with a firewall in front of the panel, secrets in Secrets Manager, OpenID Connect
+  settings, mail through SES, and public forms only when turned on. They have not run on a real AWS account, and the
+  panel's CloudFront settings need a change first (see `deploy/README.md`).
+
+Upgrading:
+
+- SQLite databases gain tables at start.
+- On DynamoDB run `umlaut schema apply` before starting this version: it adds the table for schedules. The server on
+  Lambda may no longer create tables.
+- On AWS update the public snapshot stack before the admin stack: its writer policy now also allows reading.
+
 ## v0.51.0
 
 - A form's page shows what the form asks for and how it is configured; Schema shows each type as its file writes it.

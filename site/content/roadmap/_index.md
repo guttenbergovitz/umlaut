@@ -15,20 +15,15 @@ the code does not exist yet. It is **Open** otherwise.
 
 ## Order of work
 
-Daily page building, field rules, rich-text tables and embeds, title search, translations and approval before
-publication are built. A local version runs in containers on LocalStack. What comes next, in order:
+Daily page building, field rules, rich-text tables and embeds, title search, translations, approval before
+publication, scheduled publication, change webhooks and public media in the snapshot are built. DynamoDB, S3 and
+browser tests run in CI. A local version runs in containers on LocalStack. What comes next, in order:
 
-1. **Integrity and CI gates.** Pin revisions on Publish/Discard/Restore in the panel, transactional slug claims
-   on DynamoDB, align ADR 0040 with REST updates, run LocalStack and Playwright suites in CI.
-2. **Editor publishing priorities (after owner accepts ADRs 0074 and 0073).** Change-notification webhooks to
-   configured external receivers on published changes only (no draft-save spam), and scheduling an entry to
-   publish at a specific UTC time (pinned reviewed revision, expiry support, external schedule trigger on Lambda).
-3. **Public-plane architecture and snapshot contract.** Owner decisions on ADRs 0069–0072 (public media on
-   S3/CloudFront, incremental snapshot sync outside the write lock, DynamoDB schema gate and CLI provisioning,
-   WAF/secrets/OIDC/mail on Lambda) and ADR 0075 (versioned snapshot schema in `contracts/` and rendered rich-text
-   `html` map alongside JSON). External static site frameworks own page templates and builds.
-4. **First real site on AWS.** With an owner AWS account: deploy, publish a real page built by an editor through
-   approval, including menus and locales, and verify visitors hit only static S3/CloudFront objects.
+1. **Smaller integrity items.** A public lookup by slug, deleting through the API compared with the panel's trash,
+   and clearer errors for nested fields.
+2. **First real site on AWS.** With an owner AWS account: deploy, publish a real page built by an editor through
+   approval, including menus and locales, and verify visitors hit only static S3/CloudFront objects. The templates
+   have not run on a real account yet.
 
 The details and the working order are in the
 [roadmap for contributors](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/product/roadmap.md).

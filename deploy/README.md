@@ -57,7 +57,8 @@ server (`umlaut`, run via `run.sh` and the Lambda Web Adapter layer) and the non
 
 - **CloudFront (`EditorDistribution`)** fronts the Function URL: `CachingDisabled` cache policy (dynamic
   panel/API responses are never cached), `AllViewer` origin request policy (forwards cookies, authorization
-  headers and query strings), all HTTP methods forwarded, and sends `X-Umlaut-Origin-Secret` from Secrets
+  headers and query strings; **known issue `umlaut-3q3`:** AWS documents `AllViewerExceptHostHeader` for
+  Function URL origins, change it before the first deployment), all HTTP methods forwarded, and sends `X-Umlaut-Origin-Secret` from Secrets
   Manager via Origin Custom Headers. Stack `Outputs.AdminUrl` points at `https://<CloudFront-domain>/admin/`
   (the raw Function URL is `LambdaFunctionUrl` output only).
 - **Origin verification:** `UMLAUT_ORIGIN_SECRET` is wired to the generated `OriginVerifySecret` in Secrets

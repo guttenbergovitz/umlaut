@@ -99,7 +99,8 @@ Owner decision on 2026-12-28: **both are real requirements, not "maybe someday" 
   write per-record deltas to S3/disk **outside** the content write lock, update `<type>/index.json` and
   `manifest.json` with ETag compare-and-swap (no bucket listing), store dirty markers in the same
   repository transaction, and report `public_copy_pending: true` with HTTP 200 instead of post-commit
-  `ErrPublicCopy` errors. Backlog drains on later publishes, `SyncPublic` and `ReconcilePublic`.
+  `ErrPublicCopy` errors. Backlog drains on later publishes,
+  on every scheduled run (`ReconcilePublic`) and on `SyncPublic`.
 
 **All three were accepted by the owner on 2026-12-28 (`umlaut-6ow` closed).** They are implemented in
 contract-first branches in the order ADR 0069 (public media) → ADR 0071 (schema gate + CLI) → ADR 0072
@@ -144,6 +145,9 @@ verification, which requires owner AWS account and budget consent (`umlaut-ic8.1
 Each starts contract/ADR alignment first and is tested against LocalStack (CI `localstack` job).
 
 ### Milestone `umlaut-ic8` — First real static site on AWS end to end
+
+**Fix before the first deployment:** `umlaut-3q3` — the editor CloudFront distribution forwards the viewer's
+`Host` header, which a Function URL origin does not expect (deferred by the owner on 2026-12-29).
 
 **Requires owner input first:** `umlaut-ic8.1` (AWS account, region, budget ceiling and explicit cost
 consent). Until then `umlaut-a6m` (deploy Lambda stack), `umlaut-jw8` (CloudFront/S3 snapshot) and
@@ -208,12 +212,12 @@ plane serves static files built from the snapshot, ADR 0051).
    to `contracts/` goes in its own commit before the code. A new runtime dependency is justified in its
    ADR.
 3. Write the failing test first (behaviour-named `Test<Subject>_<Behaviour>`). `task check` must pass.
-   `task check` covers memory/SQLite while CI also runs a separate `localstack` job for DynamoDB/S3. Playwright
-e2e is not in CI yet (until `umlaut-15p` lands): run it explicitly for admin/UI changes and state plainly
-what you did and did not run.
+   `task check` covers memory/SQLite while CI also runs a separate `localstack` job for DynamoDB/S3. Its
+   `playwright` job runs the browser tests. `task check` runs neither: run them explicitly for storage or
+   admin/UI changes and state plainly what you did and did not run.
 4. For anything an editor sees, check it in a browser as the real role (including `editor`, not only
    admin), at desktop width and at 390 px, on a model with sections, on a new record and on an already
-   published record. Automated Playwright coverage is part of that (Immediate section, item 5); manual walk-through
+   published record. Automated Playwright coverage is part of that; manual walk-through
    is a supplement, not the only safety net. On a phone check viewport screenshots of the live screen —
    a full-page screenshot draws fixed bars in the middle of the page.
 5. **Keep status sources in sync in the same change:** when a feature ships or scope changes, update
