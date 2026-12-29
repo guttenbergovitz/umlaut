@@ -140,6 +140,8 @@ type Repository interface {
 	// that another record of the type holds is refused with a SlugClaimedError, and then no
 	// claim changes. Delete releases a record's claims.
 	SetSlugClaims(ctx context.Context, typ, id string, claims map[string]string) error
+	// SlugOwner returns the ID of the record that holds a claim, or ErrNotFound.
+	SlugOwner(ctx context.Context, typ, field, value string) (string, error)
 	// Revisions returns the kept revisions of one record, oldest first. Every Insert and
 	// Update appends one. It returns ErrNotFound if the record does not exist.
 	Revisions(ctx context.Context, typ, id string) ([]Revision, error)

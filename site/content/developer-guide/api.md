@@ -13,7 +13,7 @@ The REST API lives under `/api/v1` and is contract-tested against [`contracts/op
 
 ## Authentication
 
-- **Public reads** of published records (`GET /api/v1/{type}`, `GET /api/v1/{type}/{id}`, `GET /api/v1/{type}/singleton`, `GET /api/v1/{type}/options`) need **no token** and return only the last published `live` copy with hidden role fields removed. Unpublished or trashed records answer `404` to anonymous callers.
+- **Public reads** of published records (`GET /api/v1/{type}`, `GET /api/v1/{type}/{id}`, `GET /api/v1/{type}/by-slug/{slug}`, `GET /api/v1/{type}/singleton`, `GET /api/v1/{type}/options`) need **no token** and return only the last published `live` copy with hidden role fields removed. Unpublished or trashed records answer `404` to anonymous callers.
 - **Writes and draft reads** need `Authorization: Bearer <token>` — either `UMLAUT_ADMIN_TOKEN` (static full-access token; unset disables static-token REST writes) or a personal API token issued from the **Account** page / `POST /api/v1/auth/token`, which acts within its user's role and permissions.
 - **Hidden fields** are omitted from record responses (reads, writes, publish, restore and revision lists) according to the caller's field rules. Role-protected fields cannot be overwritten by `PUT`: their stored values are kept.
 - **Browser sessions:** `POST /api/v1/admin/session` with login and password returns a CSRF token and sets an HttpOnly cookie; mutating session calls send `X-CSRF-Token`. The admin panel uses this session path (it does not use `UMLAUT_ADMIN_TOKEN`).
@@ -48,7 +48,7 @@ Set UTC deadlines with `PUT /api/v1/{type}/{id}/schedule` (`{"publish_at":"2026-
 
 ## Versions and optimistic concurrency (`ETag` / `If-Match`)
 
-Every record response carries an HTTP `ETag` header such as `"3"` — the current draft revision sequence number (the number is in the HTTP header, not a JSON field). Send that value back in `If-Match` on `PATCH`, `PUT`, publish, unpublish, discard, restore or translation writes to pin the draft you read:
+Every record response, except a lookup by slug, carries an HTTP `ETag` header such as `"3"` — the current draft revision sequence number (the number is in the HTTP header, not a JSON field). Send that value back in `If-Match` on `PATCH`, `PUT`, publish, unpublish, discard, restore or translation writes to pin the draft you read:
 
 - If the draft is still at that revision, the write proceeds under the write lock and the response carries a new `ETag`.
 - If someone else saved in the meantime, the server answers **HTTP `412` with `type: "urn:umlaut:problem:precondition-failed"` and nothing changed**. Without `If-Match` a write applies to the current draft unconditionally.
@@ -58,6 +58,7 @@ Every record response carries an HTTP `ETag` header such as `"3"` — the curren
 - A list reads through a declared `pattern` (`GET /api/v1/articles?pattern=by_status&status=draft`). Every collection has the implicit pattern `all` (ordered by ID).
 - A list without `pattern` (when the caller omits it and no default is implied), an undeclared pattern, a parameter not named by the pattern, or free `sort`, `filter[…]` or `q` query parameters are refused with `400` — pass `pattern=all` or a declared pattern explicitly. The public API has **no text search** (`parity` ADR 0052; title search exists in the browser panel and relation pickers, done client-side from option labels/IDs — ADR 0063).
 - Lists are cursor-paged with `limit` and `cursor` query parameters (after `pattern=`). Default page size is 20, max 100 (bounded per collection by `list` in the model). Follow the returned cursor while the response reports another page (`has_next`, ADR 0041; check `contracts/openapi.yaml` for exact response property names).
+- `GET /api/v1/{type}/by-slug/{slug}` finds one published record by its slug: the field named `slug`, or else the first `slug` field of the type. Every caller gets the published version, and the response has no `ETag`; read the record by its `id` before you edit it. After a slug change the old slug works until the record is published again.
 - Add `?locale=pl` on single-record reads to get a translation with fallback (`Content-Language` response header names the language actually served). A `?locale=` list omits records unavailable in that language, so a page can have fewer items than `limit` — page with the cursor until the end if you need all of them.
 
 ## Other resource groups

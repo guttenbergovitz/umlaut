@@ -157,7 +157,8 @@ func (s *Service) createRecord(ctx context.Context, typ string, data map[string]
 	}
 	// The claims travel with the record: the repository stores both in one transaction, so a refused
 	// claim leaves no record behind.
-	rec := Record{Type: typ, Data: data, CreatedBy: owner, Claims: claimsOf(coll, data)}
+	rec := Record{Type: typ, Data: data, CreatedBy: owner}
+	rec.Claims = claimsOf(coll, rec)
 	var stored Record
 	if coll.Singleton {
 		stored, err = s.repo.InsertSingleton(ctx, rec)
@@ -253,7 +254,8 @@ func (s *Service) Unpublish(ctx context.Context, typ, id string) (Record, error)
 	if err := s.checkExpected(ctx, typ, id); err != nil {
 		return Record{}, err
 	}
-	if _, err := s.collection(typ); err != nil {
+	coll, err := s.collection(typ)
+	if err != nil {
 		return Record{}, err
 	}
 	rec, err := s.active(ctx, typ, id)
@@ -268,10 +270,17 @@ func (s *Service) Unpublish(ctx context.Context, typ, id string) (Record, error)
 	clearScheduleDeadlines(&rec)
 	job := s.trackPublicVersion(typ, id, true, ver)
 	rec.PublicSync = job
-	if err := s.repo.Update(ctx, rec); err != nil {
+	rec.Claims = claimsOf(coll, rec)
+	err = s.repo.Update(ctx, rec)
+	if errors.Is(err, ErrSlugClaimed) {
+		// A record that never held its slugs can still be taken off the public site.
+		rec.Claims = nil
+		err = s.repo.Update(ctx, rec)
+	}
+	if err != nil {
 		return Record{}, err
 	}
-	rec.PublicSync = nil
+	rec.PublicSync, rec.Claims = nil, nil
 	committed = true
 	unlock()
 	out, pubErr := s.afterPublicRecord(ctx, typ, rec, job)
@@ -329,7 +338,8 @@ func (s *Service) Publish(ctx context.Context, typ, id string) (Record, error) {
 	if err := s.checkExpected(ctx, typ, id); err != nil {
 		return Record{}, err
 	}
-	if _, err := s.collection(typ); err != nil {
+	coll, err := s.collection(typ)
+	if err != nil {
 		return Record{}, err
 	}
 	rec, err := s.active(ctx, typ, id)
@@ -353,10 +363,11 @@ func (s *Service) Publish(ctx context.Context, typ, id string) (Record, error) {
 	clearScheduleDeadlines(&rec)
 	job := s.trackPublicVersion(typ, id, false, ver)
 	rec.PublicSync = job
+	rec.Claims = claimsOf(coll, rec)
 	if err := s.repo.Update(ctx, rec); err != nil {
-		return Record{}, err
+		return Record{}, claimError(typ, err)
 	}
-	rec.PublicSync = nil
+	rec.PublicSync, rec.Claims = nil, nil
 	committed = true
 	unlock()
 	out, pubErr := s.afterPublicRecord(ctx, typ, rec, job)
@@ -383,17 +394,11 @@ func (s *Service) validate(ctx context.Context, typ, self string, coll schema.Co
 		problems = append(problems, focalProblems(data)...)
 		problems = append(problems, cropProblems(data)...)
 	}
-	taken, err := s.takenSlugs(ctx, typ, self, coll)
+	used, err := s.slugProblems(ctx, typ, self, coll, data)
 	if err != nil {
 		return err
 	}
-	for name, v := range data {
-		if f, ok := coll.Fields[name]; ok && f.Type == schema.Slug {
-			if val, _ := v.(string); taken[name][val] {
-				problems = append(problems, schema.FieldError{Field: name, Message: "is already used by another " + typ + " record"})
-			}
-		}
-	}
+	problems = append(problems, used...)
 	broken, err := s.refProblems(ctx, coll, data)
 	if err != nil {
 		return err
@@ -559,7 +564,7 @@ func (s *Service) RestoreFromTrash(ctx context.Context, typ, id string) (Record,
 	rec.Published = false
 	rec.Live = nil
 	rec.LiveTranslations = nil
-	rec.Claims = claimsOf(coll, rec.Data)
+	rec.Claims = claimsOf(coll, rec)
 	if err := s.repo.Update(ctx, rec); err != nil {
 		return Record{}, claimError(typ, err)
 	}
@@ -671,7 +676,24 @@ func (s *Service) checkParentChain(ctx context.Context, typ, id string, parent a
 	return nil
 }
 
-// takenSlugs returns, per slug field, the values other records of the type already hold.
+// slugProblems names each slug in data that another record of the type uses.
+func (s *Service) slugProblems(ctx context.Context, typ, self string, coll schema.Collection, data map[string]any) ([]schema.FieldError, error) {
+	taken, err := s.takenSlugs(ctx, typ, self, coll)
+	if err != nil {
+		return nil, err
+	}
+	var problems []schema.FieldError
+	for name := range taken {
+		if v, _ := data[name].(string); taken[name][v] {
+			problems = append(problems, schema.FieldError{Field: name, Message: "is already used by another " + typ + " record"})
+		}
+	}
+	return problems, nil
+}
+
+// takenSlugs returns, per slug field, the values other records of the type already hold, in their
+// drafts or on the public site. A published value the record itself holds too is left to it, so that
+// records which came to share one before that was checked can still be edited.
 // The record self is skipped, so an update may keep its own slug. The check runs under the
 // write lock, so it holds for this process only (see writeMu).
 func (s *Service) takenSlugs(ctx context.Context, typ, self string, coll schema.Collection) (map[string]map[string]bool, error) {
@@ -690,12 +712,21 @@ func (s *Service) takenSlugs(ctx context.Context, typ, self string, coll schema.
 	if err != nil {
 		return nil, err
 	}
+	var own Record
+	for _, rec := range recs {
+		if rec.ID == self {
+			own = rec
+		}
+	}
 	for _, rec := range recs {
 		if rec.ID == self || rec.DeletedAt != nil {
 			continue
 		}
 		for _, name := range slugFields {
-			if v, ok := rec.Data[name].(string); ok && v != "" {
+			if v, _ := rec.Data[name].(string); v != "" {
+				taken[name][v] = true
+			}
+			if v, _ := rec.Live[name].(string); v != "" && v != own.Data[name] && v != own.Live[name] {
 				taken[name][v] = true
 			}
 		}

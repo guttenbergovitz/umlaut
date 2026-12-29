@@ -153,7 +153,7 @@ Forms are in scope per ADR 0059. Lists use declared access patterns instead.
 - [x] JSON Merge Patch partial updates via `PATCH /api/v1/{type}/{id}` (RFC 7396, ADR 0076; full-replacement `PUT` deprecated during the ADR 0022 window)
 - [ ] Public content queries with a shared typed interface
 - [ ] Query public content by inverse reference
-- [ ] Public lookup by slug: `GET /api/v1/{type}/by-slug/{slug}` (ADR 0038; slug uniqueness and claims exist)
+- [x] Public lookup by slug: `GET /api/v1/{type}/by-slug/{slug}`, with the old slug found until the next publish (ADR 0038)
 - [x] Static `llms.txt` and Markdown output generated with the public snapshot
 
 ## 8. Integrations and operations

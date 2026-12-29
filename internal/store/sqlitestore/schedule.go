@@ -183,6 +183,15 @@ func (s *Store) ApplyScheduleOutcome(ctx context.Context, typ, id string, expect
 		return content.Record{}, false, nil
 	}
 
+	if o.Claims != nil {
+		if _, dErr := tx.ExecContext(ctx, `DELETE FROM slug_claims WHERE type = ? AND record_id = ?`, typ, id); dErr != nil {
+			return content.Record{}, false, fmt.Errorf("release slug claims: %w", dErr)
+		}
+		if clErr := claimRows(ctx, tx, typ, id, o.Claims); clErr != nil {
+			return content.Record{}, false, clErr
+		}
+	}
+
 	var lastSeq int
 	if qErr := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(seq), 0) FROM revisions WHERE type = ? AND id = ?`, typ, id).Scan(&lastSeq); qErr != nil {
 		return content.Record{}, false, qErr

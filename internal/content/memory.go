@@ -45,6 +45,20 @@ func (r *MemoryRepository) SetSlugClaims(ctx context.Context, typ, id string, cl
 	return nil
 }
 
+// SlugOwner implements Repository.
+func (r *MemoryRepository) SlugOwner(ctx context.Context, typ, field, value string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	id, ok := r.claims[typ][field][value]
+	if !ok {
+		return "", ErrNotFound
+	}
+	return id, nil
+}
+
 // checkClaims reports the first value of claims that a record other than id holds. Caller holds the lock.
 func (r *MemoryRepository) checkClaims(typ, id string, claims map[string]string) error {
 	for field, value := range claims {
@@ -430,6 +444,12 @@ func (r *MemoryRepository) ApplyScheduleOutcome(ctx context.Context, typ, id str
 	next.Claims = nil
 	o.ApplyToRecord(&next)
 	next.PublicSync = nil
+	if o.Claims != nil {
+		if err := r.checkClaims(typ, id, o.Claims); err != nil {
+			return Record{}, false, err
+		}
+		r.setClaims(typ, id, o.Claims)
+	}
 	Stamp(ctx, &next)
 	r.records[typ][id] = next
 	r.syncScheduleEntry(next)

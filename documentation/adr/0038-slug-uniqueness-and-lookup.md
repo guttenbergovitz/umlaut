@@ -37,3 +37,14 @@ Option 3.
 - Pages can be linked by slug and by ID, and slug changes do not break links at once.
 - Translations may share a slug across locales.
 - Lookup needs the published snapshot to carry the slug, so publication stores it.
+
+## Implementation note (2026-12-29)
+
+- A published record also claims its published lookup slug (ADR 0039), under the field name `live:` plus the field.
+  The claim changes in the same write as the publication, so a lookup is one keyed read of the claim and one of the
+  record, never a scan.
+- While an old slug still resolves, no other record of the type can take it.
+- The start-up scan adds these claims to records published earlier. When two of them already share a published slug,
+  it reports the second one, which is then not found by that slug until it is published with another.
+- The router cannot register the lookup beside the ID routes in one `ServeMux`: `/articles/by-slug/preview` fits
+  both. The router tries the lookup first, which hides nothing, as no ID is `by-slug`.

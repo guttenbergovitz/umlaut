@@ -54,8 +54,7 @@ The dated evidence behind the current order is the 2026-12-28 review:
 
 Take in order, one item per branch from `develop`.
 
-1. **Smaller ready items (P2/P3, between larger items):** `umlaut-w2f` (public slug lookup route per
-   ADR 0038, or amend ADR 0038 first; P2), `umlaut-92u` (extend architecture import rules to remaining
+1. **Smaller ready items (P2/P3, between larger items):** `umlaut-92u` (extend architecture import rules to remaining
    packages; P2), `umlaut-9bj` (ADR/owner decision on REST hard `DELETE` vs panel Trash and missing REST
    trash endpoints; P2 — site docs already warn `DELETE` is permanent), `umlaut-qf1` (optional structured
    error paths for nested block fields; P3), `umlaut-5f0` (fuzz parsers; P3). `umlaut-po2` (real IdP OIDC
