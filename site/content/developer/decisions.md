@@ -93,3 +93,4 @@ Status meanings: **Accepted** settles the design, **Proposed** is a proposal awa
 | [0079](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0079-reusable-content-is-a-record-chosen-in-a-block.md) | Reusable content is a record chosen in a block | Accepted |
 | [0080](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0080-permissions-live-only-in-the-role-matrix.md) | Permissions live only in the role matrix | Accepted |
 | [0081](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0081-editing-needs-scripts-saving-never-loses-data.md) | Editing some fields needs JavaScript, saving never loses them | Accepted |
+| [0082](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0082-webhook-on-a-form-submission.md) | Webhook on a form submission | Accepted |
