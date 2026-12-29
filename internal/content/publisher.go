@@ -161,7 +161,7 @@ func (s *Service) afterPublicDelete(ctx context.Context, typ string, job *Public
 }
 
 // applyPendingJobsLocked runs under syncMu and delivers all pending jobs plus extra. It returns the set
-// of type names whose delta or marker cleanup failed.
+// of type names whose record read, delta or marker cleanup failed.
 func (s *Service) applyPendingJobsLocked(ctx context.Context, psr PublicSyncRepository, dp DeltaPublisher, extra *PublicSyncJob) map[string]bool {
 	merged := map[string]PublicSyncJob{}
 	jobs, err := psr.PendingPublicSync(ctx, 500)
@@ -183,6 +183,11 @@ func (s *Service) applyPendingJobsLocked(ctx context.Context, psr PublicSyncRepo
 		ch := DeltaChange{ID: j.ID, Version: j.Version}
 		if !j.Remove {
 			stored, getErr := s.repo.Get(ctx, j.Type, j.ID)
+			if getErr != nil && !errors.Is(getErr, ErrNotFound) {
+				// The record is unknown, not gone: keep the marker instead of removing public objects.
+				failedTypes[j.Type] = true
+				continue
+			}
 			if getErr == nil && stored.Published && stored.DeletedAt == nil {
 				pub := stored.public()
 				ch.Record = &pub
