@@ -195,8 +195,11 @@ func (h *handler) newRecordForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if t.coll.Singleton {
-		h.toSingleton(w, r, typ)
-		return
+		// Only an existing record is somewhere else to go; toSingleton leads back here without one.
+		if _, err := h.data.Singleton(r.Context(), typ); !errors.Is(err, content.ErrNotFound) {
+			h.toSingleton(w, r, typ)
+			return
+		}
 	}
 	var raw map[string]string
 	var entries map[string][]entry
