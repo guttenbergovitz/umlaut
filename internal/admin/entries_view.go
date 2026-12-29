@@ -58,7 +58,6 @@ func reference(f schema.Field) *schema.Field {
 	if f.Hidden || f.Type != schema.Relation && !f.IsMediaRef() {
 		return nil
 	}
-	f.To = f.Target()
 	return &f
 }
 
@@ -209,6 +208,11 @@ func (v editorView) errorLinks() []errorLink {
 				add(name, r.Caption, r.Errors)
 			}
 		}
+		for _, m := range v.Menus {
+			if m.Name == name {
+				add(name, m.Caption, m.Errors)
+			}
+		}
 		for _, sv := range v.Structured {
 			if sv.Name != name {
 				continue
@@ -347,6 +351,9 @@ func (h *handler) decorate(ctx context.Context, t target, typ, id string, rec co
 			v.Structured[i].ReadOnly = true
 			v.Structured[i].CanAdd = false
 		}
+		for i := range v.Menus {
+			v.Menus[i].ReadOnly = true
+		}
 	}
 	return nil
 }
@@ -406,6 +413,18 @@ func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 		}
 	case "refresh":
 	default:
+		if f, ok := editableFields(t.coll, t.rules)[field]; ok && f.Type == schema.Menu {
+			next, shown, opErr := applyMenuOperation(f, menuItems(f, posted[field]), kind, idx)
+			if errors.Is(opErr, errAtMaximum) {
+				refusal = fmt.Sprintf("%s already has the maximum of %d items.", field, schema.MaxMenuItems)
+			} else if opErr != nil {
+				h.fail(w, r, typ, opErr)
+				return
+			}
+			posted[field] = menuTree(f, next)
+			at, atIdx = field, shown
+			break
+		}
 		f, ok := structuredNames(t.coll, t.rules)[field]
 		if !ok {
 			h.fail(w, r, typ, errMalformed)
@@ -436,7 +455,7 @@ func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 		entries[field] = next
 	}
 
-	heading, path, opPath := "New "+typ, "/admin/"+typ+"/new", "/admin/"+typ+"/new/edit"
+	heading, path, opPath := "New: "+h.typeName(typ), "/admin/"+typ+"/new", "/admin/"+typ+"/new/edit"
 	var storedData map[string]any
 	if rec != nil {
 		heading, path, opPath = label(t.coll, stored, t.rules), "/admin/"+typ+"/"+id, "/admin/"+typ+"/"+id+"/edit"
@@ -455,6 +474,7 @@ func (h *handler) editorOperation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v.Relations = rels
+	v.showMenuItem(at, kind, atIdx)
 	if rec != nil {
 		// Redrawing the form does not make it newer.
 		v.Revision = r.PostForm.Get("revision")
@@ -500,7 +520,7 @@ func parseOperation(op string) (kind, field string, idx int, ok bool) {
 // <field>__new.<sub>, then selects it in posted. A refused record comes back as the save error
 // for the field, and the selection is left as it was.
 func (h *handler) createRelated(ctx context.Context, s session, form url.Values, field string, rel schema.Field, posted map[string]any) (*content.ValidationError, error) {
-	tgt, err := h.loadTarget(ctx, s, rel.To, identity.ActionCreate)
+	tgt, err := h.loadTarget(ctx, s, rel.Target(), identity.ActionCreate)
 	if err != nil {
 		return nil, err
 	}
@@ -514,17 +534,17 @@ func (h *handler) createRelated(ctx context.Context, s session, form url.Values,
 	data, _ := formValues(sub, tgt.coll, tgt.rules)
 	// The inline form offers a few fields only; the others take their defaults.
 	tgt.coll.ApplyDefaults(data)
-	created, err := h.data.CreateOwned(ctx, rel.To, data, s.user.ID)
+	created, err := h.data.CreateOwned(ctx, rel.Target(), data, s.user.ID)
 	var verr *content.ValidationError
 	if errors.As(err, &verr) {
 		out := &content.ValidationError{}
 		for _, fe := range verr.Errors {
-			out.Errors = append(out.Errors, schema.FieldError{Field: field, Message: "new " + rel.To + " " + fe.Field + " " + fe.Message})
+			out.Errors = append(out.Errors, schema.FieldError{Field: field, Message: "new " + rel.Target() + " " + fe.Field + " " + fe.Message})
 		}
 		return out, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("create %s: %w", rel.To, err)
+		return nil, fmt.Errorf("create %s: %w", rel.Target(), err)
 	}
 	if rel.Multiple {
 		posted[field] = distinctIDs(append(selectedIDs(posted[field]), created.ID))

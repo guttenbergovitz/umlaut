@@ -1,0 +1,94 @@
+package admin
+
+import (
+	"strconv"
+
+	"github.com/guttenbergovitz/umlaut/internal/ui"
+)
+
+// menuInput is the editor of a menu field: its items in order, indented by level.
+templ menuInput(m menuView, opPath string) {
+	<fieldset class="structured menu-editor" data-field={ m.Name } id={ "field-" + m.Name } tabindex="-1">
+		<legend>{ m.Caption }</legend>
+		if m.Help != "" {
+			<p class="field-help">{ m.Help }</p>
+		}
+		if len(m.Errors) > 0 {
+			@ui.ValidationAlert(m.Errors)
+		}
+		if len(m.Rows) == 0 {
+			<p class="field-note">This menu has no items yet.</p>
+		}
+		for _, row := range m.Rows {
+			<div class={ "entry-item", "menu-level-" + strconv.Itoa(min(row.Level, 4)) }>
+				if m.ReadOnly {
+					<p class="menu-title">
+						{ row.Title }
+						@menuNote(row)
+					</p>
+				} else {
+					@menuItemInput(m, row, opPath)
+				}
+			</div>
+		}
+		if !m.ReadOnly {
+			<div class="entry-actions">
+				@ui.ActionButton(ui.ActionButtonProps{Label: "Add item", Variant: ui.ButtonSecondary, Name: "op", Value: "add:" + m.Name, FormAction: opPath, Disabled: !m.CanAdd})
+			</div>
+		}
+	</fieldset>
+}
+
+templ menuNote(row menuRow) {
+	if row.Note != "" {
+		@ui.Badge(ui.BadgeProps{Label: row.Note})
+	}
+}
+
+templ menuItemInput(m menuView, row menuRow, opPath string) {
+	<input type="hidden" name={ row.Prefix + ".level" } value={ strconv.Itoa(row.Level) }/>
+	<details class="entry" open?={ row.Open }>
+		<summary autofocus?={ row.Focus }>
+			{ row.Title }
+			@menuNote(row)
+		</summary>
+		<div class="entry-body">
+			for _, l := range row.Labels {
+				@ui.TextField(ui.TextFieldProps{ID: l.Name, Caption: l.Caption, Type: "text", Value: l.Value})
+			}
+			<div class="field">
+				<label class="field-label" for={ row.Prefix + ".link" }>Links to</label>
+				<select class="ui-input" id={ row.Prefix + ".link" } name={ row.Prefix + ".link" } data-menu-link>
+					for _, l := range row.Links {
+						<option value={ l.Value } selected?={ l.Value == row.Link }>{ l.Caption }</option>
+					}
+				</select>
+			</div>
+			for _, l := range row.Links {
+				if l.Value != "" {
+					<div data-menu-kind={ l.Value } hidden?={ l.Value != row.Link }>
+						if l.Picker == nil {
+							@ui.TextField(ui.TextFieldProps{ID: row.Prefix + ".url", Caption: "Address (https://… or /path)", Type: "text", Value: row.URL})
+						} else {
+							@relationInput(*l.Picker, opPath)
+							if l.Picker.ReadOnly {
+								for _, p := range l.Picker.Picks {
+									<input type="hidden" name={ l.Picker.Name } value={ p.ID }/>
+								}
+							}
+						}
+					</div>
+				}
+			}
+			<div class="entry-actions">
+				@ui.ActionButton(ui.ActionButtonProps{Label: "Add item after this", Variant: ui.ButtonSecondary, Name: "op", Value: row.Insert, FormAction: opPath, Disabled: !m.CanAdd})
+				@ui.ActionButton(ui.ActionButtonProps{Label: menuRemoveLabel(row.Below), Variant: ui.ButtonDanger, Name: "op", Value: row.Remove, FormAction: opPath})
+			</div>
+		</div>
+	</details>
+	<div class="menu-move">
+		for _, b := range row.Buttons {
+			<button class="button button-secondary" type="submit" name="op" value={ b.Op } formaction={ templ.SafeURL(opPath) } formnovalidate disabled?={ b.Disabled } autofocus?={ b.Focus } aria-label={ b.Title + ": " + row.Title } title={ b.Title }>{ b.Sign }</button>
+		}
+	</div>
+}

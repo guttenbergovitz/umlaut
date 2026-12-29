@@ -136,6 +136,8 @@ type editorView struct {
 	Structured []structuredView
 	// Relations holds the relation pickers of the form.
 	Relations []relationView
+	// Menus holds the menu fields (ADR 0077).
+	Menus []menuView
 	// Drawer marks a form shown in the related-record drawer (ADR 0025).
 	Drawer bool
 	OpPath string
@@ -463,7 +465,7 @@ func defaultValues(coll schema.Collection) map[string]string {
 func editableFields(coll schema.Collection, rules map[string]identity.FieldRule) map[string]schema.Field {
 	out := map[string]schema.Field{}
 	for name, f := range coll.Fields {
-		editable := editorKinds[f.Type] || structuredKinds[f.Type] || f.Type == schema.Relation || f.IsMediaRef()
+		editable := editorKinds[f.Type] || structuredKinds[f.Type] || f.Type == schema.Menu || f.Type == schema.Relation || f.IsMediaRef()
 		if editable && !f.Hidden && rules[name] != identity.FieldReadOnly && rules[name] != identity.FieldHidden {
 			out[name] = f
 		}
@@ -483,6 +485,12 @@ func formValues(form url.Values, coll schema.Collection, rules map[string]identi
 				data[name] = distinctIDs(form[name])
 			} else if id := form.Get(name); id != "" {
 				data[name] = id
+			}
+			continue
+		}
+		if f.Type == schema.Menu {
+			if items := parseMenu(form, name, f); len(items) > 0 {
+				data[name] = menuTree(f, items)
 			}
 			continue
 		}
@@ -554,7 +562,7 @@ func typedValue(kind schema.FieldType, s string) any {
 func recordValues(coll schema.Collection, rec content.Record) map[string]string {
 	out := map[string]string{}
 	for name, f := range coll.Fields {
-		if structuredKinds[f.Type] {
+		if structuredKinds[f.Type] || f.Type == schema.Menu {
 			continue
 		}
 		v, ok := rec.Data[name]

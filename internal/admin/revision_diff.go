@@ -75,11 +75,10 @@ func (h *handler) shownValue(ctx context.Context, s session, f schema.Field, v a
 		}
 		markup = blockEnd.ReplaceAllString(image.ReplaceAllString(markup, "[image] "), "\n")
 		text = html.UnescapeString(tag.ReplaceAllString(markup, ""))
+	case f.Type == schema.Menu:
+		text = h.shownMenu(ctx, s, f, v)
 	case f.Type == schema.Relation || f.IsMediaRef():
-		to := f.To
-		if f.IsMediaRef() {
-			to = schema.MediaType
-		}
+		to := f.Target()
 		ids, ok := v.([]any)
 		if !ok {
 			ids = []any{v}

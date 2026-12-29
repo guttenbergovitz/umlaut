@@ -8,7 +8,7 @@ func TestLoad_HierarchicalTaxonomyAddsItsParent(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := m.Collections["topics"]
-	if p := c.Fields["parent"]; p.Type != Relation || p.To != "topics" || p.Multiple {
+	if p := c.Fields["parent"]; p.Type != Relation || p.Target() != "topics" || p.Multiple {
 		t.Fatalf("parent = %+v", p)
 	}
 	if names := c.FieldNames(); len(names) != 2 || names[1] != "parent" {

@@ -190,6 +190,11 @@ templ namedField(v editorView, name string) {
 			@structuredInput(sv, v.OpPath)
 		}
 	}
+	for _, m := range v.Menus {
+		if m.Name == name {
+			@menuInput(m, v.OpPath)
+		}
+	}
 	for _, rv := range v.Relations {
 		if rv.Name == name {
 			@relationInput(rv, v.OpPath)
