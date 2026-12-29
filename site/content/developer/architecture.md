@@ -11,17 +11,17 @@ test enforces the import rules between them, so a change that breaks a layer fai
 
 ## Layers and import rules
 
-| Layer | Packages | May import | Must not import |
-| --- | --- | --- | --- |
-| Domain | `internal/schema`, `internal/content`, `internal/identity`, `internal/store/...` | each other, shared helpers | `internal/admin`, `internal/ui`, `internal/httpapi` |
-| Presentation | `internal/admin`, `internal/httpapi` | the domain, through services | `internal/store` directly (admin) |
-| UI kit | `internal/ui` | nothing from the domain or presentation | the domain, `internal/admin`, `internal/httpapi` |
-| Delivery | `internal/media`, `internal/webauth` | the domain services and shared helpers | the presentation layer |
+| Layer | Packages in `internal/` | May import |
+| --- | --- | --- |
+| Shared helpers | `embed`, `richtext`, `preview`, `smtpmail`, `sesmail` | nothing; `richtext` uses `embed` |
+| UI kit | `ui` | nothing |
+| Domain | `schema`, `content`, `identity` | `schema` uses `richtext` and `embed`; `content` uses `schema`; `identity` nothing |
+| Delivery | `webauth`, `oidc`, `forms`, `webhook`, `snapshot`, `media` | the domain, shared helpers and named packages of this layer; never storage or presentation |
+| Storage | `store/...` | the domain, and `forms`, `oidc` and `webhook`, whose store interfaces it implements |
+| Presentation | `admin`, `httpapi` | the domain, delivery and shared helpers; `admin` also `ui`; never `store` |
 
-The rules live in `internal/architecture/layers.go`. Add a rule there when a new layer appears.
-Today the test enforces the table's `ui`, `content`, `identity`, `schema`, `store` and `admin` rules;
-`forms`, `media`, `snapshot`, `richtext`, `embed`, `oidc`, `smtpmail` and `sesmail` are not covered by the
-forbidden-import test yet (tracked as open follow-up work in beads).
+`internal/architecture/layers.go` has the exact list for each package. An import that is not on the list fails the
+test, and so does a new package without a list. The commands in `cmd/` put the parts together and may import all.
 
 ## Packages
 
@@ -45,6 +45,8 @@ forbidden-import test yet (tracked as open follow-up work in beads).
 | `internal/media` | uploads, the original store, derivatives and their presets (ADR 0027, 0029, 0049) |
 | `internal/media/s3store` | S3 backend for original media files, tested against LocalStack |
 | `internal/snapshot` | public snapshot writer (directory or S3 sink) for static site generation (ADR 0050, 0051) |
+| `internal/webhook` | signed change notifications, their queue and delivery history (ADR 0074) |
+| `internal/preview` | signed tokens for reading a draft from a site (ADR 0058) |
 | `internal/webauth` | sign-in pieces shared by the API and the panel: client address, cookie and CSRF names, failure limit |
 | `internal/architecture` | the layer rules, used by tests only |
 
