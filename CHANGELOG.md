@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.56.2
 
 - Fixed: the AWS template sent the visitor's `Host` header to the Lambda Function URL, which expects its own domain, so
   the panel could not be expected to open through CloudFront. Not yet checked on a real AWS account.
