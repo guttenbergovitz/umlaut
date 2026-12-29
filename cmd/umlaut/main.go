@@ -27,6 +27,12 @@ func run(args []string, out io.Writer) error {
 	if len(args) > 0 && args[0] == "admin" {
 		return runAdmin(args[1:], os.Stdin, out)
 	}
+	if len(args) > 0 && args[0] == "worker" {
+		return runWorker(args[1:], os.Getenv, out)
+	}
+	if len(args) > 0 && args[0] == "schema" {
+		return runSchema(args[1:], os.Getenv, out)
+	}
 	fs := flag.NewFlagSet("umlaut", flag.ContinueOnError)
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {
@@ -36,5 +42,5 @@ func run(args []string, out io.Writer) error {
 		_, err := fmt.Fprintf(out, "umlaut %s\n", version)
 		return err
 	}
-	return fmt.Errorf("unknown command; try --version or serve --schema <file>")
+	return fmt.Errorf("unknown command; try --version, serve, worker schedules or schema apply/reconcile")
 }

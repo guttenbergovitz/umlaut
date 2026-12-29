@@ -229,6 +229,7 @@ type recordJSON struct {
 	Type              string         `json:"type"`
 	Published         bool           `json:"published"`
 	PublicCopyPending bool           `json:"public_copy_pending,omitempty"`
+	Schedule          *scheduleJSON  `json:"schedule,omitempty"`
 	Data              map[string]any `json:"data"`
 }
 
@@ -593,7 +594,7 @@ func decodeBody(w http.ResponseWriter, r *http.Request, v any) error {
 }
 
 func toJSON(rec content.Record) recordJSON {
-	return recordJSON{ID: rec.ID, Type: rec.Type, Published: rec.Published, PublicCopyPending: rec.PublicPending, Data: rec.Data}
+	return recordJSON{ID: rec.ID, Type: rec.Type, Published: rec.Published, PublicCopyPending: rec.PublicPending, Schedule: scheduleToJSON(rec.Schedule), Data: rec.Data}
 }
 
 // writeRecord answers with a record that leaves out the fields the caller's role may not see, on
@@ -682,6 +683,8 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, content.ErrRevisionMismatch):
 		writeError(w, http.StatusPreconditionFailed, "the record changed since the revision in If-Match")
+	case errors.Is(err, content.ErrScheduleVersionMismatch):
+		writeError(w, http.StatusPreconditionFailed, "the schedule changed since the schedule_version you sent")
 	case errors.Is(err, content.ErrNotApproved):
 		writeError(w, http.StatusConflict, content.ErrNotApproved.Error())
 	case errors.Is(err, content.ErrSingletonExists):

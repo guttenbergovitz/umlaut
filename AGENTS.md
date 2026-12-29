@@ -68,20 +68,29 @@ Scope context every agent needs:
   `umlaut-ic8.3` closed). Publish/unpublish/trash/delete deliver per-record deltas after releasing the
   content write lock, with durable `public_sync_jobs` markers and `public_copy_pending` in API responses;
   `SyncPublic` and `Service.ReconcilePublic` reconcile.
-- **Proposed ADRs 0069, 0071 and 0072 are NOT accepted yet.** They cover public media on S3/CloudFront
-  (0069), DynamoDB schema gate and CLI provisioning (0071), and Lambda WAF/secrets/OIDC/forms boundary/SES
-  mail (0072). Their implementation beads (`umlaut-ic8.2`, `umlaut-ic8.4`, `umlaut-ic8.5`) are blocked by
-  `umlaut-6ow` (owner decision). Do not write implementation code for them until their status in
-  `documentation/adr/` is `Accepted`. **Only the human owner may accept an ADR and close `umlaut-6ow`** —
-  an agent must never flip a Proposed ADR to Accepted or self-close an owner-gate bead (`umlaut-6ow`,
-  `umlaut-ic8.1`) on its own initiative.
-- **Change webhooks (`umlaut-tdt.29`) and scheduled publication (`umlaut-tdt.18`) are owner-prioritised**
-  frequent requests (open P1), not deferred. Their implementation is still gated on owner acceptance of
-  **Proposed ADR 0074** (change webhooks: config endpoints, public-change events only, HMAC, SQS handoff
-  before Lambda returns) and **Proposed ADR 0073** (scheduled publication: pinned reviewed revision,
-  EventBridge `rate(1 minute)` external trigger instead of ADR 0046's 5 s loop on Lambda) via separate
-  owner gate **`umlaut-8xt`**. Same rule: only the human owner accepts them and closes `umlaut-8xt`.
-  Scheduled publication and change webhooks share the post-commit public-change hook with snapshot sync.
+- **Owner accepted ADRs 0069, 0071, 0072, 0073 and 0074 on 2026-12-28** (owner decision gates `umlaut-6ow`
+  and `umlaut-8xt` are closed). Implementation is built on stacked local Gitflow branches (each ADR's header
+  flipped to `Accepted` in its own contract-first commit; test-first, `task check` and LocalStack green):
+  1. `feat/change-webhooks` — ADR 0074 change webhooks (`umlaut-tdt.29` closed, ADR header `Accepted`);
+  2. `feat/scheduled-publication` (stacked on 1) — ADR 0073 scheduled publication (`umlaut-tdt.18` closed);
+  3. `feat/snapshot-public-media` (stacked on 2) — ADR 0069 public media on snapshot (`umlaut-ic8.2` closed);
+  4. `feat/schema-cli-gate` (stacked on 3) — ADR 0071 DynamoDB schema gate + `umlaut schema apply`/`reconcile` CLI
+     (`umlaut-ic8.4` closed; header `Accepted` in contract commit `d41a8e5`);
+  5. `feat/lambda-edge-ses` (stacked on 4) — ADR 0072 Lambda CloudFront/WAF origin secret, Secrets
+     Manager, OIDC env, public forms boundary and SES v2 mail, plus synchronous password-reset mail
+     (`umlaut-ic8.5` and `umlaut-02c` closed; contract commit `236f224`).
+  All five waves (1–5) are BUILT on local stacked branches; the stack awaits batch merge `--no-ff` and push
+  approval from the owner (then merge in order 1 -> 2 -> 3 -> 4 -> 5 into develop, then main). Webhooks and scheduled publication share the post-commit
+  public-change seam with snapshot sync (outside the write lock). **Only the human owner may accept further
+  ADRs or close `umlaut-ic8.1` (AWS account + budget consent)** — an agent must never self-accept a future
+  Proposed ADR. Beads are LOCAL-ONLY (never `bd dolt push` or push `refs/dolt/*`).
+- **IaC verification and AWS state:** `deploy/lambda.yaml` passes `cfn-lint` `1.64.0` (pinned step in CI `check`
+  with `--ignore-checks W3002` for `aws cloudformation package`). DynamoDB transactions need
+  `GetItem`/`PutItem`/`UpdateItem`/`DeleteItem`/`ConditionCheckItem` IAM actions — there is **no**
+  `dynamodb:TransactWriteItems` IAM action (verified against AWS IAM docs). Secrets Manager secrets use
+  `!Sub "{{resolve:secretsmanager:${Secret}:SecretString}}"` (`Ref` = ARN; `GetAtt .Arn` is invalid for
+  SecretsManager::Secret — `GetAtt Id` is ARN). WAFv2 `Scope: CLOUDFRONT` WebACLs deploy in `us-east-1` and have
+  fixed monthly cost (~$5 base). Templates have **not** been deployed to a real AWS account yet (`umlaut-ic8.1`).
 - **External SSGs own consumer pages, umlaut owns the delivery contract (owner decision 2026-12-28).**
   Astro/Hugo/Eleventy projects own HTML templates, CSS, URL structure and builds — umlaut never builds
   consumer themes or page renderers. The snapshot delivery contract (ADR 0075) is fixed by JSON Schemas +

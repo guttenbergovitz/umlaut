@@ -164,3 +164,43 @@ func TestRenderSnapshotReference_CopiesReferenceDoc(t *testing.T) {
 		t.Errorf("snapshot reference page leaks internal bead IDs: %s", beadIDPattern.FindAllString(out, -1))
 	}
 }
+
+func TestRenderWebhooksReference_CopiesReferenceDoc(t *testing.T) {
+	root := repoRoot(t)
+	out, err := renderWebhooksReference(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(out, "---\ntitle: \"Change-notification webhooks\"") {
+		t.Errorf("webhooks reference page missing front matter: %.80s", out)
+	}
+	if strings.Contains(out, "# Change-notification webhooks\n") {
+		t.Error("webhooks reference page should not duplicate H1 rendered by Hugo")
+	}
+	if !strings.Contains(out, "X-Umlaut-Signature") || !strings.Contains(out, "record.published") {
+		t.Error("webhooks reference page missing signature header or events")
+	}
+	if beadIDPattern.MatchString(out) {
+		t.Errorf("webhooks reference page leaks internal bead IDs: %s", beadIDPattern.FindAllString(out, -1))
+	}
+}
+
+func TestRenderScheduledReference_CopiesReferenceDoc(t *testing.T) {
+	root := repoRoot(t)
+	out, err := renderScheduledReference(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(out, "---\ntitle: \"Scheduled publication\"") {
+		t.Errorf("scheduled reference page missing front matter: %.80s", out)
+	}
+	if strings.Contains(out, "# Scheduled publication and expiry\n") {
+		t.Error("scheduled reference page should not duplicate H1 rendered by Hugo")
+	}
+	if !strings.Contains(out, "pinned_revision") || !strings.Contains(out, "expiry wins") {
+		t.Error("scheduled reference page missing pinned revision or expiry-wins description")
+	}
+	if beadIDPattern.MatchString(out) {
+		t.Errorf("scheduled reference page leaks internal bead IDs: %s", beadIDPattern.FindAllString(out, -1))
+	}
+}

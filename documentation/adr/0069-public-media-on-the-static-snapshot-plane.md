@@ -1,6 +1,6 @@
 # ADR 0069: Public media on the static snapshot plane
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-28
 
 This proposal follows ADR 0051 (static public plane) and ADR 0050 (published snapshot). It
@@ -104,3 +104,79 @@ Proposed: **Option A**, with these constraints:
   publish-time preset materialisation). Upload/publish work increases slightly, visitor work
   drops to zero compute.
 - Follow-up implementation task: `umlaut-ic8.2` (blocked by ADR acceptance task `umlaut-6ow`).
+
+
+## Implementation scope note (recorded 2026-12-29)
+
+Accepted by the human owner on 2026-12-28 (`umlaut-6ow` closed). Implementation bead `umlaut-ic8.2`,
+branch `feat/snapshot-public-media` (stacked on `feat/scheduled-publication`). Fixed decisions before code:
+
+- **Snapshot format (contract-first):** `contracts/snapshot/record.schema.json` gains an optional `assets`
+  object map `mediaID -> mediaAsset` (defined in `$defs/mediaAsset` and `$defs/assetVariant`), with golden
+  example `contracts/snapshot/media-record.example.json` validated and asserted against real publisher
+  output. `data` keeps media ID values unchanged (`snapshot_version` stays `1`: `assets` is an optional,
+  additive field per the format's additive evolution rules, documented in `documentation/reference/snapshot.md`).
+  `mediaAsset` has required `url`, `width`, `height` (integers >= 0, 0 when unknown such as SVG metadata),
+  `alt` (media `alt` field, falling back to media `title` when empty), `mime` (original MIME type) and
+  `variants` (non-empty map of `url`, `width`, `height`), plus optional `focal` `{x, y}` (copied unchanged
+  from `data.focal_x`/`data.focal_y` when both are present). `url` is the default display URL: `large`
+  preset variant when present, otherwise the first preset alphabetically, otherwise `original`.
+- **Versioned public keys and URLs:**
+  - Files are written to the public snapshot sink under `media/<id>/<version>/original.<ext>` and, for
+    raster records (`originalExt` mime match, non-empty `deriver`), one `<preset>.webp` per configured
+    preset, rendered through `deriver.Variant` with `Format: "webp"` and the **published** record's
+    `focalOf`/`cropOf` (`rec.Data` of `Get(..., publicOnly: true)`, i.e. `Live`). Variant dimensions come
+    from `image.DecodeConfig` of the produced bytes (not just preset target dims, because `scale-down`
+    never enlarges). `variants` always contains `"original"`; for SVG/PDF or no deriver it contains only
+    `"original"`.
+  - `<version>` is `strconv.FormatInt(rec.LastPublishedAt.UnixNano(), 10)` when `LastPublishedAt` is set,
+    otherwise the first 12 hex chars of SHA-256 of the original bytes.
+  - Public URL for object key `k`: when base URL (`--snapshot-public-url` / `UMLAUT_SNAPSHOT_PUBLIC_URL`)
+    is configured, `strings.TrimRight(baseURL, "/") + "/" + k` (absolute CloudFront URL on AWS); when base
+    URL is empty, `"/" + k` (root-relative `/media/...`, useful when a single host serves the snapshot).
+    `lambda.yaml` gains parameter `SnapshotPublicUrl` (default `""`) and passes `UMLAUT_SNAPSHOT_PUBLIC_URL`
+    to `Function` and `WorkerFunction` (`SnapshotPublicUrl` stack parameter documented to take the
+    public-snapshot stack's `DistributionDomainName` as `https://<domain>`).
+- **Port and provider composition (no AWS SDK in content/snapshot domain):**
+  - `internal/snapshot` defines `MediaProvider` interface (`ResolvePublicMedia(ctx, mediaID) (*ResolvedMedia, error)`
+    returning `(*ResolvedMedia)(nil), nil` when the media ID has no published media-library record or an
+    unsupported MIME type, and an error on transient storage/derivation failure) and `MediaAsset` /
+    `ResolvedMedia` (`Asset MediaAsset`, `Files map[string][]byte` keyed by full sink object keys) types,
+    plus option `WithMediaProvider(MediaProvider)`. `internal/media` does not import `snapshot`'s Sink —
+    `media` implements the `snapshot.MediaProvider` interface via `NewPublicAssetProvider(s *media.Service, baseURL string)`
+    using `media.Service`'s existing `content`, `store` and `deriver` (`*derive.Deriver` gains
+    `PresetNames() []string` returning sorted preset names, or reads from service-held preset names passed
+    to `WithDeriver` — concrete: `derive.Deriver.PresetNames() []string` added in `derive`).
+  - Resolution calls `s.content.Get(ctx, "media", id, true)` (`publicOnly: true` — enforces `Published` and
+    non-trashed, returning `Live` as `Data`). Unpublished, trashed, deleted or nonexistent media resolve to
+    `nil, nil`: no `assets` entry is emitted and no files are copied publicly. Private form uploads (if ever
+    added under ADR 0045) are not published media-library records and are never resolved.
+  - Referenced media IDs are collected from the published `data` object by schema field traversal:
+    `f.IsMediaRef()` fields (both single string and `Multiple` `[]any` ID lists), `richtext.MediaIDs` on
+    rich-text fields, recursing into `Group` (single map and `Repeatable` list) and `Blocks` entries; for
+    collection `schema.MediaType` itself the record's own ID is included so every media JSON record also
+    carries `assets[ownID]` with its own public file URL. For locale objects `resolved.Data` from
+    `ResolveLocale` is used, so each locale JSON carries only the assets its `data` references.
+- **Writing and cleanup:**
+  - `recordBody` is extended to also return `assetFiles map[string][]byte` and render `html` via
+    `richtext.WithMediaURL` when `p.media != nil`: URLs come from the current object's `assets[id].url`
+    for resolved published assets; for an unresolved (unpublished) media ID the resolver returns `""`
+    (empty `src=""`, never an editor `/media/...` URL that would expose editor server paths to visitors).
+    When `p.media == nil`, rendering is byte-identical to before (existing goldens unchanged).
+  - In `ApplyDelta` variant/original files are written via `putVersionedRetry` alongside the record JSON/MD
+    before `index.json`/`manifest.json` updates, so a failure to write media files fails the delta and
+    keeps the durable `public_sync_jobs` dirty marker for retry. Media files are **not** deleted on
+    per-record deltas (another published record or locale may reference them).
+  - Cleanup runs only during full `Publisher.Sync` for the built-in `media` collection (full reconcile,
+    `SyncPublic` and startup sync): resolved published media keys are added to `keep` for the type's
+    prefix, and the existing sweep deletes only keys under `media/` in the **public sink** that are not in
+    `keep` (superseded versions of published media and files of since-unpublished media). The private
+    originals bucket/store is never listed or swept.
+- **Composition and deployment:** `cmd/umlaut/serve.go` sets `snapshot.WithMediaProvider(...)` on the
+  publisher it builds when `sink != nil`. `cmd/umlaut-worker` scheduled-publish builder also sets the
+  same media provider (using private S3 originals `UMLAUT_MEDIA_S3_BUCKET` and `Deriver` from presets)
+  so scheduled publishes carry public asset URLs too. `deploy/lambda.yaml` gains parameter
+  `SnapshotPublicUrl` and env `UMLAUT_SNAPSHOT_PUBLIC_URL` on both functions. Preview routes, REST media
+  endpoints and admin thumbnails stay unchanged (draft/admin previews continue using authenticated
+  server routes per constraint 3). Docs updated in `documentation/reference/snapshot.md` and
+  `site/content/developer-guide/building-a-site.md`.

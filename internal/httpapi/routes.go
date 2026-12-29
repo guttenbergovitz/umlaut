@@ -25,6 +25,8 @@ func (h *handler) routes() []route {
 		{"POST /api/v1/auth/token", h.issueToken},
 		{"POST /api/v1/{type}/{id}/publish", h.publish},
 		{"POST /api/v1/{type}/{id}/unpublish", h.unpublish},
+		{"PUT /api/v1/{type}/{id}/schedule", h.putSchedule},
+		{"DELETE /api/v1/{type}/{id}/schedule", h.deleteSchedule},
 		{"POST /api/v1/{type}/{id}/discard", h.discard},
 		{"POST /api/v1/{type}/{id}/preview-token", h.previewToken},
 		{"GET /api/v1/{type}/{id}/preview", h.preview},

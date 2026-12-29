@@ -12,6 +12,7 @@ import (
 )
 
 func TestForms_SubmissionsSurviveAReopenAndArePurgedByAge(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "f.db")
 	store, err := sqlitestore.Open(path)
@@ -46,6 +47,7 @@ func TestForms_SubmissionsSurviveAReopenAndArePurgedByAge(t *testing.T) {
 }
 
 func TestForms_TableFromTheFirstReleaseGainsTheReadMark(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "old.db")
 	old, err := sql.Open("sqlite3", path)

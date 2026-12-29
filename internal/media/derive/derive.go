@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -265,4 +266,14 @@ func writeFile(path string, data []byte) error {
 		return err
 	}
 	return os.Rename(name, path)
+}
+
+// PresetNames returns the configured preset names sorted alphabetically.
+func (d *Deriver) PresetNames() []string {
+	names := make([]string, 0, len(d.presets))
+	for name := range d.presets {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return names
 }

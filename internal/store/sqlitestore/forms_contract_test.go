@@ -10,6 +10,7 @@ import (
 )
 
 func TestForms_Contract(t *testing.T) {
+	t.Parallel()
 	contracttest.Run(t, func(t *testing.T) forms.Store {
 		store, err := sqlitestore.Open(filepath.Join(t.TempDir(), "f.db"))
 		if err != nil {

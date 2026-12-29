@@ -64,55 +64,32 @@ Take in order, one item per branch from `develop`.
    confirm with owner and close or finish their small remaining criterion, do not rebuild them.
 
 
-### Editor priorities — Change webhooks and scheduled publication (need Accepted ADRs 0074 and 0073)
+### Editor priorities — Change webhooks and scheduled publication (Accepted ADRs 0074 and 0073)
 
-Owner decision on 2026-12-28: **both are real requirements, not "maybe someday" items.** Receivers outside
-umlaut's own S3 bucket must be notified when published content changes, and editors frequently need to
-write an entry now and have it published at a specific time. Both tasks were moved out of `deferred` back
-to **`open` (P1)** and sit in `bd ready` **only after** the owner accepts their Proposed ADRs — they are
-blocked by owner decision gate **`umlaut-8xt`**. Neither task requires a real AWS account to implement and
-test locally (LocalStack SQS and local worker/SQLite paths suffice for development and CI).
+Owner decision on 2026-12-28: **both are real requirements, not "maybe someday" items.** Both ADRs are now
+**Accepted** (`umlaut-8xt` closed by owner direction). Implementation is built and verified locally on
+two stacked Gitflow branches awaiting batch merge/push approval:
 
-Recommended order between the two: build the **public-change event seam together with change webhooks
-first (`umlaut-tdt.29`, ADR 0074)**, then scheduled publication (`umlaut-tdt.18`, ADR 0073) — because a
-scheduled publish must go through the exact same post-commit public-change path (snapshot update +
-webhook notification) as a manual publish, and reusing one hook avoids diverging behaviour.
+1. **Change-notification webhooks — ADR 0074 (`umlaut-tdt.29` closed; branch `feat/change-webhooks`):**
+   built in full: `--webhooks` / `UMLAUT_WEBHOOKS_PATH` YAML config with `contracts/webhooks.schema.json`,
+   HMAC `X-Umlaut-Signature` + `X-Umlaut-Delivery` and monotonic `version`, public-transition events only
+   (`record.published`, `record.unpublished`, `record.removed`), synchronous SQS `SendMessage` handoff
+   before HTTP return on Lambda and separate non-LWA `WorkerFunction` (`worker` binary) with DLQ, bounded
+   in-process worker pool locally, and redacted last-100 history at `/admin/webhooks` (`users.manage`).
+   Reference: `documentation/reference/webhooks.md`.
+2. **Scheduled publication and expiry — ADR 0073 (`umlaut-tdt.18`; branch `feat/scheduled-publication`, stacked on wave 1):**
+   built in full: pinned draft revision + `schedule_version` on `Record` and revisions, atomic due index
+   (`schedules` table in SQLite, `<prefix>_schedules` table in DynamoDB) updated in the same repository
+   transaction (no `Scan`, no per-collection GSI), repository CAS on `schedule_version` so overlapping
+   workers apply once, pinned content published into `live` while newer draft `data` stays draft, expiry
+   wins after downtime, publish-now/unpublish/trash cancel deadlines, approval re-checked at run time with
+   `Failure` recorded for review on domain refusal and deadline retained on transient storage errors.
+   Shared post-commit snapshot delta and webhook seam (no webhook on schedule-only edits). OpenAPI
+   `PUT`/`DELETE /api/v1/{type}/{id}/schedule`, panel Schedule page (UTC inputs, failure alert), EventBridge
+   `rate(1 minute)` rule to `WorkerFunction` on AWS, 5 s ticker + start-up pass locally, and non-HTTP CLI
+   `umlaut worker schedules`. Reference: `documentation/reference/scheduled-publication.md`.
 
-1. **`umlaut-tdt.29` (P1) — Change-notification webhooks (Proposed ADR 0074, supplements ADR 0035):**
-   notifies configured receivers that published content changed so they can pull fresh state.
-   - Endpoints and secrets in configuration, **not** a settings page in the panel (ADR 0035 explicitly
-     rejected panel-managed webhooks).
-   - Emits only when public `live` state changes: `record.published` (manual or scheduled publish),
-     `record.unpublished` (explicit unpublish or expiry) and `record.removed` (trash/delete of a published
-     record). **Never** on plain draft saves, draft restores or schedule-only edits — receivers of static
-     builds must not rebuild on every autosave.
-   - Small HMAC-signed JSON signal (`event`, `type`, `id`, `version`, `at`) with delivery ID for
-     deduplication; secrets, bodies and URLs never written to logs or history.
-   - Durable handoff **before** the Lambda handler returns (SQS `SendMessage` on AWS outside the write
-     lock, then a consumer with short timeout, bounded retries and DLQ; bounded worker on local
-     SQLite/memory) — zero post-response goroutines that Lambda freeze could drop. Read-only last-100
-     delivery history with URL/secret redaction per ADR 0035.
-   - Requires adding `aws-sdk-go-v2/service/sqs` (justified in ADR 0074); LocalStack already runs SQS.
-2. **`umlaut-tdt.18` (P1) — Scheduled publication and expiry (Proposed ADR 0073, amends execution of ADR 0046):**
-   editor sets `publish_at` (UTC) and optional `expire_at` on a record to publish at a chosen time.
-   - Keeps ADR 0046 domain guarantees: schedule pins the reviewed draft revision and `schedule_version`
-     (later draft edits do not change what goes out); publish-now/unpublish cancel deadlines;
-     change/cancel checks version; `expiry` wins when both deadlines pass during downtime; UTC times in
-     revisions and audit.
-   - **Execution on AWS (amends ADR 0046's 5 s in-process loop):** one CloudFormation-managed EventBridge
-     Scheduler cron (`rate(1 minute)`) invokes a stateless worker entry point that queries one schedule
-     index partition/table by `due_at <= now` (`Query`, never `Scan`) — no per-record `CreateSchedule`
-     calls and no `iam:PassRole`. UI/API docs state scheduled publication on AWS happens **within one
-     minute** of the chosen time; local SQLite `serve` keeps a 5 s in-process ticker with clean shutdown.
-   - **Pinned revision publication, not current-draft `Publish`:** a dedicated domain method under the
-     write lock updates `live`/`LiveTranslations` from the pinned revision while leaving newer draft
-     edits in `data` unpublished, atomically advancing `schedule_version` so two overlapping worker runs
-     cannot publish twice. Processes due items in small batches so lock is not held across backlogs.
-   - **Approval interaction (ADR 0067):** only publication-eligible content can be scheduled on
-     `workflow: approval` types and approval is re-checked at run time, so scheduling cannot bypass review.
-   - Runs through the same post-commit snapshot update and public-change webhook hook as manual publish.
-
-### Public-plane architecture — Structural fixes for S3 snapshot and AWS runtime (ADRs 0069, 0071, 0072 Proposed)
+### Public-plane architecture — Structural fixes for S3 snapshot and AWS runtime (ADRs 0069–0072 all built on local branches)
 
 **Shipped from this section (owner-accepted 2026-12-28):**
 - **ADR 0075 — Snapshot delivery contract and rich-text HTML map (`umlaut-8wq`, `umlaut-hra`):**
@@ -125,31 +102,48 @@ webhook notification) as a manual publish, and reusing one hook avoids diverging
   repository transaction, and report `public_copy_pending: true` with HTTP 200 instead of post-commit
   `ErrPublicCopy` errors. Backlog drains on later publishes, `SyncPublic` and `ReconcilePublic`.
 
-**Still blocked until the owner accepts or amends Proposed ADRs 0069, 0071 and 0072 (decision bead
-`umlaut-6ow`).** Their implementation beads keep `blocked-by` dependencies on that gate so `bd ready`
-hides them until each ADR status is `Accepted`. A `Proposed` ADR is never permission to write code.
+**All three were accepted by the owner on 2026-12-28 (`umlaut-6ow` closed).** They are implemented in
+contract-first branches in the order ADR 0069 (public media) → ADR 0071 (schema gate + CLI) → ADR 0072
+(Lambda edge/secrets/OIDC/forms/SES). Their headers become `Accepted` in each branch's contract commit.
 
 Boundary rule (owner decision 2026-12-28): **external frameworks (Astro, Hugo, Eleventy…) own consumer
 HTML templates, CSS, routing and builds.** umlaut owns the published data/media delivery contract and
 does not build consumer themes or page renderers.
 
-1. **ADR 0069 — Public media on the static snapshot plane (`umlaut-ic8.2`):** publish referenced media
-   variants into public S3 + CloudFront and put resolved public asset URLs in snapshot output, so
-   public visitors never hit Lambda `/media/...` and media URLs work on a static host.
-2. **ADR 0071 — DynamoDB schema gate and explicit provisioning (`umlaut-ic8.4`):** ADR 0010 schema gate
-   on DynamoDB (today SQLite-only despite `--accept-schema-change`), plus non-HTTP CLI `schema apply` /
-   `schema reconcile` for tables/GSIs, slug claims and public copy — replacing "run a local server
-   against cloud DynamoDB and Ctrl-C" and Lambda `--skip-startup-sync` drift.
-3. **ADR 0072 — Lambda edge, secrets, OIDC, forms boundary and mail (`umlaut-ic8.5`, plus `umlaut-02c`):**
-   WAF on CloudFront/API Gateway in front of Function URL (noting WAF's fixed monthly cost), origin
-   verification so raw Function URL cannot bypass WAF, Secrets Manager, `UMLAUT_OIDC_*` env in template,
-   explicit public-forms topology (amends ADR 0051 for forms POSTs only), SES API mail transport and
-   removal of post-response reset-mail goroutine (`umlaut-02c`).
-Follow-up once ADR 0069 lands: wire public media URLs into the snapshot `html` map via
-`richtext.WithMediaURL` so rendered rich text also uses static media URLs.
+- **ADR 0069 — Public media on the static snapshot plane (`umlaut-ic8.2`, BUILT on local branch
+  `feat/snapshot-public-media`):** published media preset WebP variants and originals materialised into
+  the public snapshot sink under versioned `media/<id>/<version>/...` keys; optional `assets` map on
+  snapshot JSON (contract in `contracts/snapshot/record.schema.json` + golden) and public URLs in rich-text
+  `html` via `richtext.WithMediaURL`; only published media resolved, unpublished never public; versioned
+  cleanup on full `media` reconcile; `SnapshotPublicUrl` parameter / `UMLAUT_SNAPSHOT_PUBLIC_URL`.
+- **ADR 0071 — DynamoDB schema gate and explicit provisioning (`umlaut-ic8.4`, BUILT on local branch
+  `feat/schema-cli-gate`):** shared `gateModel` over `AppliedModel`/`SaveAppliedModel` on both SQLite and
+  DynamoDB (baseline item `pk="schema", sk="applied_model"` in `<prefix>_identity`), saved after server
+  assembly, with `--accept-schema-change` and `UMLAUT_ACCEPT_SCHEMA_CHANGE` override. Non-HTTP CLI
+  `umlaut schema apply` (`EnsureSchema`: missing tables, sequential GSI `UpdateTable` with ACTIVE waits
+  and `gk_`/`gs_` key backfill on existing records, gate before baseline save) and `umlaut schema reconcile`
+  (`SyncPublic` + `ClaimExisting` under installation write lock). Runtime Lambda IAM has no table management
+  permissions (tested); `deploy/README.md` uses CI/release provisioning instead of Ctrl-C.
+- **ADR 0072 — Lambda edge, secrets, OIDC, forms boundary and mail (`umlaut-ic8.5` and `umlaut-02c`, BUILT on
+  local branch `feat/lambda-edge-ses`):** CloudFront distribution (`CachingDisabled` for panel/API,
+  `AllViewer` origin request policy) in front of the Function URL with `X-Umlaut-Origin-Secret` header from
+  generated Secrets Manager secret (verified constant-time in `behindFunctionURL` middleware; direct
+  Function URL calls get 403 and header stripped on success). `WafWebACL` (Scope CLOUDFRONT) with
+  `AWSManagedRulesCommonRuleSet` and IP rate-based Block rule on POST login/auth/forms. Fixed WAF monthly
+  cost and us-east-1 WAF placement documented in stack Description and `deploy/README.md`; `AdminUrl`
+  output points at CloudFront. Secrets (`AdminPassword`, `AdminToken`, `SmtpUrl`, `TotpKey`, `PreviewSecret`,
+  `OidcClientSecret`) via Secrets Manager resources + `Fn::If` dynamic references; all 6 `UMLAUT_OIDC_*`
+  env entries. Public forms opt-in on Lambda via `EnablePublicForms` + `FormsOrigins` (unmounted otherwise).
+  SES v2 mailer `internal/sesmail` (new `service/sesv2` module, IAM `ses:SendEmail`/`ses:SendRawEmail` scoped to
+  `identity/*` ARNs) selected via `UMLAUT_SES_REGION` (+ `UMLAUT_SMTP_FROM`). Password reset mail now sent
+  synchronously before response with bounded context and 500 ms minimum timing floor (closes `umlaut-02c`);
+  form mail also bounded-timeout before response. IAM table-management actions verified absent in runtime
+  roles and non-existent `dynamodb:TransactWriteItems` IAM action removed (verified against AWS IAM docs).
+  Templates pass `cfn-lint` with pinned `1.64.0` (added to CI `check` job). Real AWS account verification
+  (`umlaut-a6m`, `umlaut-jw8`, `umlaut-34n`) still requires owner AWS account + budget consent (`umlaut-ic8.1`).
 
-Recommended implementation order after acceptance: `umlaut-ic8.2` (public media on the snapshot plane),
-`umlaut-ic8.4` alongside or right after (provisioning needed for any real environment), then `umlaut-ic8.5`.
+Remaining order (owner-accepted 2026-12-28): `umlaut-ic8.5` (Lambda edge/WAF, secrets, OIDC, forms
+boundary and SES mail — final wave on `feat/lambda-edge-ses`, closing `umlaut-02c` too).
 Each starts contract/ADR alignment first and is tested against LocalStack (CI `localstack` job).
 
 ### Milestone `umlaut-ic8` — First real static site on AWS end to end
@@ -170,7 +164,7 @@ Milestone `umlaut-ic8` is done only when all of these hold on real AWS:
    the public CloudFront distribution (`umlaut-jw8` closed).
 3. A user with the `editor` role (not only admin) edits a published page, requests approval, and a
    second user approves and publishes it; visitors see the new HTML and images within the documented
-   cache window. If ADRs 0073 and 0074 are accepted by then, also verify a scheduled publication fires
+   cache window. Also verify a scheduled publication fires
    within its one-minute window, emits the configured change webhook to an external receiver (and
    plain draft saves do not), and an external builder/callback rebuilds from the signal. Verify measured
    publish/sync latency at estate scale.

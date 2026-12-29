@@ -37,6 +37,8 @@ Every route below is generated from [`contracts/openapi.yaml`](https://github.co
 | `POST` | `/api/v1/{type}/{id}/publish` | Publish a record |
 | `GET` | `/api/v1/{type}/{id}/revisions` | List the kept revisions of a record |
 | `POST` | `/api/v1/{type}/{id}/revisions/{seq}/restore` | Restore the data of an earlier revision |
+| `PUT` | `/api/v1/{type}/{id}/schedule` | Schedule publication of the pinned draft and/or expiry |
+| `DELETE` | `/api/v1/{type}/{id}/schedule` | Cancel pending publication and expiry deadlines |
 | `GET` | `/api/v1/{type}/{id}/translations/{locale}` | Read the draft translation of a record |
 | `PUT` | `/api/v1/{type}/{id}/translations/{locale}` | Replace the draft translation of a record |
 | `POST` | `/api/v1/{type}/{id}/unpublish` | Return a record to draft |

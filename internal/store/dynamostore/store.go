@@ -14,9 +14,11 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
@@ -50,6 +52,7 @@ type API interface {
 	Query(ctx context.Context, in *dynamodb.QueryInput, opts ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error)
 	CreateTable(ctx context.Context, in *dynamodb.CreateTableInput, opts ...func(*dynamodb.Options)) (*dynamodb.CreateTableOutput, error)
 	DescribeTable(ctx context.Context, in *dynamodb.DescribeTableInput, opts ...func(*dynamodb.Options)) (*dynamodb.DescribeTableOutput, error)
+	UpdateTable(ctx context.Context, in *dynamodb.UpdateTableInput, opts ...func(*dynamodb.Options)) (*dynamodb.UpdateTableOutput, error)
 	DeleteTable(ctx context.Context, in *dynamodb.DeleteTableInput, opts ...func(*dynamodb.Options)) (*dynamodb.DeleteTableOutput, error)
 	UpdateItem(ctx context.Context, in *dynamodb.UpdateItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error)
 	TransactWriteItems(ctx context.Context, in *dynamodb.TransactWriteItemsInput, opts ...func(*dynamodb.Options)) (*dynamodb.TransactWriteItemsOutput, error)
@@ -78,49 +81,152 @@ func indexName(pattern string) string {
 	return "pat_" + pattern
 }
 
-// EnsureTables creates the table and the index of every declared pattern, and waits until they are active.
-// It is idempotent. The tables use on-demand billing, so cost follows the reads and writes.
+// EnsureReport reports what EnsureSchema created on DynamoDB for operator output.
+type EnsureReport struct {
+	CreatedTables []string
+	AddedGSIs     []string
+}
+
+// EnsureTables creates missing tables and adds missing pattern GSIs, and waits until they are active.
+// It is idempotent and delegates to EnsureSchema.
 func (s *Store) EnsureTables(ctx context.Context) error {
+	_, err := s.EnsureSchema(ctx)
+	return err
+}
+
+// EnsureSchema provisions content tables, missing GSI pattern indexes (one create/backfill in flight per
+// table, waited until ACTIVE), the shared schedules table and the identity table (ADR 0071, ADR 0073).
+func (s *Store) EnsureSchema(ctx context.Context) (EnsureReport, error) {
+	var report EnsureReport
 	for _, typ := range slices.Sorted(maps.Keys(s.model.Collections)) {
 		coll := s.model.Collections[typ]
-		attrs := []types.AttributeDefinition{
-			{AttributeName: str("pk"), AttributeType: types.ScalarAttributeTypeS},
-			{AttributeName: str("id"), AttributeType: types.ScalarAttributeTypeS},
+		tableName := s.table(typ)
+		_, err := s.api.DescribeTable(ctx, &dynamodb.DescribeTableInput{TableName: str(tableName)})
+		missing := false
+		var notFound *types.ResourceNotFoundException
+		if err != nil {
+			if errors.As(err, &notFound) {
+				missing = true
+			} else {
+				return report, fmt.Errorf("describe table %s: %w", tableName, err)
+			}
 		}
-		var gsis []types.GlobalSecondaryIndex
+		if missing {
+			if _, cerr := s.api.CreateTable(ctx, &dynamodb.CreateTableInput{
+				TableName:              str(tableName),
+				BillingMode:            types.BillingModePayPerRequest,
+				AttributeDefinitions:   collectionAttributes(coll),
+				KeySchema:              baseKeySchema(),
+				GlobalSecondaryIndexes: collectionGSIs(coll),
+			}); cerr != nil {
+				var inUse *types.ResourceInUseException
+				if !errors.As(cerr, &inUse) {
+					return report, fmt.Errorf("create table %s: %w", tableName, cerr)
+				}
+			}
+			report.CreatedTables = append(report.CreatedTables, tableName)
+		}
+		if err := waitTable(ctx, s.api, tableName); err != nil {
+			return report, err
+		}
+		var addedPatterns []string
 		for _, p := range coll.AccessPatterns {
+			d, derr := s.api.DescribeTable(ctx, &dynamodb.DescribeTableInput{TableName: str(tableName)})
+			if derr != nil {
+				return report, fmt.Errorf("describe table %s before GSI check: %w", tableName, derr)
+			}
+			existingIdx := make(map[string]bool)
+			attrs := map[string]types.ScalarAttributeType{}
+			for _, g := range d.Table.GlobalSecondaryIndexes {
+				existingIdx[aws.ToString(g.IndexName)] = true
+			}
+			for _, ad := range d.Table.AttributeDefinitions {
+				attrs[aws.ToString(ad.AttributeName)] = ad.AttributeType
+			}
 			gk, gs := "gk_"+p.Name, "gs_"+p.Name
-			attrs = append(attrs,
-				types.AttributeDefinition{AttributeName: str(gk), AttributeType: types.ScalarAttributeTypeS},
-				types.AttributeDefinition{AttributeName: str(gs), AttributeType: types.ScalarAttributeTypeS})
-			gsis = append(gsis, types.GlobalSecondaryIndex{
-				IndexName: str(indexName(p.Name)),
-				KeySchema: []types.KeySchemaElement{
-					{AttributeName: str(gk), KeyType: types.KeyTypeHash},
-					{AttributeName: str(gs), KeyType: types.KeyTypeRange},
+			idxName := indexName(p.Name)
+			if existingIdx[idxName] {
+				continue
+			}
+			attrs[gk] = types.ScalarAttributeTypeS
+			attrs[gs] = types.ScalarAttributeTypeS
+			attrDefs := make([]types.AttributeDefinition, 0, len(attrs))
+			for _, name := range slices.Sorted(maps.Keys(attrs)) {
+				attrDefs = append(attrDefs, types.AttributeDefinition{AttributeName: str(name), AttributeType: attrs[name]})
+			}
+			if _, uerr := s.api.UpdateTable(ctx, &dynamodb.UpdateTableInput{
+				TableName:            str(tableName),
+				AttributeDefinitions: attrDefs,
+				GlobalSecondaryIndexUpdates: []types.GlobalSecondaryIndexUpdate{
+					{Create: &types.CreateGlobalSecondaryIndexAction{
+						IndexName: str(idxName),
+						KeySchema: []types.KeySchemaElement{
+							{AttributeName: str(gk), KeyType: types.KeyTypeHash},
+							{AttributeName: str(gs), KeyType: types.KeyTypeRange},
+						},
+						Projection: &types.Projection{ProjectionType: types.ProjectionTypeAll},
+					}},
 				},
-				Projection: &types.Projection{ProjectionType: types.ProjectionTypeAll},
-			})
+			}); uerr != nil {
+				return report, fmt.Errorf("add index %s to table %s: %w", idxName, tableName, uerr)
+			}
+			if err := waitTable(ctx, s.api, tableName); err != nil {
+				return report, err
+			}
+			report.AddedGSIs = append(report.AddedGSIs, tableName+":"+idxName)
+			addedPatterns = append(addedPatterns, p.Name)
 		}
-		_, err := s.api.CreateTable(ctx, &dynamodb.CreateTableInput{
-			TableName:            str(s.table(typ)),
-			BillingMode:          types.BillingModePayPerRequest,
-			AttributeDefinitions: attrs,
-			KeySchema: []types.KeySchemaElement{
-				{AttributeName: str("pk"), KeyType: types.KeyTypeHash},
-				{AttributeName: str("id"), KeyType: types.KeyTypeRange},
-			},
-			GlobalSecondaryIndexes: gsis,
-		})
-		var inUse *types.ResourceInUseException
-		if err != nil && !errors.As(err, &inUse) {
-			return fmt.Errorf("create table %s: %w", s.table(typ), err)
-		}
-		if err := s.waitActive(ctx, typ); err != nil {
-			return err
+		// Item keys (gk_/gs_) are precomputed at write time; populate them for existing records of newly
+		// indexed patterns so a fresh GSI actually contains the pre-existing records.
+		for _, pname := range addedPatterns {
+			if bfErr := s.backfillOnePattern(ctx, typ, coll, pname); bfErr != nil {
+				return report, bfErr
+			}
 		}
 	}
-	return nil
+	if err := s.ensureScheduleTable(ctx); err != nil {
+		return report, err
+	}
+	if err := NewIdentity(s.api, s.prefix+"_identity").EnsureIdentityTable(ctx); err != nil {
+		return report, err
+	}
+	return report, nil
+}
+
+func baseKeySchema() []types.KeySchemaElement {
+	return []types.KeySchemaElement{
+		{AttributeName: str("pk"), KeyType: types.KeyTypeHash},
+		{AttributeName: str("id"), KeyType: types.KeyTypeRange},
+	}
+}
+
+func collectionAttributes(coll contentschema.Collection) []types.AttributeDefinition {
+	attrs := []types.AttributeDefinition{
+		{AttributeName: str("pk"), AttributeType: types.ScalarAttributeTypeS},
+		{AttributeName: str("id"), AttributeType: types.ScalarAttributeTypeS},
+	}
+	for _, p := range coll.AccessPatterns {
+		attrs = append(attrs,
+			types.AttributeDefinition{AttributeName: str("gk_" + p.Name), AttributeType: types.ScalarAttributeTypeS},
+			types.AttributeDefinition{AttributeName: str("gs_" + p.Name), AttributeType: types.ScalarAttributeTypeS})
+	}
+	return attrs
+}
+
+func collectionGSIs(coll contentschema.Collection) []types.GlobalSecondaryIndex {
+	var gsis []types.GlobalSecondaryIndex
+	for _, p := range coll.AccessPatterns {
+		gk, gs := "gk_"+p.Name, "gs_"+p.Name
+		gsis = append(gsis, types.GlobalSecondaryIndex{
+			IndexName: str(indexName(p.Name)),
+			KeySchema: []types.KeySchemaElement{
+				{AttributeName: str(gk), KeyType: types.KeyTypeHash},
+				{AttributeName: str(gs), KeyType: types.KeyTypeRange},
+			},
+			Projection: &types.Projection{ProjectionType: types.ProjectionTypeAll},
+		})
+	}
+	return gsis
 }
 
 // DeleteTables removes the tables of the model. Tests use it to clean up.
@@ -133,12 +239,20 @@ func (s *Store) DeleteTables(ctx context.Context) error {
 			}
 		}
 	}
+	if _, err := s.api.DeleteTable(ctx, &dynamodb.DeleteTableInput{TableName: str(s.scheduleTable())}); err != nil {
+		var missing *types.ResourceNotFoundException
+		if !errors.As(err, &missing) {
+			return fmt.Errorf("delete table %s: %w", s.scheduleTable(), err)
+		}
+	}
+	idName := s.prefix + "_identity"
+	if _, err := s.api.DeleteTable(ctx, &dynamodb.DeleteTableInput{TableName: str(idName)}); err != nil {
+		var missing *types.ResourceNotFoundException
+		if !errors.As(err, &missing) {
+			return fmt.Errorf("delete table %s: %w", idName, err)
+		}
+	}
 	return nil
-}
-
-// waitActive polls until the table and its indexes are active.
-func (s *Store) waitActive(ctx context.Context, typ string) error {
-	return waitTable(ctx, s.api, s.table(typ))
 }
 
 // waitTable polls until a table and its indexes are active.
@@ -159,7 +273,7 @@ func waitTable(ctx context.Context, api API, name string) error {
 		if time.Now().After(deadline) {
 			return fmt.Errorf("table %s is not active", name)
 		}
-		timer := time.NewTimer(500 * time.Millisecond)
+		timer := time.NewTimer(200 * time.Millisecond)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
@@ -226,22 +340,19 @@ func (s *Store) item(rec content.Record) (map[string]types.AttributeValue, error
 		}
 		out["live"] = &types.AttributeValueMemberS{Value: string(live)}
 	}
+	if rec.Schedule != nil {
+		sch, schErr := json.Marshal(rec.Schedule)
+		if schErr != nil {
+			return nil, fmt.Errorf("encode schedule of %s: %w", rec.ID, schErr)
+		}
+		out["schedule"] = sval(string(sch))
+		out["schedule_version"] = &types.AttributeValueMemberN{Value: strconv.FormatInt(rec.Schedule.Version, 10)}
+	}
 	coll := s.model.Collections[rec.Type]
 	for _, p := range coll.AccessPatterns {
-		eq := make([]string, 0, len(p.Equal))
-		for _, f := range p.Equal {
-			eq = append(eq, encode(rec.Data[f]))
-		}
-		sortField := p.Sort
-		if sortField == "" {
-			sortField = "id"
-		}
-		var value any = rec.ID
-		if sortField != "id" {
-			value = rec.Data[sortField]
-		}
-		out["gk_"+p.Name] = &types.AttributeValueMemberS{Value: equalKey(eq)}
-		out["gs_"+p.Name] = &types.AttributeValueMemberS{Value: position(value, rec.ID)}
+		gk, gs := patternKeys(p, rec.Data, rec.ID)
+		out["gk_"+p.Name] = &types.AttributeValueMemberS{Value: gk}
+		out["gs_"+p.Name] = &types.AttributeValueMemberS{Value: gs}
 	}
 	return out, nil
 }
@@ -275,6 +386,10 @@ func (s *Store) Get(ctx context.Context, typ, id string) (content.Record, error)
 
 // Delete removes a record and releases its slug claims. It returns content.ErrNotFound for an unknown ID.
 func (s *Store) Delete(ctx context.Context, typ, id string) error {
+	oldRec, getErr := s.Get(ctx, typ, id)
+	if getErr != nil {
+		return getErr
+	}
 	claims, err := s.recordClaims(ctx, typ, id)
 	if err != nil {
 		return err
@@ -302,6 +417,14 @@ func (s *Store) Delete(ctx context.Context, typ, id string) error {
 	})
 	if err != nil {
 		return fmt.Errorf("delete claims of %s: %w", id, err)
+	}
+	if due, ok := oldRec.Schedule.EarliestDue(); ok {
+		if _, derr := s.api.DeleteItem(ctx, &dynamodb.DeleteItemInput{
+			TableName: str(s.scheduleTable()),
+			Key:       map[string]types.AttributeValue{"pk": sval(schedulePartition), "id": sval(scheduleSK(due, typ, id))},
+		}); derr != nil {
+			return fmt.Errorf("delete schedule index of %s: %w", id, derr)
+		}
 	}
 	return s.dropHistory(ctx, typ, id)
 }
@@ -616,6 +739,11 @@ func decode(it map[string]types.AttributeValue, typ string) (content.Record, err
 			return content.Record{}, fmt.Errorf("decode translations of %s: %w", id, err)
 		}
 	}
+	if sch := attrS(it, "schedule"); sch != "" {
+		if err := json.Unmarshal([]byte(sch), &rec.Schedule); err != nil {
+			return content.Record{}, fmt.Errorf("decode schedule of %s: %w", id, err)
+		}
+	}
 	return rec, nil
 }
 
@@ -651,4 +779,59 @@ func newID() (string, error) {
 		return "", fmt.Errorf("generate id: %w", err)
 	}
 	return hex.EncodeToString(b[:]), nil
+}
+
+func patternKeys(p contentschema.AccessPattern, data map[string]any, id string) (string, string) {
+	eq := make([]string, 0, len(p.Equal))
+	for _, f := range p.Equal {
+		eq = append(eq, encode(data[f]))
+	}
+	sortField := p.Sort
+	if sortField == "" {
+		sortField = "id"
+	}
+	var value any = id
+	if sortField != "id" {
+		value = data[sortField]
+	}
+	return equalKey(eq), position(value, id)
+}
+
+func (s *Store) backfillOnePattern(ctx context.Context, typ string, coll contentschema.Collection, pname string) error {
+	var pat *contentschema.AccessPattern
+	for i := range coll.AccessPatterns {
+		if coll.AccessPatterns[i].Name == pname {
+			pat = &coll.AccessPatterns[i]
+			break
+		}
+	}
+	if pat == nil {
+		return nil
+	}
+	recs, err := s.collect(ctx, &dynamodb.QueryInput{
+		TableName:                 str(s.table(typ)),
+		KeyConditionExpression:    str("pk = :pk"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{":pk": sval(partition)},
+	}, typ, 0)
+	if err != nil {
+		return fmt.Errorf("read records to backfill pattern %s: %w", pname, err)
+	}
+	gkName, gsName := "gk_"+pname, "gs_"+pname
+	for _, rec := range recs {
+		gk, gs := patternKeys(*pat, rec.Data, rec.ID)
+		if _, uerr := s.api.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+			TableName:        str(s.table(typ)),
+			Key:              map[string]types.AttributeValue{"pk": sval(partition), "id": sval(rec.ID)},
+			UpdateExpression: str("SET #gk = :gk, #gs = :gs"),
+			ExpressionAttributeNames: map[string]string{
+				"#gk": gkName, "#gs": gsName,
+			},
+			ExpressionAttributeValues: map[string]types.AttributeValue{
+				":gk": sval(gk), ":gs": sval(gs),
+			},
+		}); uerr != nil {
+			return fmt.Errorf("backfill pattern key %s on %s: %w", pname, rec.ID, uerr)
+		}
+	}
+	return nil
 }

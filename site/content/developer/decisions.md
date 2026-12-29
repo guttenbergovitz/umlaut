@@ -46,7 +46,7 @@ Status meanings: **Accepted** settles the design, **Proposed** is a proposal awa
 | [0032](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0032-localisation-model-and-storage.md) | Localisation model and storage | Accepted |
 | [0033](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0033-localisation-policy-per-content-type.md) | Localisation policy per content type | Accepted |
 | [0034](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0034-graphql-alongside-rest.md) | GraphQL alongside REST | Superseded in part by 0051 |
-| [0035](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0035-webhooks-and-delivery-history.md) | Webhooks and delivery history | Accepted |
+| [0035](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0035-webhooks-and-delivery-history.md) | Webhooks and delivery history | Superseded in part by 0074 |
 | [0036](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0036-full-text-search.md) | Full-text search | Superseded in part by 0051 |
 | [0037](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0037-content-export-and-projections.md) | Content export and projections | Accepted |
 | [0038](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0038-slug-uniqueness-and-lookup.md) | Slug uniqueness and lookup | Accepted |
@@ -57,7 +57,7 @@ Status meanings: **Accepted** settles the design, **Proposed** is a proposal awa
 | [0043](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0043-typed-block-field.md) | Typed block field | Accepted |
 | [0044](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0044-forms-and-submissions.md) | Forms and submissions | Accepted |
 | [0045](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0045-private-uploads.md) | Private uploads | Accepted |
-| [0046](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0046-scheduled-publication.md) | Scheduled publication and expiry | Accepted |
+| [0046](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0046-scheduled-publication.md) | Scheduled publication and expiry | Superseded in part by 0073 |
 | [0047](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0047-oidc-single-sign-on.md) | OpenID Connect single sign-on | Accepted |
 | [0048](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0048-password-reset-and-totp.md) | Password reset and TOTP sign-in | Accepted |
 | [0049](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0049-api-standards-alignment.md) | API standards alignment | Accepted |
@@ -80,11 +80,11 @@ Status meanings: **Accepted** settles the design, **Proposed** is a proposal awa
 | [0066](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0066-named-sections-in-the-editor.md) | Named sections in the editor | Accepted |
 | [0067](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0067-approval-before-publication.md) | Approval before publication | Accepted |
 | [0068](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0068-sidebar-icons-per-collection.md) | Sidebar icons per collection | Accepted |
-| [0069](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0069-public-media-on-the-static-snapshot-plane.md) | Public media on the static snapshot plane | Proposed |
+| [0069](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0069-public-media-on-the-static-snapshot-plane.md) | Public media on the static snapshot plane | Accepted |
 | [0070](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0070-incremental-snapshot-synchronisation.md) | Incremental snapshot synchronisation | Accepted |
-| [0071](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0071-dynamodb-schema-gate-and-provisioning.md) | DynamoDB schema gate and explicit provisioning | Proposed |
-| [0072](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0072-lambda-edge-secrets-forms-and-mail.md) | Lambda edge protection, secrets, public forms and mail transport | Proposed |
-| [0073](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0073-scheduled-publication-execution.md) | Scheduled publication and expiry execution | Proposed |
-| [0074](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0074-change-notification-webhooks.md) | Change-notification webhooks | Proposed |
+| [0071](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0071-dynamodb-schema-gate-and-provisioning.md) | DynamoDB schema gate and explicit provisioning | Accepted |
+| [0072](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0072-lambda-edge-secrets-forms-and-mail.md) | Lambda edge protection, secrets, public forms and mail transport | Accepted |
+| [0073](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0073-scheduled-publication-execution.md) | Scheduled publication and expiry execution | Accepted |
+| [0074](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0074-change-notification-webhooks.md) | Change-notification webhooks | Accepted |
 | [0075](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0075-snapshot-delivery-contract-and-richtext-html.md) | Snapshot delivery contract and rich-text HTML map | Accepted |
 | [0076](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0076-json-merge-patch-and-legacy-put-deprecation.md) | JSON Merge Patch with legacy PUT kept during deprecation | Accepted |

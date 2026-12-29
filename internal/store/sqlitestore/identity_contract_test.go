@@ -10,6 +10,7 @@ import (
 
 // TestIdentityContract runs the shared identity contract against SQLite (ADR 0012).
 func TestIdentityContract(t *testing.T) {
+	t.Parallel()
 	newRepo := func(t *testing.T) identity.Repository {
 		s, err := Open(filepath.Join(t.TempDir(), "identity.db"))
 		if err != nil {

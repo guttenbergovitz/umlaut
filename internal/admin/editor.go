@@ -164,6 +164,7 @@ type editorView struct {
 	DuplicateHref string
 	RevisionsHref string
 	UsageHref     string
+	ScheduleHref  string
 	// APIHref is where the public API serves this record.
 	APIHref string
 	// Translations links to the translation forms of the record. Republish is set when a published
@@ -792,6 +793,7 @@ func (v *editorView) setActions(typ, id string, canDiscard, canDelete, canDuplic
 	v.DuplicateHref = "/admin/" + typ + "/new?from=" + url.QueryEscape(id)
 	v.RevisionsHref = recordPath + "/revisions"
 	v.UsageHref = "/admin/records/" + id + "/usage"
+	v.ScheduleHref = "/admin/records/" + id + "/schedule"
 	v.APIHref = "/api/v1/" + typ + "/" + id
 }
 

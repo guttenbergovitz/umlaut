@@ -1,6 +1,6 @@
 # ADR 0073: Scheduled publication and expiry execution
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-28
 
 This proposal keeps ADR 0046's domain rules for pinned scheduled publication and expiry and replaces
@@ -151,3 +151,102 @@ Proposed:
 - `contracts/openapi.yaml` gains schedule fields/actions in its own commit before code (ADR 0002)
   and the editor UI shows scheduled state, pinned revision label and UTC/local input with clear UTC
   storage (browser walkthrough at desktop and 390 px per `AGENTS.md`).
+
+
+## Implementation scope note (2026-12-28)
+
+Accepted by the human owner on 2026-12-28 alongside ADR 0074 (`umlaut-8xt` closed). Implementation bead
+`umlaut-tdt.18`; branch `feat/scheduled-publication` stacked on `feat/change-webhooks` (so scheduled runs
+use the `ChangeNotifier` seam). Fixed decisions before code:
+
+- **Record and revision storage:** `content.Schedule` struct
+  `{PublishAt *time.Time, ExpireAt *time.Time, PinnedSeq int, Version int64, Failure string}` on
+  `Record.Schedule *Schedule` (outside user `Data` fields so `checkData` never treats schedule fields as
+  unknown model fields), and snapshotted on `content.Revision.Schedule`. Persisted in memory (deep-copied
+  in `cloneRecord`), SQLite columns `records.schedule` and `revisions.schedule` (added with the existing
+  `ALTER TABLE ADD COLUMN` migration helper) and DynamoDB `schedule` JSON-string attribute on record and
+  revision items. In API JSON `schedule` appears on `Record` only when at least one deadline is pending or
+  `Failure` is non-empty.
+- **Due index (Option D1, no Scan):** maintained by the repositories from `rec.Schedule` in the **same
+  repository transaction** as `Insert`/`Update` and removed on `Delete` (no separate caller API needed to
+  keep index and record consistent):
+  - *SQLite:* table `schedules (type, id, due_at TEXT, publish_at TEXT, expire_at TEXT, pinned_seq, version)`
+    with `PRIMARY KEY (type, id)` and index on `due_at`, where `due_at` is the earliest non-null deadline as
+    a fixed-width 19-digit UnixNano UTC string (lexicographic order = time order); `DueSchedules` is an
+    indexed `WHERE due_at <= ? ORDER BY due_at LIMIT ?` query.
+  - *DynamoDB:* dedicated table `<prefix>_schedules` (`pk` S, `id` S, `PAY_PER_REQUEST`, created by
+    `EnsureTables` and removed by `DeleteTables`), item key `pk = "schedule"`,
+    `id = "<19-digit dueUnixNano>#<type>#<id>"`. On record `create`/`Update`, the same `TransactWriteItems`
+    deletes the previous index item (computed from `old.Schedule` read at the start of `Update`) when its
+    sort key changes and puts the new one — cross-table atomic transaction, no new GSI on content tables.
+    `DueSchedules` issues one `Query` with `pk = :pk AND id < :upper` where
+    `:upper = fmt.Sprintf("%019d#", now.UnixNano()+1)`. Hard `Delete` removes the index item alongside
+    claims (and `applyDue` drops an orphaned index entry if the record no longer exists).
+  - *Memory:* in-memory map updated under the repository mutex in `Insert`/`Update`/`Delete`.
+  - Port `content.ScheduleRepository` (`DueSchedules(ctx, now, limit)` plus
+    `DropScheduleEntry(ctx, typ, id)`) implemented by all three built-in repositories. When a record has
+    both deadlines, the index `due_at` is `min(PublishAt, ExpireAt)` and the stored item/row keeps both
+    timestamps and `schedule_version` so expiry-wins logic has full context after a single index read.
+- **Domain operations (`internal/content/schedule.go`):**
+  - `SetSchedule(ctx, typ, id, publishAt, expireAt, expectedVersion)` (HTTP `PUT .../schedule`):
+    version check on `schedule_version` (and `If-Match` via `checkExpected` on draft revision) returning
+    `ErrScheduleVersionMismatch` mapped to HTTP 412; at least one non-nil deadline (else 400); times
+    normalised to UTC; when `publishAt` is set, `s.Publishable(ctx, typ, id)` must pass (so unapproved
+    drafts on `workflow: approval` types cannot be scheduled — HTTP 409 `ErrNotApproved`). Pins current
+    `DraftRevision` (`PinnedSeq`), assigns `Version = nextPublicVersion()`, clears previous `Failure`.
+    Writes under `s.lock` via `repo.Update` (which adds a revision carrying the schedule snapshot, so
+    schedule state appears in revisions); does **not** change `live` and **not** emit webhooks or snapshot
+    deltas. Audit: API/panel callers write an audit event `record.schedule` with UTC deadlines and version
+    (where the caller has an audit sink), and worker applications log/audit outcomes.
+  - `CancelSchedule(ctx, typ, id, expectedVersion)` (HTTP `DELETE .../schedule?schedule_version=`):
+    version-checked clear of `PublishAt`/`ExpireAt`/`Failure` (advancing `Version`), same repository
+    transaction removing the due-index row.
+  - Manual `Publish` and `Unpublish` also clear pending `PublishAt`/`ExpireAt` (bumping `Version`) inside
+    their existing transaction (ADR 0046); `Trash` clears them too so a trashed record cannot auto-publish.
+  - `ApplyDueSchedules(ctx, now time.Time, batchSize int)` (explicit worker/reconcile entry point — used by
+    local ticker, `umlaut worker schedules` CLI and the Lambda worker handler): reads one bounded batch
+    `DueSchedules(ctx, now, batchSize)` (default 50) and calls `applyDueOne` **per record**, taking and
+    releasing `s.lock` around each record only — never across the batch and never around public HTTP/S3 I/O.
+  - `applyDueOne` checks under `s.lock` that `rec.Schedule != nil && rec.Schedule.Version == entry.Version`
+    (idempotency for overlapping workers; a stale worker job after a reschedule/cancel is a no-op):
+    - **Expiry wins:** if `ExpireAt != nil && ExpireAt <= now`, unpublish (`Published=false`, `Live=nil`,
+      `LiveTranslations=nil`), clear both deadlines and `Failure`, bump `Version` and apply the standard
+      post-commit hook after `unlock()` (snapshot delta `Remove` + `ChangeUnpublished` notification).
+    - **Publish pinned:** otherwise if `PublishAt != nil && PublishAt <= now`, find revision with
+      `Seq == PinnedSeq`, build `cand` with `cand.Data = pinned.Data` and `cand.Translations =
+      pinned.Translations` (keeping `rec.Review` so `cand.ReviewState()` verifies the review digest of the
+      **pinned** content, not the newer draft!). Check `s.approved(cand)`, `checkData` and `s.refProblems`
+      on `cand.Data`:
+      - domain failure (validation error, `ErrNotApproved`, reference blockers) → persist
+        `Schedule.Failure` with a short reason and clear `PublishAt` (removing it from the due index while
+        leaving any future `ExpireAt`? No — if publication failed, clear both pending deadlines on that
+        schedule version so nothing fires half a plan, bumping `Version`) and leave `live`/`data` untouched;
+        the editor reviews `Failure` and reschedules after fixing the draft;
+      - transient storage errors (`repo.Update` failure, reference lookup transport error, missing pinned
+        revision due to storage error) → leave `Schedule` untouched (deadline stays in the due index) and
+        return the error so the next worker run retries;
+      - success → copy pinned data/translations into `Live`/`LiveTranslations` (and publish timestamps)
+        **without touching `rec.Data` or `rec.Translations`** (a newer draft stays unpublished draft),
+        clear `PublishAt` (keeping a future `ExpireAt` active!), bump `Version` and run the identical
+        post-commit hook after `unlock()` as manual `Publish` (snapshot `ApplyDelta` + `record.published`
+        webhook).
+- **Triggers (amends ADR 0046's 5 s polling rule on Lambda):**
+  - *Local `serve` (non-Lambda, i.e. `AWS_LAMBDA_FUNCTION_NAME` unset):* in-process ticker running
+    `ApplyDueSchedules` once at startup and every 5 seconds, with cancellable context and `sync.WaitGroup`
+    drained in `app.cleanup` (no goroutine leaks). Never started on Lambda.
+  - *AWS Lambda:* `deploy/lambda.yaml` adds an `AWS::Events::Rule` with `ScheduleExpression: rate(1 minute)`
+    targeting the existing `WorkerFunction` with fixed `Input: '{"task":"schedules"}'` plus an
+    `AWS::Lambda::Permission` for `events.amazonaws.com` scoped to the rule ARN (classic EventBridge rule
+    needs no scheduler IAM role / `iam:PassRole`). `WorkerFunction` env gains `UMLAUT_SNAPSHOT_BUCKET` (and
+    its `WorkerRole` gets `SnapshotWriterPolicyArn` plus DynamoDB content-table item permissions) so
+    `cmd/umlaut-worker` builds a full `content.Service` with write lock, snapshot publisher and webhook
+    `SQSDispatcher` for non-SQS `{"task":"schedules"}` events. CLI `umlaut worker schedules` in
+    `./cmd/umlaut` runs one non-HTTP `ApplyDueSchedules` pass against `--db` or `--dynamodb-prefix` (with
+    `--schema` and optional `--snapshot-dir`/`--snapshot-s3` and `--webhooks`) for CI/cron/manual ops use.
+- **Panel UI and docs:** editor record page gains a Schedule section (UTC RFC 3339 inputs for `publish_at`
+  and `expire_at`, pinned revision label, `schedule_version` hidden field, current deadlines, and a
+  visible `Failure` review message; POST `/admin/records/{id}/schedule` and POST
+  `/admin/records/{id}/schedule/cancel` (record page links to `/admin/records/{id}/schedule` and follows
+  the existing `/admin/records/{id}/usage` pattern so `ServeMux` patterns never overlap `/admin/inbox/...`) guarded by CSRF and `ActionPublish` right, with audit events). API
+  docs state the 1-minute granularity on AWS vs 5 seconds locally. Playwright checks desktop walkthrough and
+  390 px layout (no horizontal overflow).

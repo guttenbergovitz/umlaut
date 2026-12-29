@@ -8,6 +8,7 @@ import (
 // A database written before the live column existed gets it on open. Rows that were published
 // are backfilled with their data, because that is what the public saw; drafts get no live version.
 func TestOpen_BackfillsLiveVersionsOfPublishedRecords(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "umlaut.db")
 

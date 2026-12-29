@@ -99,6 +99,7 @@ func titlesOf(t *testing.T, svc *content.Service, pattern string, equal map[stri
 }
 
 func TestListMatching_SameRowsAsTheMemoryPath(t *testing.T) {
+	t.Parallel()
 	sqlSvc, memSvc, _, _ := matchFixture(t)
 	cases := []struct {
 		pattern string
@@ -150,6 +151,7 @@ func ratingsOf(titles []string) []string {
 }
 
 func TestListMatching_NullsFirstAscendingAndLastDescending(t *testing.T) {
+	t.Parallel()
 	_, _, store, ids := matchFixture(t)
 	ctx := context.Background()
 	walk := func(desc bool) []string {
@@ -221,6 +223,7 @@ func TestListMatching_NullsFirstAscendingAndLastDescending(t *testing.T) {
 }
 
 func TestListMatching_ReadsThroughAnIndex(t *testing.T) {
+	t.Parallel()
 	_, _, store, _ := matchFixture(t)
 	explain := func(m content.Match) string {
 		q, err := buildMatch("articles", m)
@@ -252,6 +255,7 @@ func TestListMatching_ReadsThroughAnIndex(t *testing.T) {
 }
 
 func TestEnsureIndexes_DropsThePatternsTheModelNoLongerDeclares(t *testing.T) {
+	t.Parallel()
 	_, _, store, _ := matchFixture(t)
 	ctx := context.Background()
 	bare, err := contentschema.Load([]byte("collections:\n  articles:\n    fields:\n      title: {type: text}\n"))
@@ -271,6 +275,7 @@ func TestEnsureIndexes_DropsThePatternsTheModelNoLongerDeclares(t *testing.T) {
 }
 
 func TestListMatching_RefusesNamesThatCannotBeRead(t *testing.T) {
+	t.Parallel()
 	if _, err := buildMatch("articles", content.Match{Equal: map[string]any{"x'); DROP": "a"}, SortField: "id", Limit: 1}); err == nil {
 		t.Fatal("a field name with SQL in it was accepted")
 	}
@@ -281,6 +286,7 @@ func TestListMatching_RefusesNamesThatCannotBeRead(t *testing.T) {
 
 // Undeclared and malformed reads are refused before any row is read, on this backend as on the memory one.
 func TestListPage_RefusalsAreTheSameOnSQLite(t *testing.T) {
+	t.Parallel()
 	sqlSvc, memSvc, _, _ := matchFixture(t)
 	cases := []content.ListQuery{
 		{},
@@ -303,6 +309,7 @@ func TestListPage_RefusalsAreTheSameOnSQLite(t *testing.T) {
 
 // Picker choices are the same on both repositories, for the same pattern, filter and cap.
 func TestOptions_SameChoicesOnSQLite(t *testing.T) {
+	t.Parallel()
 	sqlSvc, memSvc, _, sqlIDs, memIDs := matchFixtureIDs(t)
 	ctx := context.Background()
 	labelsOf := func(svc *content.Service, q content.OptionQuery) []string {

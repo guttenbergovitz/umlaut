@@ -1,0 +1,44 @@
+{
+  "assets": {
+    "media-1": {
+      "alt": "Zespół",
+      "height": 1067,
+      "mime": "image/png",
+      "url": "https://cdn.example.test/media/media-1/1798470000000000000/large.webp",
+      "variants": {
+        "large": {
+          "height": 1067,
+          "url": "https://cdn.example.test/media/media-1/1798470000000000000/large.webp",
+          "width": 1600
+        },
+        "original": {
+          "height": 1600,
+          "url": "https://cdn.example.test/media/media-1/1798470000000000000/original.png",
+          "width": 2400
+        }
+      },
+      "width": 1600
+    }
+  },
+  "data": {
+    "body": {
+      "content": [
+        {
+          "attrs": {
+            "alt": "Zespół",
+            "media": "media-1"
+          },
+          "type": "image"
+        }
+      ],
+      "type": "doc"
+    },
+    "cover": "media-1",
+    "title": "Zespół i kontakt"
+  },
+  "html": {
+    "body": "<figure><img src=\"https://cdn.example.test/media/media-1/1798470000000000000/large.webp\" alt=\"Zespół\"></figure>"
+  },
+  "id": "01a1b2c3d4e5f60718293a4b5c6d7e8f",
+  "type": "pages"
+}

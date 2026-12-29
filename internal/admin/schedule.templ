@@ -1,0 +1,55 @@
+package admin
+
+import "github.com/guttenbergovitz/umlaut/internal/ui"
+
+templ scheduleBody(v schedulePanelView, csrf string) {
+	@ui.Panel(ui.PanelProps{ID: "schedule", Title: "Schedule publication and expiry", Body: scheduleForm(v, csrf)})
+}
+
+templ scheduleForm(v schedulePanelView, csrf string) {
+	<p>Times are UTC (RFC 3339, for example <code>2026-12-28T15:00:00Z</code>). A schedule pins the current saved draft revision, so later draft edits are not published until reviewed. Publish now or Unpublish cancel deadlines. Deadlines run within 5 seconds locally and within one minute on AWS.</p>
+	if v.Alert != "" {
+		@ui.Alert(ui.AlertProps{Message: v.Alert})
+	}
+	<p><a href={ templ.SafeURL(v.RecordHref) }>Back to record</a></p>
+	<dl class="schedule-summary">
+		<dt>Publication deadline (UTC)</dt>
+		<dd data-schedule-publish-at>{ dashIfEmpty(v.PendingPub) }</dd>
+		<dt>Expiry deadline (UTC)</dt>
+		<dd data-schedule-expire-at>{ dashIfEmpty(v.PendingExp) }</dd>
+		if v.PinnedLabel != "" {
+			<dt>Pinned draft revision</dt>
+			<dd data-schedule-pinned>{ v.PinnedLabel }</dd>
+		}
+		if v.ScheduleVer != "" {
+			<dt>Schedule version</dt>
+			<dd data-schedule-version>{ v.ScheduleVer }</dd>
+		}
+	</dl>
+	if v.Failure != "" {
+		@ui.Alert(ui.AlertProps{Message: "Last scheduled publication needs review: " + v.Failure})
+	}
+	<form method="post" action={ templ.SafeURL(v.PostHref) } class="schedule-form">
+		<input type="hidden" name="csrf_token" value={ csrf }/>
+		<input type="hidden" name="schedule_version" value={ v.ScheduleVer }/>
+		<label for="schedule-publish-at">Publish at (UTC)</label>
+		<input id="schedule-publish-at" type="text" name="publish_at" value={ v.PublishAt } placeholder="2026-12-28T15:00:00Z"/>
+		<label for="schedule-expire-at">Expire at (UTC, optional)</label>
+		<input id="schedule-expire-at" type="text" name="expire_at" value={ v.ExpireAt } placeholder="2026-12-29T09:00:00Z"/>
+		<button type="submit" class="button button-primary">Save schedule</button>
+	</form>
+	if v.HasSchedule {
+		<form method="post" action={ templ.SafeURL(v.CancelHref) } class="schedule-cancel-form">
+			<input type="hidden" name="csrf_token" value={ csrf }/>
+			<input type="hidden" name="schedule_version" value={ v.ScheduleVer }/>
+			<button type="submit" class="button button-secondary">Cancel schedule</button>
+		</form>
+	}
+}
+
+func dashIfEmpty(s string) string {
+	if s == "" {
+		return "—"
+	}
+	return s
+}

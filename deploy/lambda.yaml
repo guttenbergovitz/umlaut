@@ -1,7 +1,10 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
-  Admin plane of umlaut on Lambda (ADR 0051, ADR 0054): the server behind a function URL, its
-  identity table and the media bucket. Deploy deploy/public-snapshot.yaml first; see deploy/README.md.
+  Admin plane of umlaut on Lambda (ADR 0051, ADR 0054, ADR 0072): editor server behind CloudFront with
+  AWS WAF and origin-secret verification, Secrets Manager references, OIDC settings, optional public
+  forms behind WAF, SES v2 mail, webhook SQS worker and scheduled-publication worker. Accepting this
+  stack incurs a fixed AWS WAF monthly cost (WebACL base fee on the order of ~$5/month plus per-rule and
+  per-request charges). Deploy deploy/public-snapshot.yaml first; see deploy/README.md.
 
 Parameters:
   TablePrefix:
@@ -10,6 +13,12 @@ Parameters:
   SnapshotBucket:
     Type: String
     Description: BucketName output of the public-snapshot stack.
+  SnapshotPublicUrl:
+    Type: String
+    Default: ""
+    Description: >
+      Public base URL of the public-snapshot CloudFront distribution (e.g. https://d123.cloudfront.net)
+      used for media asset URLs in snapshots. Pass DistributionDomainName output with https:// prefix.
   SnapshotWriterPolicyArn:
     Type: String
     Description: WriterPolicyArn output of the public-snapshot stack.
@@ -19,6 +28,8 @@ Parameters:
   AdminPassword:
     Type: String
     NoEcho: true
+    Default: ""
+    Description: First admin password. Passed into Secrets Manager and referenced via dynamic reference; empty leaves no bootstrap password.
   TotpKey:
     Type: String
     NoEcho: true
@@ -49,16 +60,74 @@ Parameters:
   FormsOrigins:
     Type: String
     Default: ""
-    Description: Comma-separated sites whose pages may post to the forms.
+    Description: Comma-separated https origins of sites allowed to post to public forms (required with EnablePublicForms=true).
+  EnablePublicForms:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "false"
+    Description: Explicit opt-in to expose anonymous /api/v1/forms/ endpoints on Lambda (ADR 0072). Also requires FormsOrigins and serves only declared forms routes.
+  OidcIssuerUrl:
+    Type: String
+    Default: ""
+    Description: OpenID Connect issuer URL (UMLAUT_OIDC_ISSUER_URL). Empty leaves local/break-glass login only.
+  OidcClientId:
+    Type: String
+    Default: ""
+    Description: OIDC client ID (UMLAUT_OIDC_CLIENT_ID).
+  OidcClientSecret:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: OIDC client secret (UMLAUT_OIDC_CLIENT_SECRET), stored in Secrets Manager and referenced dynamically.
+  OidcRedirectUrl:
+    Type: String
+    Default: ""
+    Description: OIDC redirect URL https://<admin-cloudfront-domain>/admin/sso/callback (UMLAUT_OIDC_REDIRECT_URL).
+  OidcAutoProvision:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "false"
+    Description: Whether unknown verified OIDC users are provisioned automatically (UMLAUT_OIDC_AUTO_PROVISION).
+  OidcDefaultRole:
+    Type: String
+    Default: ""
+    Description: Role assigned to auto-provisioned OIDC users (UMLAUT_OIDC_DEFAULT_ROLE; never admin).
+  SesRegion:
+    Type: String
+    Default: ""
+    Description: Region of the Amazon SES v2 HTTPS API (UMLAUT_SES_REGION). When set, mail is sent via SES with IAM (sender from SmtpFrom) instead of SmtpUrl.
   AdminToken:
     Type: String
     NoEcho: true
     Default: ""
     Description: Static API token for scripts, at least 32 characters; empty disables it.
+  AcceptSchemaChange:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "false"
+    Description: >
+      Set "true" only for a planned deploy that intentionally accepts breaking content-model changes
+      (ADR 0010, ADR 0071). Prefer running `umlaut schema apply` from CI first. Normally "false".
+  WebhookHMACSecret:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: >
+      Optional shared HMAC secret referenced from webhooks.yaml via secret_env: UMLAUT_WEBHOOK_HMAC_SECRET.
+      Per-webhook secrets can also be added as Secrets Manager dynamic references in Environment of both
+      Function and WorkerFunction (keep both sets of env variables identical).
   AdapterLayerVersion:
     Type: Number
     Default: 30
     Description: Version of the public LambdaAdapterLayerArm64 layer.
+
+Conditions:
+  HasAdminPassword: !Not [!Equals [!Ref AdminPassword, ""]]
+  HasAdminToken: !Not [!Equals [!Ref AdminToken, ""]]
+  HasSmtpUrl: !Not [!Equals [!Ref SmtpUrl, ""]]
+  HasTotpKey: !Not [!Equals [!Ref TotpKey, ""]]
+  HasPreviewSecret: !Not [!Equals [!Ref PreviewSecret, ""]]
+  HasOidcClientSecret: !Not [!Equals [!Ref OidcClientSecret, ""]]
 
 Resources:
   IdentityTable:
@@ -111,6 +180,8 @@ Resources:
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
+              # Note: DynamoDB TransactWriteItems API calls are authorised by PutItem/UpdateItem/DeleteItem/
+              # ConditionCheckItem IAM actions; there is no dynamodb:TransactWriteItems IAM action.
               - Effect: Allow
                 Action:
                   - dynamodb:GetItem
@@ -122,6 +193,11 @@ Resources:
                 Resource:
                   - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${TablePrefix}_*"
               - Effect: Allow
+                Action:
+                  - sqs:SendMessage
+                Resource:
+                  - !GetAtt WebhookQueue.Arn
+              - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !GetAtt MediaBucket.Arn
               - Effect: Allow
@@ -130,6 +206,13 @@ Resources:
                   - s3:PutObject
                   - s3:DeleteObject
                 Resource: !Sub "${MediaBucket.Arn}/*"
+              # SES v2 SendEmail over HTTPS 443 (ADR 0072), scoped to identities in this account and region.
+              - Effect: Allow
+                Action:
+                  - ses:SendEmail
+                  - ses:SendRawEmail
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*"
 
   Function:
     Type: AWS::Lambda::Function
@@ -154,19 +237,52 @@ Resources:
           UMLAUT_DYNAMODB_PREFIX: !Ref TablePrefix
           UMLAUT_SNAPSHOT_BUCKET: !Ref SnapshotBucket
           UMLAUT_MEDIA_S3_BUCKET: !Ref MediaBucket
+          UMLAUT_SNAPSHOT_PUBLIC_URL: !Ref SnapshotPublicUrl
+          UMLAUT_ACCEPT_SCHEMA_CHANGE: !Ref AcceptSchemaChange
           UMLAUT_MEDIA_PATH: /tmp/media
           # A function URL takes at most 6 MB per request, and binary bodies grow when encoded.
           UMLAUT_MEDIA_MAX_BYTES: "4194304"
           UMLAUT_ADMIN_USERNAME: !Ref AdminUsername
-          UMLAUT_ADMIN_PASSWORD: !Ref AdminPassword
-          UMLAUT_TOTP_KEY: !Ref TotpKey
-          UMLAUT_PREVIEW_SECRET: !Ref PreviewSecret
+          UMLAUT_ADMIN_PASSWORD: !If
+            - HasAdminPassword
+            - !Sub "{{resolve:secretsmanager:${SecretAdminPassword}:SecretString}}"
+            - ""
+          UMLAUT_TOTP_KEY: !If
+            - HasTotpKey
+            - !Sub "{{resolve:secretsmanager:${SecretTotpKey}:SecretString}}"
+            - ""
+          UMLAUT_PREVIEW_SECRET: !If
+            - HasPreviewSecret
+            - !Sub "{{resolve:secretsmanager:${SecretPreviewSecret}:SecretString}}"
+            - ""
           UMLAUT_PREVIEW_URL: !Ref PreviewUrl
           UMLAUT_PUBLIC_BASE_URL: !Ref PublicBaseUrl
-          UMLAUT_SMTP_URL: !Ref SmtpUrl
+          UMLAUT_SMTP_URL: !If
+            - HasSmtpUrl
+            - !Sub "{{resolve:secretsmanager:${SecretSmtpUrl}:SecretString}}"
+            - ""
           UMLAUT_SMTP_FROM: !Ref SmtpFrom
           UMLAUT_FORMS_ORIGINS: !Ref FormsOrigins
-          UMLAUT_ADMIN_TOKEN: !Ref AdminToken
+          UMLAUT_ADMIN_TOKEN: !If
+            - HasAdminToken
+            - !Sub "{{resolve:secretsmanager:${SecretAdminToken}:SecretString}}"
+            - ""
+          UMLAUT_ORIGIN_SECRET: !Sub "{{resolve:secretsmanager:${OriginVerifySecret}:SecretString:token}}"
+          UMLAUT_PUBLIC_FORMS_ENABLED: !Ref EnablePublicForms
+          UMLAUT_SES_REGION: !Ref SesRegion
+          # OIDC settings (ADR 0072); OIDC client secret comes from Secrets Manager when set.
+          UMLAUT_OIDC_ISSUER_URL: !Ref OidcIssuerUrl
+          UMLAUT_OIDC_CLIENT_ID: !Ref OidcClientId
+          UMLAUT_OIDC_CLIENT_SECRET: !If
+            - HasOidcClientSecret
+            - !Sub "{{resolve:secretsmanager:${SecretOidcClientSecret}:SecretString}}"
+            - ""
+          UMLAUT_OIDC_REDIRECT_URL: !Ref OidcRedirectUrl
+          UMLAUT_OIDC_AUTO_PROVISION: !Ref OidcAutoProvision
+          UMLAUT_OIDC_DEFAULT_ROLE: !Ref OidcDefaultRole
+          # Used for webhook handoff once webhooks.yaml is packed and run.sh exports UMLAUT_WEBHOOKS_PATH.
+          UMLAUT_WEBHOOK_QUEUE_URL: !Ref WebhookQueue
+          UMLAUT_WEBHOOK_HMAC_SECRET: !Ref WebhookHMACSecret
 
   Url:
     Type: AWS::Lambda::Url
@@ -191,6 +307,278 @@ Resources:
       Principal: "*"
       InvokedViaFunctionUrl: true
 
+  WebhookDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+
+  WebhookQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      # Greater than WorkerFunction Timeout (30 s), so an in-flight batch is not redelivered mid-send.
+      VisibilityTimeout: 45
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt WebhookDLQ.Arn
+        maxReceiveCount: 5
+
+  WorkerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+        - !Ref SnapshotWriterPolicyArn
+      Policies:
+        - PolicyName: webhook-worker
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:GetQueueAttributes
+                Resource:
+                  - !GetAtt WebhookQueue.Arn
+              - Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:DeleteItem
+                  - dynamodb:Query
+                  - dynamodb:ConditionCheckItem
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${TablePrefix}_*"
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                Resource:
+                  - !Sub "${MediaBucket.Arn}/*"
+
+  # Runs the non-HTTP worker binary directly through the custom runtime, WITHOUT the Lambda Web
+  # Adapter layer, so SQS event source mappings never go through the HTTP bootstrap (ADR 0074).
+  WorkerFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: IdentityTable
+    Properties:
+      Runtime: provided.al2023
+      Architectures: [arm64]
+      Code: dist/lambda
+      Handler: worker
+      Role: !GetAtt WorkerRole.Arn
+      MemorySize: 256
+      Timeout: 30
+      Environment:
+        Variables:
+          UMLAUT_DYNAMODB_PREFIX: !Ref TablePrefix
+          UMLAUT_WEBHOOKS_PATH: webhooks.yaml
+          UMLAUT_WEBHOOK_HMAC_SECRET: !Ref WebhookHMACSecret
+          # Scheduled publication / expiry (ADR 0073): worker applies pinned revisions, updates public
+          # snapshot S3 objects via deltas and hands public-change webhooks to WebhookQueue before exiting.
+          UMLAUT_SNAPSHOT_BUCKET: !Ref SnapshotBucket
+          UMLAUT_SNAPSHOT_PUBLIC_URL: !Ref SnapshotPublicUrl
+          UMLAUT_ACCEPT_SCHEMA_CHANGE: !Ref AcceptSchemaChange
+          UMLAUT_MEDIA_S3_BUCKET: !Ref MediaBucket
+          UMLAUT_WEBHOOK_QUEUE_URL: !Ref WebhookQueue
+          UMLAUT_SCHEMA_PATH: content-types.yaml
+
+  WebhookEventSourceMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt WebhookQueue.Arn
+      FunctionName: !GetAtt WorkerFunction.Arn
+      BatchSize: 10
+      Enabled: true
+      FunctionResponseTypes:
+        - ReportBatchItemFailures
+
+  # One recurring EventBridge cron (ADR 0073 Option A, rate(1 minute)): runs within one minute of the
+  # chosen UTC deadline, self-healing after downtime via the due_at index. Classic Events::Rule needs
+  # no scheduler execution role and no iam:PassRole from the runtime function.
+  ScheduleRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Apply umlaut scheduled publications and expiries (ADR 0073)
+      ScheduleExpression: rate(1 minute)
+      State: ENABLED
+      Targets:
+        - Id: umlaut-due-schedules
+          Arn: !GetAtt WorkerFunction.Arn
+          Input: '{"task":"schedules"}'
+
+  ScheduleInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt WorkerFunction.Arn
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt ScheduleRule.Arn
+
+  OriginVerifySecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Description: Per-deployment secret verifying that requests to the editor came through CloudFront (ADR 0072).
+      GenerateSecretString:
+        SecretStringTemplate: "{}"
+        GenerateStringKey: token
+        PasswordLength: 48
+        ExcludePunctuation: true
+
+  SecretAdminPassword:
+    Type: AWS::SecretsManager::Secret
+    Condition: HasAdminPassword
+    Properties:
+      SecretString: !Ref AdminPassword
+
+  SecretAdminToken:
+    Type: AWS::SecretsManager::Secret
+    Condition: HasAdminToken
+    Properties:
+      SecretString: !Ref AdminToken
+
+  SecretSmtpUrl:
+    Type: AWS::SecretsManager::Secret
+    Condition: HasSmtpUrl
+    Properties:
+      SecretString: !Ref SmtpUrl
+
+  SecretTotpKey:
+    Type: AWS::SecretsManager::Secret
+    Condition: HasTotpKey
+    Properties:
+      SecretString: !Ref TotpKey
+
+  SecretPreviewSecret:
+    Type: AWS::SecretsManager::Secret
+    Condition: HasPreviewSecret
+    Properties:
+      SecretString: !Ref PreviewSecret
+
+  SecretOidcClientSecret:
+    Type: AWS::SecretsManager::Secret
+    Condition: HasOidcClientSecret
+    Properties:
+      SecretString: !Ref OidcClientSecret
+
+  # AWS WAF in CLOUDFRONT scope: CloudFormation provisions CLOUDFRONT-scope WAFv2 WebACLs in us-east-1.
+  # Deploy in us-east-1 when creating the WAFv2 resource directly (see deploy/README.md).
+  WafWebACL:
+    Type: AWS::WAFv2::WebACL
+    Properties:
+      Name: !Sub "${AWS::StackName}-admin-waf"
+      Description: "umlaut admin CloudFront protection rate limit login and forms POSTs and AWS common rules ADR 0072"
+      Scope: CLOUDFRONT
+      DefaultAction:
+        Allow: {}
+      Rules:
+        - Name: AWSManagedCommonRules
+          Priority: 1
+          OverrideAction:
+            None: {}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesCommonRuleSet
+          VisibilityConfig:
+            SampledRequestsEnabled: true
+            CloudWatchMetricsEnabled: true
+            MetricName: !Sub "${AWS::StackName}-CommonRules"
+        - Name: RateLimitAuthAndForms
+          Priority: 2
+          Action:
+            Block: {}
+          Statement:
+            RateBasedStatement:
+              Limit: 100
+              EvaluationWindowSec: 300
+              AggregateKeyType: IP
+              ScopeDownStatement:
+                AndStatement:
+                  Statements:
+                    - ByteMatchStatement:
+                        FieldToMatch:
+                          Method: {}
+                        PositionalConstraint: EXACTLY
+                        SearchString: "POST"
+                        TextTransformations:
+                          - { Priority: 0, Type: NONE }
+                    - OrStatement:
+                        Statements:
+                          - ByteMatchStatement:
+                              FieldToMatch:
+                                UriPath: {}
+                              PositionalConstraint: STARTS_WITH
+                              SearchString: "/admin/login"
+                              TextTransformations:
+                                - { Priority: 0, Type: NONE }
+                          - ByteMatchStatement:
+                              FieldToMatch:
+                                UriPath: {}
+                              PositionalConstraint: STARTS_WITH
+                              SearchString: "/api/v1/auth/token"
+                              TextTransformations:
+                                - { Priority: 0, Type: NONE }
+                          - ByteMatchStatement:
+                              FieldToMatch:
+                                UriPath: {}
+                              PositionalConstraint: STARTS_WITH
+                              SearchString: "/api/v1/forms/"
+                              TextTransformations:
+                                - { Priority: 0, Type: NONE }
+          VisibilityConfig:
+            SampledRequestsEnabled: true
+            CloudWatchMetricsEnabled: true
+            MetricName: !Sub "${AWS::StackName}-AuthFormsRate"
+      VisibilityConfig:
+        SampledRequestsEnabled: true
+        CloudWatchMetricsEnabled: true
+        MetricName: !Sub "${AWS::StackName}-AdminWaf"
+
+  EditorDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Comment: umlaut editor admin plane behind WAF (ADR 0072)
+        Enabled: true
+        HttpVersion: http2and3
+        WebACLId: !GetAtt WafWebACL.Arn
+        Origins:
+          - Id: lambda-function-url
+            DomainName: !Select [2, !Split ["/", !Sub "${Url.FunctionUrl}"]]
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              HTTPSPort: 443
+            OriginCustomHeaders:
+              - HeaderName: X-Umlaut-Origin-Secret
+                HeaderValue: !Sub "{{resolve:secretsmanager:${OriginVerifySecret}:SecretString:token}}"
+        DefaultCacheBehavior:
+          TargetOriginId: lambda-function-url
+          ViewerProtocolPolicy: redirect-to-https
+          # AWS managed CachingDisabled: admin HTML and API responses are dynamic and must not be cached.
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+          # AWS managed AllViewer: forward viewer headers, cookies and query strings to the origin.
+          OriginRequestPolicyId: 216adef6-5c7f-47e4-b989-5492eafa07d3
+          AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+          CachedMethods: [GET, HEAD]
+
 Outputs:
+  WebhookQueueUrl:
+    Value: !Ref WebhookQueue
+  WorkerFunctionArn:
+    Value: !GetAtt WorkerFunction.Arn
   AdminUrl:
-    Value: !Sub "${Url.FunctionUrl}admin/"
+    Description: Editor admin URL on the WAF-protected CloudFront domain (use this in public URLs).
+    Value: !Sub "https://${EditorDistribution.DomainName}/admin/"
+  EditorCloudFrontDomain:
+    Description: DomainName of the editor CloudFront distribution (use with https:// for PublicBaseUrl / OIDC redirect).
+    Value: !GetAtt EditorDistribution.DomainName
+  LambdaFunctionUrl:
+    Description: Raw Function URL (requires the CloudFront origin header; direct calls get 403).
+    Value: !GetAtt Url.FunctionUrl

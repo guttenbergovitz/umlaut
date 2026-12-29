@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -18,21 +19,27 @@ import (
 	"strings"
 	"time"
 
+	awscfg "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/sesv2"
+
 	"github.com/guttenbergovitz/umlaut/internal/admin"
 	"github.com/guttenbergovitz/umlaut/internal/content"
 	"github.com/guttenbergovitz/umlaut/internal/forms"
 	"github.com/guttenbergovitz/umlaut/internal/httpapi"
 	"github.com/guttenbergovitz/umlaut/internal/identity"
 	"github.com/guttenbergovitz/umlaut/internal/identity/memory"
+	"github.com/guttenbergovitz/umlaut/internal/identity/password"
 	"github.com/guttenbergovitz/umlaut/internal/media"
 	"github.com/guttenbergovitz/umlaut/internal/media/derive"
 	"github.com/guttenbergovitz/umlaut/internal/oidc"
 	"github.com/guttenbergovitz/umlaut/internal/schema"
+	"github.com/guttenbergovitz/umlaut/internal/sesmail"
 	"github.com/guttenbergovitz/umlaut/internal/smtpmail"
 	"github.com/guttenbergovitz/umlaut/internal/snapshot"
 	"github.com/guttenbergovitz/umlaut/internal/store/dynamostore"
 	"github.com/guttenbergovitz/umlaut/internal/store/sqlitestore"
 	"github.com/guttenbergovitz/umlaut/internal/webauth"
+	"github.com/guttenbergovitz/umlaut/internal/webhook"
 )
 
 // app is what serve runs: the listen address, the whole handler, a cleanup for the database, and the
@@ -58,6 +65,10 @@ func buildServer(args []string, getenv func(string) string) (string, http.Handle
 	return a.addr, a.handler, a.cleanup, nil
 }
 
+// appPasswordCost defaults to production Argon2id parameters; tests override it via TestMain
+// using password.Minimal() so test logins do not run 64 MiB KDF rounds.
+var appPasswordCost = password.Default
+
 func buildApp(args []string, getenv func(string) string) (app, error) {
 	if err := checkAdminToken(getenv("UMLAUT_ADMIN_TOKEN")); err != nil {
 		return app{}, err
@@ -73,6 +84,8 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	snapshotS3 := fs.String("snapshot-s3", "", "write the public copy to this S3 bucket (AWS settings from the environment)")
 	skipSync := fs.Bool("skip-startup-sync", false, "do not rewrite the public copy and slug claims on start; for hosts that start often, such as Lambda")
 	formsPath := fs.String("forms", getenv("UMLAUT_FORMS_PATH"), "path to the forms YAML; empty serves no forms")
+	webhooksPath := fs.String("webhooks", getenv("UMLAUT_WEBHOOKS_PATH"), "path to the webhooks YAML; empty emits no change notifications")
+	snapshotPublicURL := fs.String("snapshot-public-url", getenv("UMLAUT_SNAPSHOT_PUBLIC_URL"), "public base URL of the snapshot distribution used in media asset URLs")
 	if err := fs.Parse(args); err != nil {
 		return app{}, err
 	}
@@ -98,6 +111,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	var rateLimits identity.RateLimitStore // nil: each handler limits in process
 	var writeLock content.Locker
 	formStore := forms.NewMemoryStore()
+	var webhookHistory webhook.HistoryStore = webhook.NewMemoryHistory()
 	cleanup := func() {}
 	ok := false
 	defer func() {
@@ -105,13 +119,14 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 			cleanup()
 		}
 	}()
+	envAccept := getenv("UMLAUT_ACCEPT_SCHEMA_CHANGE") == "true" || getenv("UMLAUT_ACCEPT_SCHEMA_CHANGE") == "1"
 	if *dbPath != "" {
 		store, openErr := sqlitestore.Open(*dbPath)
 		if openErr != nil {
 			return app{}, fmt.Errorf("open database: %w", openErr)
 		}
 		cleanup = func() { _ = store.Close() }
-		commit, gateErr := gateModel(store, model, data, *accept)
+		commit, gateErr := gateModel(store, model, data, *accept || envAccept)
 		if gateErr != nil {
 			return app{}, gateErr
 		}
@@ -123,14 +138,21 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		repo = store
 		idRepo = store.Identity()
 		formStore = store.Forms()
+		webhookHistory = store.WebhookHistory()
 	} else if *dynamoPrefix != "" {
 		cStore, iStore, dynErr := openDynamoDB(context.Background(), *dynamoPrefix, model, *dynamoEnsure)
 		if dynErr != nil {
 			return app{}, dynErr
 		}
+		commit, gateErr := gateModel(cStore, model, data, *accept || envAccept)
+		if gateErr != nil {
+			return app{}, gateErr
+		}
+		saveBaseline = commit
 		repo = cStore
 		idRepo = iStore
 		formStore = iStore.Forms()
+		webhookHistory = iStore.WebhookHistory()
 		oidcFlowStore = dynamostore.NewFlowStore(iStore)
 		rateLimits = dynamostore.NewRateLimitStore(iStore, webauth.MaxFailures, webauth.FailureWindow, nil)
 		writeLock = dynamostore.NewWriteLock(iStore)
@@ -139,7 +161,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	if err != nil {
 		return app{}, err
 	}
-	ids := identity.NewService(idRepo, identity.WithTOTPKey(totpKey))
+	ids := identity.NewService(idRepo, identity.WithTOTPKey(totpKey), identity.WithPasswordCost(appPasswordCost))
 	if err = bootstrapAdmin(context.Background(), ids, getenv); err != nil {
 		return app{}, err
 	}
@@ -153,8 +175,13 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	if err != nil {
 		return app{}, err
 	}
+	mediaSvc, err := newMedia(getenv, svc)
+	if err != nil {
+		return app{}, err
+	}
 	if sink != nil {
-		svc.SetPublisher(snapshot.New(sink, snapshot.WithModel(model)))
+		svc.SetPublisher(snapshot.New(sink, snapshot.WithModel(model),
+			snapshot.WithMediaProvider(media.NewPublicAssetProvider(mediaSvc, *snapshotPublicURL))))
 	}
 	if !*skipSync {
 		if err = syncStored(context.Background(), svc); err != nil {
@@ -166,10 +193,6 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		return app{}, err
 	}
 	api := httpapi.NewHandlerWithIdentity(svc, ids, getenv("UMLAUT_ADMIN_TOKEN"), httpapi.TrustedProxies(proxies...), httpapi.PreviewSecret(previewSecret), httpapi.RateLimits(rateLimits))
-	mediaSvc, err := newMedia(getenv, svc)
-	if err != nil {
-		return app{}, err
-	}
 	mux := http.NewServeMux()
 	ssoCfg, ssoOn, err := oidc.ConfigFromEnv(getenv)
 	if err != nil {
@@ -179,7 +202,7 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	if err != nil {
 		return app{}, err
 	}
-	adminOpts := []admin.Option{admin.WithMedia(mediaSvc), admin.WithPreview(previewSecret), admin.WithPreviewURL(previewURL), admin.WithRateLimits(rateLimits)}
+	adminOpts := []admin.Option{admin.WithMedia(mediaSvc), admin.WithPreview(previewSecret), admin.WithPreviewURL(previewURL), admin.WithRateLimits(rateLimits), admin.WithWebhooks(webhookHistory)}
 	if ssoOn {
 		var oidcOpts []oidc.Option
 		if oidcFlowStore != nil {
@@ -190,6 +213,24 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	mailer, err := newMailer(getenv)
 	if err != nil {
 		return app{}, err
+	}
+	if *webhooksPath != "" {
+		whSet, werr := loadWebhookSet(*webhooksPath, getenv)
+		if werr != nil {
+			return app{}, werr
+		}
+		notifier, stopNotifier, nerr := newWebhookNotifier(context.Background(), whSet, webhookHistory, getenv)
+		if nerr != nil {
+			return app{}, nerr
+		}
+		svc.SetChangeNotifier(notifier)
+		previousCleanup := cleanup
+		cleanup = func() {
+			if stopErr := stopNotifier(); stopErr != nil {
+				_ = stopErr
+			}
+			previousCleanup()
+		}
 	}
 	// Reset needs a mail server and the panel's public address (ADR 0048).
 	if base := getenv("UMLAUT_PUBLIC_BASE_URL"); mailer != nil && base != "" {
@@ -206,9 +247,19 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 		if ferr = checkFormMail(set, mailer); ferr != nil {
 			return app{}, ferr
 		}
-		mux.Handle("/api/v1/forms/", forms.Handler(set, formStore, forms.Options{
-			Origins: splitList(getenv("UMLAUT_FORMS_ORIGINS")), Proxies: proxies, Mail: mailer, Limits: rateLimits,
-		}))
+		mountPublicForms := true
+		if getenv("AWS_LAMBDA_FUNCTION_NAME") != "" {
+			// On production Lambda stacks public forms need explicit opt-in and FormsOrigins (ADR 0072).
+			if getenv("UMLAUT_PUBLIC_FORMS_ENABLED") != "true" || strings.TrimSpace(getenv("UMLAUT_FORMS_ORIGINS")) == "" {
+				mountPublicForms = false
+				slog.Warn("public forms endpoints not mounted on Lambda: require UMLAUT_PUBLIC_FORMS_ENABLED=true and non-empty UMLAUT_FORMS_ORIGINS")
+			}
+		}
+		if mountPublicForms {
+			mux.Handle("/api/v1/forms/", forms.Handler(set, formStore, forms.Options{
+				Origins: splitList(getenv("UMLAUT_FORMS_ORIGINS")), Proxies: proxies, Mail: mailer, Limits: rateLimits,
+			}))
+		}
 		adminOpts = append(adminOpts, admin.WithForms(set, formStore))
 	}
 	mux.Handle("/admin/", admin.New(ids, svc, proxies, adminOpts...))
@@ -228,14 +279,44 @@ func buildApp(args []string, getenv func(string) string) (app, error) {
 	}
 	var root http.Handler = mux
 	if getenv("AWS_LAMBDA_FUNCTION_NAME") != "" {
-		root = behindFunctionURL(mux)
+		root = behindFunctionURLWithSecret(getenv("UMLAUT_ORIGIN_SECRET"), mux)
+	}
+	if getenv("AWS_LAMBDA_FUNCTION_NAME") == "" {
+		// Local single-process runner (ADR 0073): checks on start and every 5 s, drains on cleanup.
+		// On Lambda the frozen-instance loop is replaced by EventBridge rate(1 minute) -> WorkerFunction.
+		loop := startScheduleLoop(context.Background(), svc, localScheduleInterval)
+		previousCleanup := cleanup
+		cleanup = func() {
+			loop.Stop()
+			previousCleanup()
+		}
 	}
 	ok = true
 	return app{addr: *addr, handler: root, cleanup: cleanup, media: mediaSvc}, nil
 }
 
-// newMailer builds the mail sender, or none when no server is configured.
-func newMailer(getenv func(string) string) (*smtpmail.Mailer, error) {
+type mailSender interface {
+	Send(ctx context.Context, to []string, subject, body string) error
+}
+
+// newMailer builds the mail sender: SES v2 API over HTTPS when UMLAUT_SES_REGION is set (Lambda, ADR 0072),
+// or SMTP when UMLAUT_SMTP_URL is set (local Mailpit and non-AWS deployments); nil when neither is set.
+func newMailer(getenv func(string) string) (mailSender, error) {
+	if region := getenv("UMLAUT_SES_REGION"); region != "" {
+		from := getenv("UMLAUT_SMTP_FROM")
+		if from == "" {
+			return nil, errors.New("serve: UMLAUT_SES_REGION needs UMLAUT_SMTP_FROM (verified SES sender address)")
+		}
+		cfg, err := awscfg.LoadDefaultConfig(context.Background(), awscfg.WithRegion(region))
+		if err != nil {
+			return nil, fmt.Errorf("serve: SES mail config: %w", err)
+		}
+		m, err := sesmail.NewWithClient(sesv2.NewFromConfig(cfg), from)
+		if err != nil {
+			return nil, err
+		}
+		return m, nil
+	}
 	server := getenv("UMLAUT_SMTP_URL")
 	if server == "" {
 		return nil, nil
@@ -249,7 +330,7 @@ func newMailer(getenv func(string) string) (*smtpmail.Mailer, error) {
 
 // checkFormMail stops the start when a form promises mail that cannot be sent, instead of losing
 // notifications quietly.
-func checkFormMail(set *forms.Set, mailer *smtpmail.Mailer) error {
+func checkFormMail(set *forms.Set, mailer mailSender) error {
 	for _, key := range set.Keys() {
 		if f, _ := set.Get(key); len(f.Notify) > 0 && mailer == nil {
 			return fmt.Errorf("serve: form %s has notify, so UMLAUT_SMTP_URL and UMLAUT_SMTP_FROM must be set", key)
@@ -391,11 +472,17 @@ func bootstrapAdmin(ctx context.Context, ids *identity.Service, getenv func(stri
 	return nil
 }
 
+// appliedModelStore abstracts the baseline model store shared by SQLite and DynamoDB (ADR 0071).
+type appliedModelStore interface {
+	AppliedModel(ctx context.Context) ([]byte, bool, error)
+	SaveAppliedModel(ctx context.Context, body []byte) error
+}
+
 // gateModel refuses to start when the model has breaking changes since the last start,
 // unless accept is set (ADR 0010). It returns the save of the model as the new baseline. The
 // caller runs that save only once the server is built, so a start that fails keeps the old
 // baseline and the next start still sees the change.
-func gateModel(store *sqlitestore.Store, model *schema.Model, data []byte, accept bool) (func() error, error) {
+func gateModel(store appliedModelStore, model *schema.Model, data []byte, accept bool) (func() error, error) {
 	ctx := context.Background()
 	save := func() error { return store.SaveAppliedModel(ctx, data) }
 	stored, ok, err := store.AppliedModel(ctx)

@@ -33,6 +33,102 @@
         "type": "string"
       },
       "description": "Rendered rich-text HTML by field path (body, teaser.note, sections.0.body). Omitted when the record has no rich-text values."
+    },
+    "assets": {
+      "type": "object",
+      "description": "Public media assets referenced by this object's published data, keyed by media record ID. Present only for media that exist and are currently published in the media library. data keeps media IDs unchanged.",
+      "additionalProperties": {
+        "$ref": "#/$defs/mediaAsset"
+      }
+    }
+  },
+  "$defs": {
+    "assetPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      }
+    },
+    "assetVariant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "mediaAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "width",
+        "height",
+        "alt",
+        "mime",
+        "variants"
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Default public display URL: 'large' preset variant when present, otherwise the first preset alphabetically, otherwise the original."
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Pixel width of the object at the default url (0 when unknown, e.g. SVG without metadata)."
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "alt": {
+          "type": "string",
+          "description": "Media alt text (media alt field, falling back to media title when alt is empty)."
+        },
+        "mime": {
+          "type": "string",
+          "minLength": 1,
+          "description": "MIME type of the original file (variants use image/webp)."
+        },
+        "focal": {
+          "$ref": "#/$defs/assetPoint"
+        },
+        "variants": {
+          "type": "object",
+          "minProperties": 1,
+          "description": "Always includes 'original' (original.<ext>); raster records with a deriver also include each configured preset rendered as WebP (<preset>.webp).",
+          "additionalProperties": {
+            "$ref": "#/$defs/assetVariant"
+          }
+        }
+      }
     }
   }
 }
