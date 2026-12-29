@@ -8,7 +8,10 @@
   everywhere; **Discard changes** shows only when there are changes to discard.
 - **Easier to read and to use on a phone:** text contrast meets WCAG AA on the pages reviewed, the smallest text is
   larger, iOS no longer zooms in on a field, and the bar with **Save** no longer covers the end of the menu.
-- Fixed: the drawer that edits a related record had no styling.
+- Fixed: a long title could make a generated slug longer than its `max_length`, and the record was refused. The slug is
+  now cut between words. One typed by hand is still refused.
+- Fixed: the drawer that edits a related record had no styling, and its fields had no name for a screen reader when the
+  page behind it had fields of the same name.
 - Fixed: the Trash page did not mark its content type in the menu.
 
 ## v0.57.0
