@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { signIn, uniqueTitle } from './helpers.js';
+import { apiCreate, apiPublish, signIn, uniqueTitle } from './helpers.js';
 
 test('an article picks an author and keeps the choice after saving', async ({ page }) => {
   await signIn(page);
@@ -56,4 +56,31 @@ test('a chosen author is edited in the drawer and the picker shows the new name'
   await drawer.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(drawer).toBeHidden();
   await expect(picker.locator('.reference-search')).toHaveValue(renamed);
+});
+
+test('a shared block marks a chosen record that is not public', async ({ page, request }) => {
+  const [draft, live] = [uniqueTitle('Draft offer'), uniqueTitle('Live offer')];
+  await apiCreate(request, 'ctas', { title: draft });
+  await apiPublish(request, 'ctas', (await apiCreate(request, 'ctas', { title: live })).id);
+  await signIn(page);
+  await page.goto('/admin/pages/new');
+  await page.locator('input[name="title"]').fill(uniqueTitle('Shared'));
+  await page.getByRole('button', { name: 'Add Shared call to action', exact: true }).click();
+  const field = page.locator('fieldset[data-field="sections.0.item"]');
+  const mark = field.getByText('Not public', { exact: true });
+  const pickRecord = async title => {
+    await field.locator('.reference-search').fill(title);
+    await field.locator('[role=option]', { hasText: title }).click();
+  };
+  await expect(mark).toBeHidden();
+  await pickRecord(draft);
+  await expect(mark).toBeVisible();
+  await pickRecord(live);
+  await expect(mark).toBeHidden();
+  await pickRecord(draft);
+  await page.getByRole('button', { name: 'Save', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/admin\/pages\/[^/]+$/);
+  await expect(mark).toBeVisible();
+  await field.locator('.reference-clear').click();
+  await expect(mark).toBeHidden();
 });

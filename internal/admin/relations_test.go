@@ -105,6 +105,61 @@ func TestRelation_SingleChoiceKeepsTheStoredRecordWithoutASearch(t *testing.T) {
 	}
 }
 
+// Publishing a page does not publish what it points at, so the form says which choices are not public (ADR 0079).
+func TestRelation_MarksAChoiceThatIsNotPublic(t *testing.T) {
+	e := newRelationsEnv(t)
+	ctx := context.Background()
+	ana, ben := makeAuthor(t, e, "Ana"), makeAuthor(t, e, "Ben")
+	if _, err := e.svc.Publish(ctx, "authors", ben); err != nil {
+		t.Fatal(err)
+	}
+	rec, err := e.svc.Create(ctx, "articles", map[string]any{"title": "T", "author": ana, "tags": []any{ben, ana}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const shown, hidden = `data-reference-draft>`, `data-reference-draft hidden>`
+	after := func(page, input string) string {
+		_, rest, ok := strings.Cut(page, input)
+		if !ok {
+			t.Fatalf("no %s on the page", input)
+		}
+		rest, _, _ = strings.Cut(rest, "Not public")
+		return rest
+	}
+	page := e.do(t, "GET", "/admin/articles/"+rec.ID, nil, signIn(t, e, "root")).Body.String()
+	for input, want := range map[string]string{
+		`name="author" value="` + ana + `"`: shown,
+		`name="tags" value="` + ben + `"`:   hidden,
+		`name="tags" value="` + ana + `"`:   shown,
+		`name="tags" value=""`:              hidden,
+	} {
+		if got := after(page, input); !strings.Contains(got, want) {
+			t.Errorf("after %s: %s, want %s", input, got, want)
+		}
+	}
+	// Someone who may not read authors sees only the ID, with no hint about the record.
+	if _, err = e.ids.CreateRole(ctx, e.root, "writer", "Writer", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err = e.ids.SetGrant(ctx, e.root, "writer", "articles", identity.ActionRead, identity.ScopeAll); err != nil {
+		t.Fatal(err)
+	}
+	if err = e.ids.SetGrant(ctx, e.root, "writer", "articles", identity.ActionUpdate, identity.ScopeAll); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = e.ids.CreateUser(ctx, e.root, "wri", password, "writer"); err != nil {
+		t.Fatal(err)
+	}
+	limited := e.do(t, "GET", "/admin/articles/"+rec.ID, nil, signIn(t, e, "wri")).Body.String()
+	if !strings.Contains(limited, "<li>"+ana) || strings.Contains(limited, "Not public") {
+		t.Error("the form should show the bare ID to someone who may not read the record")
+	}
+	options := e.do(t, "GET", "/admin/authors/options", nil, signIn(t, e, "root")).Body.String()
+	if !strings.Contains(options, `"label":"Ana","draft":true`) || strings.Contains(options, `"label":"Ben","draft"`) {
+		t.Errorf("options do not tell the draft from the public record: %s", options)
+	}
+}
+
 func TestRelation_MultipleSavesDistinctIDs(t *testing.T) {
 	e := newRelationsEnv(t)
 	ana := makeAuthor(t, e, "Ana")

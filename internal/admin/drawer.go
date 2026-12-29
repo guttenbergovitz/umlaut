@@ -153,14 +153,14 @@ func (h *handler) createDrawer(w http.ResponseWriter, r *http.Request) {
 	h.saveNew(w, r, true)
 }
 
-// selectedPickID is the chosen record of a single relation, or empty when none is chosen.
-func selectedPickID(r relationView) string {
+// selectedPick is the chosen record of a single relation, or the zero pick when none is chosen.
+func selectedPick(r relationView) pick {
 	for _, p := range r.Picks {
 		if p.Selected {
-			return p.ID
+			return p
 		}
 	}
-	return ""
+	return pick{}
 }
 
 // labelsScript is the labels block as HTML: the script the picker reads once per page.

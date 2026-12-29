@@ -58,6 +58,14 @@ collections:
         max_rows: 20
         max_columns: 4
         caption: true
+  ctas:
+    name: Calls to action
+    icon: layers
+    label: title
+    fields: &cta
+      title: {type: text, required: true, label: Title}
+      button: {type: text, label: Button text}
+      address: {type: url, label: Address}
   pages:
     name: Pages
     icon: layout
@@ -85,6 +93,14 @@ collections:
             fields:
               heading: {type: text, label: Heading}
               articles: {type: relation, to: articles, multiple: true, label: Articles}
+          cta:
+            label: Call to action
+            fields: *cta
+          # Written once and used on many pages (ADR 0079).
+          shared_cta:
+            label: Shared call to action
+            fields:
+              item: {type: relation, to: ctas, required: true, label: Call to action}
       teaser:
         type: group
         label: Teaser
@@ -109,6 +125,11 @@ collections:
     fields:
       title: {type: text, required: true, label: Title}
       sections: *sections
+  main_menu:
+    name: Main menu
+    singleton: true
+    fields:
+      items: {type: menu, to: [pages, articles], max_depth: 3, label: Items}
   settings:
     name: Site settings
     singleton: true

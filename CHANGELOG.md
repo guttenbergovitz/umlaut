@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Content used on many pages:** a call to action or a notice is a record of its own, chosen in a block. The model
+  guide shows how to declare it and the site guide has the function that reads it. The model format is unchanged
+  (ADR 0079).
+- The panel marks a chosen record that visitors cannot see with "Not public", in every relation.
+- Fixed: the local demo stopped filling itself halfway, at the main menu.
+
 ## v0.55.0
 
 - **Breaking: `DELETE` in the API moves a record to the trash.** It used to erase the record. A script that must erase

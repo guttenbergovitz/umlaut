@@ -80,6 +80,9 @@ usual form.
 Fields a record cannot be saved without are marked **(required)**. When a save is refused, the list at the top
 links to each field, and its section is open with the message at the field.
 
+**Not public** beside a chosen record means that visitors cannot see it yet. Publishing the page does not publish that
+record: open it and publish it too. Text that many pages share is one such record, so a change to it shows on all of them.
+
 **Used in** lists the records that refer to this one. A record or file that is used — in a draft, on the public
 site or in a translation — cannot be deleted or moved to the trash.
 
