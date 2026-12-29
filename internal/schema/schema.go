@@ -119,6 +119,9 @@ type Field struct {
 	Help string `yaml:"help"`
 	// Hidden omits the field from the admin editor without removing it from the schema or API.
 	Hidden bool `yaml:"hidden"`
+	// ReadOnly shows a top-level field in the admin editor without letting anyone change it there. The
+	// API may still set it.
+	ReadOnly bool `yaml:"read_only"`
 	// Localized marks a field that accepts per-locale overlays in fields mode (ADR 0032, ADR 0033).
 	Localized bool `yaml:"localized"`
 	// Placement "sidebar" shows the field beside the record form instead of in it.
@@ -388,6 +391,9 @@ func checkField(model *Model, cname string, c Collection, fname string, f Field)
 	}
 	if err := checkDefaults(cname, fname, f); err != nil {
 		return err
+	}
+	if f.ReadOnly && f.Hidden {
+		return fmt.Errorf("collection %s field %s: set only one of hidden and read_only", cname, fname)
 	}
 	if f.Tab != "" && f.Placement == "sidebar" {
 		return fmt.Errorf("collection %s field %s: a sidebar field has no tab", cname, fname)
@@ -831,6 +837,9 @@ func checkEntryFields(model *Model, cname, fname string, fields map[string]Field
 		return fmt.Errorf("collection %s field %s: type is a reserved key", cname, fname)
 	}
 	for sname, sf := range fields {
+		if sf.ReadOnly {
+			return fmt.Errorf("collection %s field %s.%s: only a top-level field can be read_only", cname, fname, sname)
+		}
 		if sf.Default != nil {
 			return fmt.Errorf("collection %s field %s.%s: only a top-level field has a default", cname, fname, sname)
 		}

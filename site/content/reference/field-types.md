@@ -152,7 +152,8 @@ already exist are not changed. `min` and `max` bound `number` and `integer`, ins
 
 ## Layout in the panel
 
-`label` and `help` caption a field, and `hidden: true` keeps it off the form. On a top-level field
+`label` and `help` caption a field, and `hidden: true` keeps it off the form. `read_only: true` shows a
+top-level field that only the API can change; it cannot be combined with `hidden`. On a top-level field
 `placement: sidebar` puts it beside the form and `tab: Name` puts it on a tab. Fields without a tab are on a
 first tab, "Content". `section: Name` boxes neighbouring fields of the same name; the editor can fold the box.
 Layout does not change stored data or the API.

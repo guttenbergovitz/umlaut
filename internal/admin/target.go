@@ -57,7 +57,7 @@ func (h *handler) loadTarget(ctx context.Context, s session, typ string, act ide
 	if err != nil {
 		return target{}, err
 	}
-	rules = markMediaFilesReadOnly(typ, rules)
+	rules = markDeclaredReadOnly(coll, markMediaFilesReadOnly(typ, rules))
 	return target{s: s, typ: typ, coll: coll, rules: rules, scope: scope}, nil
 }
 
@@ -143,6 +143,19 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, typ string, err e
 		slog.ErrorContext(r.Context(), "admin request failed", "method", r.Method, "path", r.URL.Path, "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 	}
+}
+
+// markDeclaredReadOnly locks the fields that the model declares read_only, for every role. A field
+// hidden from the role stays hidden.
+func markDeclaredReadOnly(coll schema.Collection, rules map[string]identity.FieldRule) map[string]identity.FieldRule {
+	out := map[string]identity.FieldRule{}
+	maps.Copy(out, rules)
+	for name, f := range coll.Fields {
+		if f.ReadOnly && out[name] != identity.FieldHidden {
+			out[name] = identity.FieldReadOnly
+		}
+	}
+	return out
 }
 
 // mediaFileFields are the fields the upload sets. The editor shows them read-only; a save keeps the

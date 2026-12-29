@@ -28,3 +28,25 @@ collections:
 		t.Fatalf("internal_code metadata = %+v", code)
 	}
 }
+
+func TestSchema_ReadOnlyIsForVisibleTopLevelFields(t *testing.T) {
+	load := func(field string) (*Model, error) {
+		return Load([]byte("collections:\n  articles:\n    fields:\n      title: {type: text}\n      code: " + field + "\n"))
+	}
+	model, err := load("{type: text, read_only: true}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !model.Collections["articles"].Fields["code"].ReadOnly {
+		t.Error("read_only was not read")
+	}
+	for name, field := range map[string]string{
+		"hidden":   "{type: text, read_only: true, hidden: true}",
+		"in group": "{type: group, fields: {a: {type: text, read_only: true}}}",
+		"in block": "{type: blocks, repeatable: true, blocks: {b: {fields: {a: {type: text, read_only: true}}}}}",
+	} {
+		if _, err := load(field); err == nil {
+			t.Errorf("%s: want an error", name)
+		}
+	}
+}
