@@ -55,8 +55,8 @@ The dated evidence behind the current order is the 2026-12-28 review:
 Take in order, one item per branch from `develop`.
 
 1. **Smaller ready items (P2/P3, between larger items):** `umlaut-92u` (extend architecture import rules to remaining
-   packages; P2), `umlaut-9bj` (REST `DELETE` and the trash; ADR 0078 is Proposed
-   and waits for the owner; P2), `umlaut-qf1` (optional structured
+   packages; P2), `umlaut-9bj` (REST `DELETE` and the trash per ADR 0078
+   P2), `umlaut-qf1` (optional structured
    error paths for nested block fields; P3), `umlaut-5f0` (fuzz parsers; P3). `umlaut-po2` (real IdP OIDC
    test) needs a real IdP and fits naturally in the AWS-first milestone. Legacy residuals `tdt.21`,
    `tdt.32`, `tdt.33` are narrowed in beads to verification/confirmation of already-built features —

@@ -1,6 +1,6 @@
 # ADR 0078: REST DELETE moves a record to the trash
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-29
 
 ## Context
