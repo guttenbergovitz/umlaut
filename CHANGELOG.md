@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.54.0
 
 - **Lookup by slug:** `GET /api/v1/{type}/by-slug/{slug}` returns the published record with that slug, without a
   token and with an optional `locale`. After a slug change the old one works until the record is published again, and
