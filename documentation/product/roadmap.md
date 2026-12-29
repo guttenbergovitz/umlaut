@@ -121,7 +121,7 @@ does not build consumer themes or page renderers.
   (`SyncPublic` + `ClaimExisting` under installation write lock). Runtime Lambda IAM has no table management
   permissions (tested); `deploy/README.md` uses CI/release provisioning instead of Ctrl-C.
 - **ADR 0072 — Lambda edge, secrets, OIDC, forms boundary and mail (`umlaut-ic8.5` and `umlaut-02c` closed, landed on `develop`/`main`):** CloudFront distribution (`CachingDisabled` for panel/API,
-  `AllViewer` origin request policy) in front of the Function URL with `X-Umlaut-Origin-Secret` header from
+  `AllViewerExceptHostHeader` origin request policy) in front of the Function URL with `X-Umlaut-Origin-Secret` header from
   generated Secrets Manager secret (verified constant-time in `behindFunctionURL` middleware; direct
   Function URL calls get 403 and header stripped on success). `WafWebACL` (Scope CLOUDFRONT) with
   `AWSManagedRulesCommonRuleSet` and IP rate-based Block rule on POST login/auth/forms. Fixed WAF monthly
@@ -144,8 +144,8 @@ Each starts contract/ADR alignment first and is tested against LocalStack (CI `l
 
 ### Milestone `umlaut-ic8` — First real static site on AWS end to end
 
-**Fix before the first deployment:** `umlaut-3q3` — the editor CloudFront distribution forwards the viewer's
-`Host` header, which a Function URL origin does not expect (deferred by the owner on 2026-12-29).
+**Check on the first deployment:** `umlaut-3q3` — the editor CloudFront distribution no longer forwards the
+viewer's `Host` header, which a Function URL does not expect. The template is fixed; open the panel through CloudFront.
 
 **Requires owner input first:** `umlaut-ic8.1` (AWS account, region, budget ceiling and explicit cost
 consent). Until then `umlaut-a6m` (deploy Lambda stack), `umlaut-jw8` (CloudFront/S3 snapshot) and
