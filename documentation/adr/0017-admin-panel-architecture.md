@@ -37,7 +37,8 @@ CSRF guard (ADR 0013). Domain packages do not know that the admin exists.
 - The page never decides a permission. It asks the service and hides controls the viewer's policy
   does not allow; the service still refuses the action.
 - Pages work without JavaScript. Drawer, command palette and inline pickers are progressive
-  enhancements in small vanilla scripts.
+  enhancements in small vanilla scripts. *(Replaced by ADR 0081: some fields need JavaScript, and a save without it
+  loses nothing.)*
 - Static assets are embedded with `embed`. Design tokens are copied from the shared repository by a
   task; a test fails when the copy is stale.
 

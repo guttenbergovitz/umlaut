@@ -56,8 +56,7 @@ Take in order, one item per branch from `develop`.
 
 1. **Smaller ready items (P2/P3, between larger items):** `umlaut-qf1` (optional structured
    error paths for nested block fields; P3), `umlaut-5f0` (fuzz parsers; P3). `umlaut-po2` (real IdP OIDC
-   test) needs a real IdP and fits naturally in the AWS-first milestone. The side drawer (`tdt.21`) is
-   built; ADR 0081, about the panel without JavaScript, is Proposed and waits for the owner.
+   test) needs a real IdP and fits naturally in the AWS-first milestone.
 
 
 ### Editor priorities — Change webhooks and scheduled publication (Accepted ADRs 0074 and 0073)

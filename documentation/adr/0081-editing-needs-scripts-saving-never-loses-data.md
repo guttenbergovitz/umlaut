@@ -1,6 +1,6 @@
 # ADR 0081: Editing some fields needs JavaScript, saving never loses them
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-29
 
 ## Context
