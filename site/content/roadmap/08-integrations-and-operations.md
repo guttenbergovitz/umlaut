@@ -1,6 +1,6 @@
 ---
 title: "Integrations and operations"
-description: "10 of 18 done."
+description: "11 of 19 done."
 weight: 80
 ---
 
@@ -25,3 +25,4 @@ weight: 80
 - [x] Public forms declared in a file, validated, with an inbox, CSV export and e-mail notification (ADR 0059)
 - [ ] Webhook on a form submission
 - [x] Change-notification webhooks on public-change events only (ADR 0074): config YAML with JSON Schema (`contracts/webhooks.schema.json`), HMAC `X-Umlaut-Signature` and monotonic `version`, SQS handoff before HTTP return and separate non-LWA worker Lambda with DLQ on AWS, bounded in-process worker pool locally, 100-row redacted history at `/admin/webhooks` (no URLs/bodies/secrets, no replay).
+- [x] Public media on the static snapshot plane (ADR 0069): published preset WebP variants and originals materialised into versioned `media/<id>/<version>/...` keys in the public snapshot bucket/dir, `assets` map in record JSON (JSON Schema + golden), public URLs in rich-text `html` (`WithMediaURL`) and `UMLAUT_SNAPSHOT_PUBLIC_URL` base URL config; unpublished/trashed media never published publicly, superseded versions cleaned on full `media` sync

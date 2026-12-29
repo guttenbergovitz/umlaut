@@ -42,6 +42,7 @@ type Publisher struct {
 	sink  Sink
 	now   func() time.Time
 	model *schema.Model
+	media MediaProvider
 }
 
 // Option customises a Publisher created by New.
@@ -71,8 +72,22 @@ func (p *Publisher) Sync(ctx context.Context, typ string, live []content.Record)
 	slices.SortFunc(recs, func(a, b content.Record) int { return strings.Compare(a.ID, b.ID) })
 	keep := make(map[string]bool, len(recs)+1)
 	ids := make([]string, 0, len(recs))
+	mediaWritten := make(map[string]bool)
+	writeMediaFiles := func(files map[string][]byte) error {
+		for _, mk := range slices.Sorted(maps.Keys(files)) {
+			keep[mk] = true
+			if mediaWritten[mk] {
+				continue
+			}
+			if err := p.sink.Put(ctx, mk, files[mk]); err != nil {
+				return err
+			}
+			mediaWritten[mk] = true
+		}
+		return nil
+	}
 	for _, rec := range recs {
-		body, err := p.recordBody(typ, rec, rec.Data, "")
+		body, assetFiles, err := p.recordBody(ctx, typ, rec, rec.Data, "")
 		if err != nil {
 			return err
 		}
@@ -86,7 +101,10 @@ func (p *Publisher) Sync(ctx context.Context, typ string, live []content.Record)
 			return err
 		}
 		keep[mdKey] = true
-		if err := p.syncLocales(ctx, typ, rec, keep); err != nil {
+		if err := writeMediaFiles(assetFiles); err != nil {
+			return err
+		}
+		if err := p.syncLocales(ctx, typ, rec, keep, mediaWritten); err != nil {
 			return err
 		}
 		ids = append(ids, rec.ID)
@@ -141,7 +159,7 @@ func (p *Publisher) writeManifest(ctx context.Context) error {
 	return p.sink.Put(ctx, llmsKey, formatLLMsTxt(types))
 }
 
-func (p *Publisher) syncLocales(ctx context.Context, typ string, rec content.Record, keep map[string]bool) error {
+func (p *Publisher) syncLocales(ctx context.Context, typ string, rec content.Record, keep, mediaWritten map[string]bool) error {
 	if p.model == nil {
 		return nil
 	}
@@ -157,7 +175,7 @@ func (p *Publisher) syncLocales(ctx context.Context, typ string, rec content.Rec
 		if !ok {
 			continue
 		}
-		body, err := p.recordBody(typ, rec, resolved.Data, loc)
+		body, assetFiles, err := p.recordBody(ctx, typ, rec, resolved.Data, loc)
 		if err != nil {
 			return err
 		}
@@ -171,6 +189,16 @@ func (p *Publisher) syncLocales(ctx context.Context, typ string, rec content.Rec
 			return err
 		}
 		keep[mdKey] = true
+		for _, mk := range slices.Sorted(maps.Keys(assetFiles)) {
+			keep[mk] = true
+			if mediaWritten[mk] {
+				continue
+			}
+			if err := p.sink.Put(ctx, mk, assetFiles[mk]); err != nil {
+				return err
+			}
+			mediaWritten[mk] = true
+		}
 	}
 	return nil
 }
@@ -212,17 +240,48 @@ func formatMarkdown(typ string, rec content.Record) []byte {
 	return []byte(b.String())
 }
 
-// recordBody encodes one snapshot JSON object: id, type, data, optional locale and optional html map.
-func (p *Publisher) recordBody(typ string, rec content.Record, data map[string]any, locale string) ([]byte, error) {
+// recordBody encodes one snapshot JSON object (id, type, data, optional locale, html and assets) and
+// returns the public media files to write under versioned keys (ADR 0069).
+func (p *Publisher) recordBody(ctx context.Context, typ string, rec content.Record, data map[string]any, locale string) ([]byte, map[string][]byte, error) {
 	obj := map[string]any{"id": rec.ID, "type": typ, "data": data}
 	if locale != "" {
 		obj["locale"] = locale
 	}
+	var assets map[string]MediaAsset
+	assetFiles := map[string][]byte{}
+	var htmlOpts []richtext.HTMLOption
+	if p.media != nil {
+		for _, mid := range referencedMediaIDs(p.model, typ, rec.ID, data) {
+			res, err := p.media.ResolvePublicMedia(ctx, mid)
+			if err != nil {
+				return nil, nil, fmt.Errorf("resolve public media %s for %s/%s: %w", mid, typ, rec.ID, err)
+			}
+			if res == nil {
+				continue
+			}
+			if assets == nil {
+				assets = make(map[string]MediaAsset)
+			}
+			assets[mid] = res.Asset
+			for k, b := range res.Files {
+				assetFiles[k] = b
+			}
+		}
+		if len(assets) > 0 {
+			obj["assets"] = assets
+		}
+		htmlOpts = append(htmlOpts, richtext.WithMediaURL(func(id string) string {
+			if a, ok := assets[id]; ok {
+				return a.URL
+			}
+			return ""
+		}))
+	}
 	htmlMap := map[string]string{}
 	if p.model != nil {
 		if coll, ok := p.model.Collections[typ]; ok {
-			if err := collectRichTextHTML(coll.Fields, coll.FieldNames(), data, "", htmlMap); err != nil {
-				return nil, fmt.Errorf("render rich text of %s/%s: %w", typ, rec.ID, err)
+			if err := collectRichTextHTML(coll.Fields, coll.FieldNames(), data, "", htmlMap, htmlOpts...); err != nil {
+				return nil, nil, fmt.Errorf("render rich text of %s/%s: %w", typ, rec.ID, err)
 			}
 		}
 	}
@@ -231,12 +290,12 @@ func (p *Publisher) recordBody(typ string, rec content.Record, data map[string]a
 	}
 	body, err := json.Marshal(obj)
 	if err != nil {
-		return nil, fmt.Errorf("encode %s/%s: %w", typ, rec.ID, err)
+		return nil, nil, fmt.Errorf("encode %s/%s: %w", typ, rec.ID, err)
 	}
-	return body, nil
+	return body, assetFiles, nil
 }
 
-func collectRichTextHTML(fields map[string]schema.Field, names []string, data map[string]any, prefix string, out map[string]string) error {
+func collectRichTextHTML(fields map[string]schema.Field, names []string, data map[string]any, prefix string, out map[string]string, opts ...richtext.HTMLOption) error {
 	for _, name := range names {
 		f, ok := fields[name]
 		if !ok {
@@ -248,7 +307,7 @@ func collectRichTextHTML(fields map[string]schema.Field, names []string, data ma
 			if !exists || v == nil {
 				continue
 			}
-			rendered, err := richtext.RenderHTML(v)
+			rendered, err := richtext.RenderHTML(v, opts...)
 			if err != nil {
 				return err
 			}
@@ -259,13 +318,13 @@ func collectRichTextHTML(fields map[string]schema.Field, names []string, data ma
 				list, _ := data[name].([]any)
 				for i, item := range list {
 					if m, ok := item.(map[string]any); ok {
-						if err := collectRichTextHTML(subFields, subNames, m, prefix+name+"."+strconv.Itoa(i)+".", out); err != nil {
+						if err := collectRichTextHTML(subFields, subNames, m, prefix+name+"."+strconv.Itoa(i)+".", out, opts...); err != nil {
 							return err
 						}
 					}
 				}
 			} else if m, ok := data[name].(map[string]any); ok {
-				if err := collectRichTextHTML(subFields, subNames, m, prefix+name+".", out); err != nil {
+				if err := collectRichTextHTML(subFields, subNames, m, prefix+name+".", out, opts...); err != nil {
 					return err
 				}
 			}
@@ -281,7 +340,7 @@ func collectRichTextHTML(fields map[string]schema.Field, names []string, data ma
 				if !exists {
 					continue
 				}
-				if err := collectRichTextHTML(bdef.Fields, bdef.FieldNames(), m, prefix+name+"."+strconv.Itoa(i)+".", out); err != nil {
+				if err := collectRichTextHTML(bdef.Fields, bdef.FieldNames(), m, prefix+name+"."+strconv.Itoa(i)+".", out, opts...); err != nil {
 					return err
 				}
 			}

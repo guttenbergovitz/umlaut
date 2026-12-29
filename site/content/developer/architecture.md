@@ -93,8 +93,10 @@ unpublished keys **after releasing the service write lock**, serialised per proc
 monotonic object versions and ETag conditional writes (`VersionedSink`, ADR 0070). Durable
 `public_sync_jobs` markers are written in the same repository transaction and cleared once S3 confirms
 the write; failed deliveries report `public_copy_pending: true` and retry on subsequent publishes,
-`SyncPublic` (full reconcile) or `ReconcilePublic` (delta drain). The snapshot writer does not write
-media objects; media on the public static plane is proposed in ADR 0069.
+`SyncPublic` (full reconcile) or `ReconcilePublic` (delta drain). With the media provider attached (`serve` always attaches it),
+snapshot objects also carry `assets` maps and public `html` image URLs for referenced media and write
+public preset WebP variants and originals into versioned `media/<id>/<version>/` keys in the public
+sink (ADR 0069); private original storage stays private and is never swept.
 
 ## Security boundaries
 

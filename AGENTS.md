@@ -72,7 +72,7 @@ Scope context every agent needs:
   and `umlaut-8xt` are closed). Each ADR's header becomes `Accepted` in the contract commit of its own
   implementation branch in dependency order (wave 1 ADR 0074 webhooks BUILT on `feat/change-webhooks` and
   wave 2 ADR 0073 scheduled publication BUILT on `feat/scheduled-publication` — both local branches awaiting
-  batch merge/push approval; wave 3 ADR 0069 public media next on `feat/snapshot-public-media` stacked on wave 2): ADR 0074 change webhooks (`umlaut-tdt.29`) ->
+  batch merge/push approval; wave 3 ADR 0069 public media BUILT on `feat/snapshot-public-media` stacked on wave 2 — all three local branches awaiting batch merge/push approval; wave 4 ADR 0071 schema gate + CLI next on `feat/schema-cli-gate` stacked on wave 3): ADR 0074 change webhooks (`umlaut-tdt.29`) ->
   ADR 0073 scheduled publication (`umlaut-tdt.18`) -> ADR 0069 public media
   on S3 snapshot (`umlaut-ic8.2`) -> ADR 0071 DynamoDB schema gate and `umlaut schema apply`/`reconcile` CLI
   (`umlaut-ic8.4`) -> ADR 0072 Lambda CloudFront/WAF origin secret, Secrets Manager, OIDC env, public forms

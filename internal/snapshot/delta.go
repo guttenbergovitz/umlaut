@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -29,11 +30,6 @@ type VersionedSink interface {
 }
 
 var _ content.DeltaPublisher = (*Publisher)(nil)
-
-type kvObject struct {
-	key  string
-	body []byte
-}
 
 // ApplyDelta writes only the objects of the changed records (and removes the objects of removed ones),
 // then updates the type index and manifest with compare-and-swap retries, without listing the bucket.
@@ -73,28 +69,36 @@ func (p *Publisher) ApplyDelta(ctx context.Context, typ string, changes []conten
 }
 
 func (p *Publisher) applyRecordChange(ctx context.Context, vs VersionedSink, typ string, ch content.DeltaChange) error {
-	var writes []kvObject
+	writes := map[string][]byte{}
 	var deletes []string
 	locales := p.nonDefaultLocales(typ)
 	if ch.Record != nil {
-		body, err := p.recordBody(typ, *ch.Record, ch.Record.Data, "")
+		body, assetFiles, err := p.recordBody(ctx, typ, *ch.Record, ch.Record.Data, "")
 		if err != nil {
 			return err
 		}
 		base := typ + "/" + ch.ID
-		writes = append(writes, kvObject{base + ".json", body}, kvObject{base + ".md", formatMarkdown(typ, *ch.Record)})
+		writes[base+".json"] = body
+		writes[base+".md"] = formatMarkdown(typ, *ch.Record)
+		for k, b := range assetFiles {
+			writes[k] = b
+		}
 		writtenLocales := map[string]bool{}
 		for _, loc := range locales {
 			resolved, _, ok := content.ResolveLocale(p.model, typ, *ch.Record, loc, true)
 			if !ok {
 				continue
 			}
-			lbody, err := p.recordBody(typ, *ch.Record, resolved.Data, loc)
+			lbody, lassets, err := p.recordBody(ctx, typ, *ch.Record, resolved.Data, loc)
 			if err != nil {
 				return err
 			}
 			lkey := typ + "/" + loc + "/" + ch.ID
-			writes = append(writes, kvObject{lkey + ".json", lbody}, kvObject{lkey + ".md", formatMarkdown(typ, resolved)})
+			writes[lkey+".json"] = lbody
+			writes[lkey+".md"] = formatMarkdown(typ, resolved)
+			for k, b := range lassets {
+				writes[k] = b
+			}
 			writtenLocales[loc] = true
 		}
 		for _, loc := range locales {
@@ -110,8 +114,9 @@ func (p *Publisher) applyRecordChange(ctx context.Context, vs VersionedSink, typ
 			deletes = append(deletes, lkey+".json", lkey+".md")
 		}
 	}
-	for _, w := range writes {
-		if err := putVersionedRetry(ctx, vs, w.key, w.body, ch.Version); err != nil {
+	// Write media variant files and record JSON/MD deterministically by key before index/manifest.
+	for _, key := range slices.Sorted(maps.Keys(writes)) {
+		if err := putVersionedRetry(ctx, vs, key, writes[key], ch.Version); err != nil {
 			return err
 		}
 	}

@@ -16,6 +16,7 @@ weight: 10
 | `--webhooks` | `UMLAUT_WEBHOOKS_PATH` | webhooks YAML file for signed change notifications; without it none are emitted |
 | `--snapshot-dir` | none | write the public snapshot to this folder (cannot be combined with `--snapshot-s3`) |
 | `--snapshot-s3` | none | write the public snapshot to this S3 bucket; not with `--snapshot-dir` |
+| `--snapshot-public-url` | `UMLAUT_SNAPSHOT_PUBLIC_URL` | public base URL (e.g. `https://d123.cloudfront.net`) used for media URLs in snapshot `assets` and rich-text `html`; without it URLs are root-relative `/media/...` |
 | `--dynamodb-prefix` | none | keep records in DynamoDB tables with this prefix; not with `--db` |
 | `--dynamodb-ensure-tables` | off | create missing DynamoDB tables on start (for local/dev convenience) |
 | `--skip-startup-sync` | off | skip rewriting public snapshot objects and slug claims on start (used on Lambda) |
@@ -51,6 +52,7 @@ When environment variable `AWS_LAMBDA_FUNCTION_NAME` is set (as on AWS Lambda), 
 | `UMLAUT_MEDIA_PATH` | folder for originals and derivative cache; default `media` |
 | `UMLAUT_MEDIA_MAX_BYTES` | upload limit in bytes; default 20 MiB |
 | `UMLAUT_MEDIA_PRESETS` | YAML file replacing the built-in presets |
+| `UMLAUT_SNAPSHOT_PUBLIC_URL` | public base URL of the snapshot CloudFront/directory host for media URLs in snapshot output (see [snapshot format](../snapshot/)) |
 | `UMLAUT_OIDC_ISSUER_URL` | OpenID Connect provider; with the three variables below, turns on single sign-on. Must be https (localhost may use http) |
 | `UMLAUT_OIDC_CLIENT_ID` | client ID registered with the provider |
 | `UMLAUT_OIDC_CLIENT_SECRET` | client secret registered with the provider |
