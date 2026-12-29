@@ -100,3 +100,4 @@ Routine implementation choices do not need one.
 | 0076 | JSON Merge Patch with legacy PUT kept during deprecation | Accepted |
 | 0077 | Navigation menus as one tree in a field | Accepted |
 | 0078 | REST DELETE moves a record to the trash | Accepted |
+| 0079 | Reusable content is a record chosen in a block | Proposed |
