@@ -13,7 +13,7 @@ import (
 func TestEntries_KeepReferences(t *testing.T) {
 	f := schema.Field{Type: schema.Blocks, Repeatable: true, Blocks: map[string]schema.Field{"hero": {Fields: map[string]schema.Field{
 		"picture": {Type: schema.Image},
-		"people":  {Type: schema.Relation, To: "authors", Multiple: true},
+		"people":  {Type: schema.Relation, To: schema.Names{"authors"}, Multiple: true},
 	}}}}
 	entries := parseEntries(url.Values{
 		"sections.0.type": {"hero"}, "sections.0.picture": {"m1"}, "sections.0.people": {"a1", "a2"},
@@ -69,7 +69,7 @@ func TestEntries_HiddenSubFieldsKeepTheirValue(t *testing.T) {
 		Fields: map[string]schema.Field{
 			"code":   {Type: schema.Text, Hidden: true},
 			"shown":  {Type: schema.Text},
-			"people": {Type: schema.Relation, To: "authors", Multiple: true, Hidden: true},
+			"people": {Type: schema.Relation, To: schema.Names{"authors"}, Multiple: true, Hidden: true},
 		},
 	}}}
 	coll := schema.Collection{Fields: map[string]schema.Field{"sections": f}}

@@ -56,6 +56,8 @@ const (
 	Table FieldType = "table"
 	// Video holds one YouTube or Vimeo video, as the embed node in rich text does (ADR 0065).
 	Video FieldType = "video"
+	// Menu holds a navigation menu: a tree of labelled links (ADR 0077).
+	Menu FieldType = "menu"
 )
 
 // IsMediaRef reports whether the field references records in the built-in media library.
@@ -73,7 +75,10 @@ func (f Field) Target() string {
 	if f.IsMediaRef() {
 		return MediaType
 	}
-	return f.To
+	if len(f.To) == 0 {
+		return ""
+	}
+	return f.To[0]
 }
 
 // slugPattern allows lowercase words joined by single hyphens.
@@ -86,8 +91,12 @@ type Field struct {
 	MaxLength int       `yaml:"max_length"`
 	// Options lists the values a select field accepts. Only select uses it.
 	Options Choices `yaml:"options"`
-	// To names the collection a relation points at. Only relation uses it.
-	To string `yaml:"to"`
+	// To names the collection a relation points at, or the collections a menu may link to.
+	To Names `yaml:"to"`
+	// MaxDepth is how many levels a menu may have; see Depth. Locales are the languages its labels
+	// may be in, which Load fills in. Only menu uses them (ADR 0077).
+	MaxDepth int     `yaml:"max_depth"`
+	Locales  Locales `yaml:"-"`
 	// Multiple lets a relation hold a list of distinct record IDs instead of one.
 	Multiple bool `yaml:"multiple"`
 	// Filter holds equality conditions a chosen record of the target must meet (ADR 0024). Only
@@ -235,9 +244,15 @@ func Load(data []byte) (*Model, error) {
 			if c.Fields == nil {
 				c.Fields = map[string]Field{}
 			}
-			c.Fields["parent"] = Field{Type: Relation, To: cname}
+			c.Fields["parent"] = Field{Type: Relation, To: Names{cname}}
 			c.Order = append(c.Order, "parent")
 			model.Collections[cname] = c
+		}
+		for name, f := range c.Fields {
+			if f.Type == Menu {
+				f.Locales = model.Locales
+				c.Fields[name] = f
+			}
 		}
 		if err := checkCollection(&model, cname, c); err != nil {
 			return nil, err
@@ -342,7 +357,7 @@ func checkTaxonomy(cname string, c Collection) error {
 		return fmt.Errorf("collection %s: hierarchical needs taxonomy", cname)
 	}
 	parent, ok := c.Fields["parent"]
-	if !ok || parent.Type != Relation || parent.To != cname || parent.Multiple {
+	if !ok || parent.Type != Relation || parent.Target() != cname || parent.Multiple {
 		return fmt.Errorf("collection %s: a hierarchical taxonomy needs a single relation field parent to %s", cname, cname)
 	}
 	return nil
@@ -379,8 +394,10 @@ func checkField(model *Model, cname string, c Collection, fname string, f Field)
 		return fmt.Errorf("collection %s field %s: %s cannot be repeatable; use multiple for references", cname, fname, f.Type)
 	case f.Multiple && f.Type != Relation && !f.IsMediaRef() && f.Type != Select:
 		return fmt.Errorf("collection %s field %s: multiple applies only to select, relation, image or file", cname, fname)
-	case f.To != "" && f.Type != Relation:
-		return fmt.Errorf("collection %s field %s: to applies only to relation", cname, fname)
+	case len(f.To) > 0 && f.Type != Relation && f.Type != Menu:
+		return fmt.Errorf("collection %s field %s: to applies only to relation and menu", cname, fname)
+	case f.MaxDepth != 0 && f.Type != Menu:
+		return fmt.Errorf("collection %s field %s: max_depth applies only to menu", cname, fname)
 	case f.Type != Table && f.hasTableOptions():
 		return fmt.Errorf("collection %s field %s: cells, header, max_rows, max_columns and caption apply only to a table", cname, fname)
 	case f.MaxLength < 0:
@@ -397,6 +414,8 @@ func checkFieldType(model *Model, cname string, c Collection, fname string, f Fi
 		return nil
 	case Table:
 		return checkTableOptions(cname, fname, f)
+	case Menu:
+		return checkMenuOptions(model, cname, fname, f)
 	case Blocks:
 		return checkBlocks(model, cname, fname, f)
 	case Group:
@@ -416,14 +435,17 @@ func checkFieldType(model *Model, cname string, c Collection, fname string, f Fi
 		}
 		return nil
 	case Relation:
-		if f.To == "" {
+		if len(f.To) == 0 {
 			return fmt.Errorf("collection %s field %s: relation needs a target", cname, fname)
 		}
-		target, ok := model.Collections[f.To]
-		if !ok {
-			return fmt.Errorf("collection %s field %s: relation target %q is not a collection", cname, fname, f.To)
+		if len(f.To) > 1 {
+			return fmt.Errorf("collection %s field %s: a relation has one target; only a menu takes several", cname, fname)
 		}
-		return checkRelationFilter(cname, fname, f.To, target, f.Filter)
+		target, ok := model.Collections[f.Target()]
+		if !ok {
+			return fmt.Errorf("collection %s field %s: relation target %q is not a collection", cname, fname, f.Target())
+		}
+		return checkRelationFilter(cname, fname, f.Target(), target, f.Filter)
 	default:
 		return fmt.Errorf("collection %s field %s: unknown type %q", cname, fname, f.Type)
 	}
@@ -496,6 +518,12 @@ func (c Collection) Validate(record map[string]any) []FieldError {
 					fe.Entry, fe.Sub = 1, p.sub
 				}
 				errs = append(errs, fe)
+			}
+			continue
+		}
+		if f.Type == Menu {
+			for _, msg := range menuProblems(f, v) {
+				errs = append(errs, FieldError{Field: name, Message: msg})
 			}
 			continue
 		}
@@ -804,6 +832,9 @@ func checkEntryFields(model *Model, cname, fname string, fields map[string]Field
 		if sf.Section != "" {
 			return fmt.Errorf("collection %s field %s.%s: only a top-level field has a section", cname, fname, sname)
 		}
+		if sf.MaxDepth != 0 {
+			return fmt.Errorf("collection %s field %s.%s: max_depth applies only to menu", cname, fname, sname)
+		}
 		switch sf.Type {
 		case Text, Textarea, RichText, Number, Integer, Email, URL, Boolean, Date, Datetime, Video:
 		case Select:
@@ -819,7 +850,7 @@ func checkEntryFields(model *Model, cname, fname string, fields map[string]Field
 			return fmt.Errorf("collection %s field %s.%s: %s is not allowed inside a group", cname, fname, sname, sf.Type)
 		}
 		reference := sf.Type == Relation || sf.IsMediaRef()
-		if sf.Repeatable || sf.MaxItems != 0 && !sf.takesSeveral() || sf.From != "" || !reference && (sf.Multiple || sf.To != "" || sf.Filter != nil) {
+		if sf.Repeatable || sf.MaxItems != 0 && !sf.takesSeveral() || sf.From != "" || !reference && (sf.Multiple || len(sf.To) > 0 || sf.Filter != nil) {
 			return fmt.Errorf("collection %s field %s.%s: list and reference options are not allowed inside a group", cname, fname, sname)
 		}
 	}

@@ -182,6 +182,15 @@ func (v editorView) labelsJSON() string {
 			}
 		}
 	}
+	for _, m := range v.Menus {
+		for _, row := range m.Rows {
+			for _, l := range row.Links {
+				if l.Picker != nil {
+					relations = append(relations, *l.Picker)
+				}
+			}
+		}
+	}
 	labels := map[string]string{}
 	for _, r := range relations {
 		for _, p := range r.Picks {

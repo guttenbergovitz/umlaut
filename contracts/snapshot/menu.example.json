@@ -1,0 +1,33 @@
+{
+  "data": {
+    "items": [
+      {
+        "children": [
+          {
+            "label": "Contact",
+            "url": "/contact"
+          },
+          {
+            "record": {
+              "id": "02b2c3d4e5f60718293a4b5c6d7e8f90",
+              "type": "pages"
+            }
+          }
+        ],
+        "label": {
+          "en": "Offer",
+          "pl": "Oferta"
+        },
+        "record": {
+          "id": "01a1b2c3d4e5f60718293a4b5c6d7e8f",
+          "type": "pages"
+        }
+      },
+      {
+        "label": "Company"
+      }
+    ]
+  },
+  "id": "03c3d4e5f60718293a4b5c6d7e8f90a1",
+  "type": "main_menu"
+}

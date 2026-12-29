@@ -40,7 +40,7 @@ Saying *no* clearly keeps the architecture honest and costs predictable ([ADR 00
 - No GraphQL, no full-text search over record bodies, and no arbitrary filtering/sorting beyond declared access patterns.
 - No PostgreSQL or MariaDB backends, no legacy public HTML routes (`/{type}/{id}`), and no embedded `bbolt` cache.
 
-Forms, scheduled publication and change-notification webhooks are built. Navigation menus managed as content are not.
+Forms, scheduled publication, change-notification webhooks and navigation menus are built.
 
 ## Current maturity (be candid with your team)
 

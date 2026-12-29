@@ -39,6 +39,19 @@
 .entry-move .button { min-height: 32px; min-width: 32px; padding: 4px 8px; }
 .entry > summary { cursor: pointer; min-height: 44px; padding: 12px 88px 12px var(--space-4); font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
 .entry-body { display: grid; gap: var(--space-4); padding: 0 var(--space-4) var(--space-4); }
+/* A menu: its items, indented by level, each with its move buttons under the line that names it. */
+.menu-editor .entry-item { margin-bottom: var(--space-4); }
+.menu-editor .entry { margin-bottom: 6px; }
+.menu-editor .entry > summary { padding-right: var(--space-4); }
+.menu-editor [hidden] { display: none; }
+.menu-editor .ui-badge, .menu-editor .badge { margin-left: 8px; }
+.menu-move { display: flex; gap: 4px; }
+.menu-move .button { min-height: 32px; min-width: 40px; padding: 4px 8px; }
+.menu-title { margin: 0; overflow-wrap: anywhere; }
+.menu-level-1 { margin-left: clamp(12px, 3vw, 28px); }
+.menu-level-2 { margin-left: calc(2 * clamp(12px, 3vw, 28px)); }
+.menu-level-3 { margin-left: calc(3 * clamp(12px, 3vw, 28px)); }
+.menu-level-4 { margin-left: calc(4 * clamp(12px, 3vw, 28px)); }
 .entry-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Narrow screens: saving and publishing stay within reach of the thumb. */

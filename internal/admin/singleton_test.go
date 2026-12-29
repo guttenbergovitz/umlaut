@@ -45,6 +45,20 @@ func TestSingleton_ListWithoutRecordGoesToTheCreateForm(t *testing.T) {
 	}
 }
 
+// The create form must not redirect to itself while the record does not exist.
+func TestSingleton_FirstRecordIsCreatedInThePanel(t *testing.T) {
+	e := newSingletonEnv(t)
+	cookie := signIn(t, e, "root")
+	form := e.do(t, "GET", "/admin/settings/new", nil, cookie)
+	if form.Code != http.StatusOK {
+		t.Fatalf("create form = %d to %q, want 200", form.Code, form.Header().Get("Location"))
+	}
+	got := e.do(t, "POST", "/admin/settings/new", url.Values{"csrf_token": {csrfFrom(t, form.Body.String())}, "site_name": {"Umlaut"}}, cookie)
+	if got.Code != http.StatusSeeOther {
+		t.Fatalf("create = %d: %s", got.Code, got.Body.String())
+	}
+}
+
 func TestSingleton_ListWithRecordGoesToTheRecord(t *testing.T) {
 	e := newSingletonEnv(t)
 	rec, err := e.svc.Create(context.Background(), "settings", map[string]any{"site_name": "Umlaut"})

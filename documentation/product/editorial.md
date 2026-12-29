@@ -126,16 +126,17 @@ umlaut already; the rest is required.
 
 ## 8. Navigation menus
 
+Decided in ADR 0077.
+
 - **Which menus exist** is configuration. **What they contain** is content, managed in the admin.
-- **An item** has a label (localisable), a link and a parent, and an order. A link is either a
-  record reference or an external URL, never both.
-  *Test:* an item with both, or with neither, is refused.
-- **Record links** store the record's ID. The read response resolves them to type, id, slug and
-  title, so renaming a slug does not break a menu.
-  *Test:* after a slug change, the resolved link shows the new slug.
+- **A menu** is one tree in one `menu` field, usually of a singleton. It has one draft and one publication.
+- **An item** has a label (translatable), an optional link and items below it. A link is either a record
+  reference or an address, never both. An item without a link is a heading.
+  *Test:* an item with both is refused.
+- **Record links** store the record's type and ID, so renaming a slug does not break a menu.
 - **Deletion** of a record that a menu item links to is refused while the link exists.
 - **Depth** is limited per menu (default 3), enforced when writing.
   *Test:* a fourth level is refused.
-- **Read.** The menu endpoint returns the resolved tree for the requested locale, with the
-  fallback applied to labels.
-- **Admin.** A tree editor with drag-and-drop ordering.
+- **Read.** The API and the snapshot return the tree as stored. The site looks up linked records and
+  leaves out those that are not public.
+- **Admin.** A tree editor with buttons to move an item up, down, in and out. Dragging comes later.

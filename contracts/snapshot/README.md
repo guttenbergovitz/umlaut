@@ -9,6 +9,8 @@ configured (`snapshot.WithModel`, as in `serve`).
 | `index.schema.json` | per-type index | `<type>/index.json` (`type`, `count`, `ids` sorted by ID) |
 | `record.schema.json` | record JSON | `<type>/<id>.json` and `<type>/<locale>/<id>.json` (`locale` key present only on locale objects) |
 
+`menu.example.json` is a record with a `menu` field (ADR 0077).
+
 Rules:
 - `data` holds published field values (`live`). It never contains draft edits or role-hidden fields.
 - `html` (optional, omitted when there are no rich-text values) maps rich-text field paths to sanitised

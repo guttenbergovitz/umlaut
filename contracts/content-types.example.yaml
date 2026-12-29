@@ -119,6 +119,16 @@ collections:
       page_size: 20
       max_page_size: 100
       show: [title, status]
+  # A navigation menu (ADR 0077): one tree, usually in a singleton. An item links to a record of a
+  # type in "to", or to an address, or to nothing. max_depth is 1 to 5, 3 when left out.
+  main_menu:
+    name: Main menu
+    singleton: true
+    fields:
+      items:
+        type: menu
+        to: [articles, authors]
+        max_depth: 3
   settings:
     singleton: true
     fields:

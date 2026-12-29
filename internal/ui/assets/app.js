@@ -129,3 +129,11 @@ document.addEventListener('click', async (event) => {
     body.append(make('p', { textContent: 'The API did not answer.' }), close);
   }
 });
+
+// A menu item shows the input of the kind of link chosen for it (ADR 0077).
+document.addEventListener('change', event => {
+  if (!event.target.matches('[data-menu-link]')) return;
+  event.target.closest('.entry-body').querySelectorAll('[data-menu-kind]').forEach(part => {
+    part.hidden = part.dataset.menuKind !== event.target.value;
+  });
+});

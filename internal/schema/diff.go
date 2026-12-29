@@ -115,8 +115,11 @@ func diffSameField(path string, old, new Field) []Change {
 // (or the reverse) changes the stored shape.
 func relationChanges(path string, old, new Field) []Change {
 	var out []Change
-	if old.To != new.To {
-		out = append(out, Change{fmt.Sprintf("field %s changed its target %s -> %s", path, old.To, new.To), true})
+	if old.Type == Menu {
+		return menuChanges(path, old, new)
+	}
+	if old.Target() != new.Target() {
+		out = append(out, Change{fmt.Sprintf("field %s changed its target %s -> %s", path, old.Target(), new.Target()), true})
 	}
 	if old.Multiple != new.Multiple {
 		out = append(out, Change{fmt.Sprintf("field %s changed multiple %t -> %t", path, old.Multiple, new.Multiple), true})

@@ -25,6 +25,7 @@ These are the types the schema accepts today. The full description of each optio
 | `table` | one table | `required`, `cells`, `header`, `max_rows`, `max_columns`, `caption` |
 | `image` | an image from the media library | `required`, `multiple` |
 | `file` | any file from the media library | `required`, `multiple` |
+| `menu` | a navigation menu, a tree of links | `required`, `to`, `max_depth` |
 | `group` | a fixed set of fields kept together: one set, or a list with `repeatable` | `fields`, `repeatable`, `max_items` |
 | `blocks` | an ordered list of typed entries | `blocks` (each with its own `fields`), `max_items` |
 
@@ -63,6 +64,29 @@ a link. The stored value is the same as the `embed` node in rich text has:
 `{"provider": "youtube", "id": "…", "title": "…", "thumbnail": "…"}`, with `hash` for unlisted Vimeo videos. The
 panel asks the provider for the title and picture when the video changes. A write through the API sends the object;
 no title is fetched for it.
+
+## Menu
+
+```yaml
+main_menu:
+  name: Main menu
+  singleton: true
+  fields:
+    items: {type: menu, to: [pages, articles], max_depth: 3}
+```
+
+Each item has a `label` and at most one link: `record` with a `type` from `to` and an `id`, or `url`. A `url` is
+`http`, `https`, a path such as `/contact`, or a fragment; `mailto:` and `tel:` are refused. An item without a link
+is a heading. `children` holds the items below it. An item with a `record` may leave out its label, and the site
+then shows the record's title.
+
+`label` is one text for all languages, or an object such as `{"en": "Offer", "pl": "Oferta"}` that includes the
+default language. All languages share one tree, so the field cannot be `localized`. A menu holds at most 200 items
+and stands at the top level of a type, not in a group or block.
+
+A record used in a menu cannot be deleted or moved to the trash. It can be unpublished; a site then leaves its link
+out. The API and the snapshot return the menu as stored, and
+[Build a site with umlaut](../../developer-guide/building-a-site/) has the function that turns it into links.
 
 ## Table
 

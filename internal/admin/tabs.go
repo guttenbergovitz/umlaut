@@ -77,6 +77,11 @@ func (v editorView) fieldState(name string) (errors int, empty bool) {
 			return len(r.Errors), len(r.Picks) == 0
 		}
 	}
+	for _, m := range v.Menus {
+		if m.Name == name {
+			return len(m.Errors), len(m.Rows) == 0
+		}
+	}
 	for _, s := range v.Structured {
 		if s.Name != name {
 			continue

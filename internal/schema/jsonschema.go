@@ -111,6 +111,8 @@ func scalarSchema(f Field) map[string]any {
 		return map[string]any{"type": "string", "format": "date-time"}
 	case Group:
 		return objectSchema(f.Fields)
+	case Menu:
+		return menuSchema(f)
 	case Video:
 		text := map[string]any{"type": "string"}
 		return map[string]any{"type": "object", "additionalProperties": false, "required": []string{"provider", "id"}, "properties": map[string]any{

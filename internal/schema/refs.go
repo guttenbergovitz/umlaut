@@ -19,11 +19,16 @@ type Ref struct {
 	// Def is the reference field. For images in rich text it is an image field and Rich is set.
 	Def  Field
 	Rich bool
+	// Item numbers a menu item by its place in the tree, as in "2.1".
+	Item string
 	IDs  []string
 }
 
 // Where names the place inside Field, to start a message with; empty at the top level.
 func (r Ref) Where() string {
+	if r.Item != "" {
+		return "item " + r.Item + " "
+	}
 	if r.Entry == 0 {
 		return ""
 	}
@@ -52,6 +57,10 @@ func (c Collection) Refs(data map[string]any) []Ref {
 	}
 	for _, name := range c.FieldNames() {
 		f := c.Fields[name]
+		if f.Type == Menu {
+			out = append(out, menuRefs(name, f, data[name])...)
+			continue
+		}
 		if f.Type != Group && f.Type != Blocks {
 			add(f, data[name], Ref{Field: name})
 			continue
@@ -100,6 +109,8 @@ func (f Field) Targets() []string {
 	switch f.Type {
 	case Relation, Image, File:
 		return []string{f.Target()}
+	case Menu:
+		out = slices.Clone(f.To)
 	case Group, Blocks:
 		for _, sub := range f.Fields {
 			out = append(out, sub.Targets()...)

@@ -113,6 +113,11 @@ collections:
     fields:
       title: {type: text, required: true, label: Title}
       sections: *sections
+  main_menu:
+    name: Main menu
+    singleton: true
+    fields:
+      items: {type: menu, to: [pages, articles], max_depth: 3, label: Items}
   settings:
     name: Site settings
     singleton: true

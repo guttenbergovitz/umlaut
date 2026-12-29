@@ -59,6 +59,7 @@ Every field type umlaut accepts:
 | `image` | media library image ID | `multiple` (list of IDs), `max_items`, `accept` |
 | `file` | media library file ID | `multiple`, `max_items`, `accept` |
 | `relation` | a record of collection `to` (record ID) | `multiple` (list of IDs), `filter` (equality filter on target fields, ADR 0024) |
+| `menu` | a navigation menu: a tree of labelled links (ADR 0077) | `to` (types an item may link to, a list), `max_depth` (1–5, default 3) |
 | `group` | named set of `fields` — one object by default, or a list with `repeatable: true` | `fields`, `repeatable`, `max_items` |
 | `blocks` | ordered list of typed block entries (`"type"` plus that block's fields flat on the object) | `repeatable: true` (**required** for `blocks`), `blocks` (map of block name → `{label, fields}`), `max_items` |
 
@@ -67,7 +68,7 @@ Universal and cross-type options:
 - `required: true` marks a field required on write.
 - `repeatable: true` turns most field types into a list (`blocks` always needs it; `group` becomes a list of objects; relations and media fields use `multiple: true` for lists of IDs instead). `max_items` caps list length.
 - `default` fills a new record's omitted value on create (supported on `text`, `textarea`, `number`, `integer`, `email`, `url`, `boolean`, `date`, `datetime` and `select`, top-level non-repeatable). Clearing it in the panel leaves it empty; defaults never touch existing records.
-- Inside a `group` or `blocks` entry you may use scalar types, `select`, `richtext`, `video` and `image`, `file` and `relation` (ADR 0060). A group or block cannot nest another `group` or `blocks`, or hold a `slug`; the key `"type"` is reserved on block entries. See [field types reference](../../reference/field-types/) for limits on nested fields.
+- Inside a `group` or `blocks` entry you may use scalar types, `select`, `richtext`, `video` and `image`, `file` and `relation` (ADR 0060). A group or block cannot nest another `group` or `blocks`, or hold a `slug` or a `menu`; the key `"type"` is reserved on block entries. See [field types reference](../../reference/field-types/) for limits on nested fields.
 
 ## Collection options
 
@@ -150,6 +151,7 @@ Breaking changes are diffed against the previously applied model at start:
 - removing a collection or field; changing a field's type;
 - adding a new required field (at top level or inside a group/block);
 - tightening `max_length` or `max_items`; changing relation `to`, `filter` or `multiple`; changing `repeatable`;
+- removing a type from a menu's `to` or lowering its `max_depth`;
 - turning a collection into a singleton; removing a block type.
 
 **Backend scope:** this startup schema gate runs on **SQLite (`--db`)** and **DynamoDB (`--dynamodb-prefix`)** (ADRs 0010 and 0071). It does not run in in-memory mode (no baseline store). On DynamoDB the baseline YAML lives in the `<prefix>_identity` table and is written only after server assembly succeeds; use `umlaut schema apply` from CI/release credentials to provision tables/GSIs and save the baseline. Pass `--accept-schema-change` (or set `UMLAUT_ACCEPT_SCHEMA_CHANGE=true`, on Lambda via stack parameter `AcceptSchemaChange`) to start anyway after checking data impact.
