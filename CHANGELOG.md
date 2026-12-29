@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Lookup by slug:** `GET /api/v1/{type}/by-slug/{slug}` returns the published record with that slug, without a
+  token and with an optional `locale`. After a slug change the old one works until the record is published again, and
+  until then no other record can take it. Records that already share a published slug are listed at start-up; one of
+  them is found by it.
+
 ## v0.53.0
 
 - **Navigation menus:** a `menu` field holds a site menu as a tree of links to records or addresses, with labels in
