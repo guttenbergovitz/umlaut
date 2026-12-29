@@ -63,7 +63,8 @@ server (`umlaut`, run via `run.sh` and the Lambda Web Adapter layer) and the non
 - **Origin verification:** `UMLAUT_ORIGIN_SECRET` is wired to the generated `OriginVerifySecret` in Secrets
   Manager. On Lambda `behindFunctionURL` rejects requests whose `X-Umlaut-Origin-Secret` header does not match
   in constant time with **403** before trusting `requestContext` headers, and strips the header on success.
-  Direct Function URL calls therefore get 403 — visitors cannot bypass CloudFront and WAF.
+  Direct Function URL calls therefore get 403 — visitors cannot bypass CloudFront and WAF. Rate limits then
+  count the viewer address that CloudFront appended to `X-Forwarded-For`, not the CloudFront server address.
 - **WAF (`WafWebACL`):** AWS `AWSManagedRulesCommonRuleSet` (no rule groups excluded without real-AWS
   verification) plus a rate-based IP rule (100 requests per 5-minute window, `Block`) scoped down to `POST`
   to `/admin/login`, `/api/v1/auth/token` and `/api/v1/forms/`.
