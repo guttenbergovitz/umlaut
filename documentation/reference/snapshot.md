@@ -201,6 +201,8 @@ set (as on Lambda). `SyncPublic` rewrites all types from stored records and is a
   ETag compare-and-swap retries, so concurrent updates do not blindly overwrite one another. Before
   deleting a key the writer checks its stored `snapshot-version` and skips deletion if a newer version
   exists (S3 `DeleteObject` is not sent with `If-Match`, which non-versioned buckets reject with 501).
+  After writing, the process reads the record again (a strongly consistent read on DynamoDB) and applies
+  the delta once more if another process published or withdrew the record meanwhile.
 - **Retries and `public_copy_pending`:** pending sync markers (`public_sync_jobs` in SQLite, `syncjob`
   partition items in DynamoDB, in-memory map in the memory repository) are written in the same
   transaction as the record change and cleared only after S3 confirms the write. If public delivery

@@ -194,16 +194,13 @@ func (s *Service) applyPendingJobsLocked(ctx context.Context, psr PublicSyncRepo
 	for _, j := range merged {
 		ch := DeltaChange{ID: j.ID, Version: j.Version}
 		if !j.Remove {
-			stored, getErr := s.repo.Get(ctx, j.Type, j.ID)
-			if getErr != nil && !errors.Is(getErr, ErrNotFound) {
+			pub, getErr := s.publicForm(ctx, j.Type, j.ID)
+			if getErr != nil {
 				// The record is unknown, not gone: keep the marker instead of removing public objects.
 				failedTypes[j.Type] = true
 				continue
 			}
-			if getErr == nil && stored.Published && stored.DeletedAt == nil {
-				pub := stored.public()
-				ch.Record = &pub
-			}
+			ch.Record = pub
 		}
 		byType[j.Type] = append(byType[j.Type], pendingChange{job: j, change: ch})
 	}
@@ -216,7 +213,7 @@ func (s *Service) applyPendingJobsLocked(ctx context.Context, psr PublicSyncRepo
 			for i, p := range batch {
 				changes[i], done[i] = p.change, p.job
 			}
-			if err := dp.ApplyDelta(ctx, typ, changes); err != nil {
+			if err := s.deliver(ctx, dp, typ, changes); err != nil {
 				failedTypes[typ] = true
 				continue
 			}
@@ -226,4 +223,47 @@ func (s *Service) applyPendingJobsLocked(ctx context.Context, psr PublicSyncRepo
 		}
 	}
 	return failedTypes, listErr
+}
+
+// publicForm returns the public form of a stored record, or nil when it is not public.
+func (s *Service) publicForm(ctx context.Context, typ, id string) (*Record, error) {
+	rec, err := s.repo.Get(ctx, typ, id)
+	if errors.Is(err, ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !rec.Published || rec.DeletedAt != nil {
+		return nil, nil
+	}
+	pub := rec.public()
+	return &pub, nil
+}
+
+// deliver applies changes and then reads each record again. Another process may have published or
+// withdrawn it meanwhile, and a deleted object keeps no version that would stop an older write, so a
+// record whose public state moved is applied again. The version is kept: a newer object stays in place.
+func (s *Service) deliver(ctx context.Context, dp DeltaPublisher, typ string, changes []DeltaChange) error {
+	const attempts = 3
+	for range attempts {
+		if err := dp.ApplyDelta(ctx, typ, changes); err != nil {
+			return err
+		}
+		var moved []DeltaChange
+		for _, ch := range changes {
+			now, err := s.publicForm(ctx, typ, ch.ID)
+			if err != nil {
+				return err
+			}
+			if (now == nil) != (ch.Record == nil) {
+				moved = append(moved, DeltaChange{ID: ch.ID, Record: now, Version: ch.Version})
+			}
+		}
+		if len(moved) == 0 {
+			return nil
+		}
+		changes = moved
+	}
+	return fmt.Errorf("public state of %s keeps changing", typ)
 }

@@ -374,6 +374,8 @@ func (s *Store) Get(ctx context.Context, typ, id string) (content.Record, error)
 	out, err := s.api.GetItem(ctx, &dynamodb.GetItemInput{
 		TableName: str(s.table(typ)),
 		Key:       map[string]types.AttributeValue{"pk": sval(partition), "id": sval(id)},
+		// Snapshot deltas and writes under the lock read back what was just committed.
+		ConsistentRead: aws.Bool(true),
 	})
 	if err != nil {
 		return content.Record{}, fmt.Errorf("get record %s: %w", id, err)
