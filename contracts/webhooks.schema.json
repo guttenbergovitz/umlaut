@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umlaut.dev/contracts/webhooks.schema.json",
+  "title": "umlaut change-notification webhooks configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "webhooks"
+  ],
+  "properties": {
+    "webhooks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "url"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "secret"
+            ],
+            "not": {
+              "required": [
+                "secret_env"
+              ]
+            }
+          },
+          {
+            "required": [
+              "secret_env"
+            ],
+            "not": {
+              "required": [
+                "secret"
+              ]
+            }
+          }
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "secret": {
+            "type": "string",
+            "minLength": 1
+          },
+          "secret_env": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "events": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "record.published",
+                "record.unpublished",
+                "record.removed"
+              ]
+            }
+          },
+          "types": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

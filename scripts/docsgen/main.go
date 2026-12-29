@@ -42,6 +42,12 @@ description: "Published snapshot files: manifest with snapshot_version, indexes,
 weight: 60
 ---
 `
+	webhooksFront = `---
+title: "Change-notification webhooks"
+description: "Signed change webhooks: config file, public-change events, HMAC signature, retries and delivery history."
+weight: 70
+---
+`
 	architectureFront = `---
 title: "Architecture"
 description: "Layers, packages, request paths, storage and import rules — how umlaut is built today."
@@ -65,6 +71,7 @@ func main() {
 		{filepath.Join(root, "site", "content", "reference", "api-endpoints.md"), renderEndpoints},
 		{filepath.Join(root, "site", "content", "developer", "architecture.md"), renderArchitecture},
 		{filepath.Join(root, "site", "content", "reference", "snapshot.md"), renderSnapshotReference},
+		{filepath.Join(root, "site", "content", "reference", "webhooks.md"), renderWebhooksReference},
 	}
 	for _, out := range outputs {
 		content, err := out.fn(root)
@@ -351,6 +358,20 @@ func renderSnapshotReference(root string) (string, error) {
 	b.WriteString(snapshotFront)
 	b.WriteByte('\n')
 	b.WriteString("<!-- Copied from documentation/reference/snapshot.md by task docs:generate. Edit the source instead. -->\n\n")
+	b.WriteString(body + "\n")
+	return b.String(), nil
+}
+
+func renderWebhooksReference(root string) (string, error) {
+	raw, err := os.ReadFile(filepath.Join(root, "documentation", "reference", "webhooks.md"))
+	if err != nil {
+		return "", err
+	}
+	body := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(string(raw)), "# Change-notification webhooks"))
+	var b strings.Builder
+	b.WriteString(webhooksFront)
+	b.WriteByte('\n')
+	b.WriteString("<!-- Copied from documentation/reference/webhooks.md by task docs:generate. Edit the source instead. -->\n\n")
 	b.WriteString(body + "\n")
 	return b.String(), nil
 }

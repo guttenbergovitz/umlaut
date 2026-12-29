@@ -56,7 +56,7 @@ Routine implementation choices do not need one.
 | 0032 | Localisation model and storage | Accepted |
 | 0033 | Localisation policy per content type | Accepted |
 | 0034 | GraphQL alongside REST | Superseded in part by 0051 |
-| 0035 | Webhooks and delivery history | Accepted |
+| 0035 | Webhooks and delivery history | Superseded in part by 0074 |
 | 0036 | Full-text search | Superseded in part by 0051 |
 | 0037 | Content export and projections | Accepted |
 | 0038 | Slug uniqueness and lookup | Accepted |
@@ -95,6 +95,6 @@ Routine implementation choices do not need one.
 | 0071 | DynamoDB schema gate and explicit provisioning | Proposed |
 | 0072 | Lambda edge protection, secrets, public forms and mail transport | Proposed |
 | 0073 | Scheduled publication and expiry execution | Proposed |
-| 0074 | Change-notification webhooks | Proposed |
+| 0074 | Change-notification webhooks | Accepted |
 | 0075 | Snapshot delivery contract and rich-text HTML map | Accepted |
 | 0076 | JSON Merge Patch with legacy PUT kept during deprecation | Accepted |

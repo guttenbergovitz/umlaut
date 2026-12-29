@@ -1,0 +1,28 @@
+package admin
+
+import "github.com/guttenbergovitz/umlaut/internal/ui"
+
+templ webhooksBody(v webhooksView) {
+	@ui.Panel(ui.PanelProps{ID: "webhooks", Title: "Webhook deliveries", Body: webhooksContent(v)})
+}
+
+templ webhooksContent(v webhooksView) {
+	<p>Webhooks are defined in configuration, not in this panel. Recent delivery history shows up to 100 latest deliveries; URLs, bodies and secrets are never shown.</p>
+	@ui.DataTable(ui.TableProps{Class: "ui-table", Headers: []string{"When", "Webhook", "Event", "Status", "Attempts", "Last error"}, Body: webhooksRows(v.Rows)})
+	if len(v.Rows) == 0 {
+		<p>No webhook deliveries recorded yet.</p>
+	}
+}
+
+templ webhooksRows(rows []webhookDeliveryRow) {
+	for _, row := range rows {
+		<tr>
+			<td>{ row.When }</td>
+			<td>{ row.Name }</td>
+			<td>{ row.Event }</td>
+			<td>{ row.Status }</td>
+			<td>{ row.Attempts }</td>
+			<td>{ row.Error }</td>
+		</tr>
+	}
+}

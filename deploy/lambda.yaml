@@ -55,6 +55,14 @@ Parameters:
     NoEcho: true
     Default: ""
     Description: Static API token for scripts, at least 32 characters; empty disables it.
+  WebhookHMACSecret:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: >
+      Optional shared HMAC secret referenced from webhooks.yaml via secret_env: UMLAUT_WEBHOOK_HMAC_SECRET.
+      Per-webhook secrets can also be added as Secrets Manager dynamic references in Environment of both
+      Function and WorkerFunction (keep both sets of env variables identical).
   AdapterLayerVersion:
     Type: Number
     Default: 30
@@ -122,6 +130,11 @@ Resources:
                 Resource:
                   - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${TablePrefix}_*"
               - Effect: Allow
+                Action:
+                  - sqs:SendMessage
+                Resource:
+                  - !GetAtt WebhookQueue.Arn
+              - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !GetAtt MediaBucket.Arn
               - Effect: Allow
@@ -167,6 +180,9 @@ Resources:
           UMLAUT_SMTP_FROM: !Ref SmtpFrom
           UMLAUT_FORMS_ORIGINS: !Ref FormsOrigins
           UMLAUT_ADMIN_TOKEN: !Ref AdminToken
+          # Used for webhook handoff once webhooks.yaml is packed and run.sh exports UMLAUT_WEBHOOKS_PATH.
+          UMLAUT_WEBHOOK_QUEUE_URL: !Ref WebhookQueue
+          UMLAUT_WEBHOOK_HMAC_SECRET: !Ref WebhookHMACSecret
 
   Url:
     Type: AWS::Lambda::Url
@@ -191,6 +207,86 @@ Resources:
       Principal: "*"
       InvokedViaFunctionUrl: true
 
+  WebhookDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+
+  WebhookQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      # Greater than WorkerFunction Timeout (30 s), so an in-flight batch is not redelivered mid-send.
+      VisibilityTimeout: 45
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt WebhookDLQ.Arn
+        maxReceiveCount: 5
+
+  WorkerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+      Policies:
+        - PolicyName: webhook-worker
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:GetQueueAttributes
+                Resource:
+                  - !GetAtt WebhookQueue.Arn
+              - Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:Query
+                  - dynamodb:DeleteItem
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${TablePrefix}_identity"
+
+  # Runs the non-HTTP worker binary directly through the custom runtime, WITHOUT the Lambda Web
+  # Adapter layer, so SQS event source mappings never go through the HTTP bootstrap (ADR 0074).
+  WorkerFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: IdentityTable
+    Properties:
+      Runtime: provided.al2023
+      Architectures: [arm64]
+      Code: dist/lambda
+      Handler: worker
+      Role: !GetAtt WorkerRole.Arn
+      MemorySize: 256
+      Timeout: 30
+      Environment:
+        Variables:
+          UMLAUT_DYNAMODB_PREFIX: !Ref TablePrefix
+          UMLAUT_WEBHOOKS_PATH: webhooks.yaml
+          UMLAUT_WEBHOOK_HMAC_SECRET: !Ref WebhookHMACSecret
+
+  WebhookEventSourceMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt WebhookQueue.Arn
+      FunctionName: !GetAtt WorkerFunction.Arn
+      BatchSize: 10
+      Enabled: true
+      FunctionResponseTypes:
+        - ReportBatchItemFailures
+
 Outputs:
+  WebhookQueueUrl:
+    Value: !Ref WebhookQueue
+  WorkerFunctionArn:
+    Value: !GetAtt WorkerFunction.Arn
   AdminUrl:
     Value: !Sub "${Url.FunctionUrl}admin/"

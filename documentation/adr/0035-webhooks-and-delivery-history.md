@@ -1,6 +1,6 @@
 # 0035 Webhooks and delivery history
 
-- Status: Accepted
+- Status: Superseded in part by 0074
 - Date: 2026-12-22
 
 ## Context

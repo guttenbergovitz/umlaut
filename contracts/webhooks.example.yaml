@@ -1,0 +1,14 @@
+# Change-notification webhooks (ADR 0035, ADR 0074). Pass with --webhooks or UMLAUT_WEBHOOKS_PATH.
+# Public transitions only: record.published, record.unpublished, record.removed. Never draft saves.
+# Target URLs must be https, except http on loopback for local development. Each webhook gets its HMAC
+# secret from secret_env (recommended; supports Secrets Manager env references on Lambda) or from a
+# literal secret (local development).
+webhooks:
+  - name: astro-rebuild
+    url: https://ci.example.com/hooks/umlaut
+    secret_env: UMLAUT_WEBHOOK_SECRET_ASTRO
+    events: [record.published, record.unpublished, record.removed]
+    types: [articles, pages]
+  - name: local-cache-purge
+    url: http://127.0.0.1:9090/purge
+    secret: local-dev-secret

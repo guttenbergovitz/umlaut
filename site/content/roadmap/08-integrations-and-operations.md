@@ -1,6 +1,6 @@
 ---
 title: "Integrations and operations"
-description: "9 of 17 done."
+description: "10 of 18 done."
 weight: 80
 ---
 
@@ -24,3 +24,4 @@ weight: 80
 - [x] Sign-in through an external OpenID Connect provider, mapped to local roles
 - [x] Public forms declared in a file, validated, with an inbox, CSV export and e-mail notification (ADR 0059)
 - [ ] Webhook on a form submission
+- [x] Change-notification webhooks on public-change events only (ADR 0074 Accepted and built on `feat/change-webhooks`; owner-accepted 2026-12-28): config YAML with JSON Schema (`contracts/webhooks.schema.json`), HMAC `X-Umlaut-Signature` and monotonic `version`, SQS handoff before HTTP return and separate non-LWA worker Lambda with DLQ on AWS, bounded in-process worker pool locally, 100-row redacted history at `/admin/webhooks` (no URLs/bodies/secrets, no replay).

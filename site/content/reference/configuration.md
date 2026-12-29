@@ -13,6 +13,7 @@ weight: 10
 | `--db` | none | SQLite file; without it (and without `--dynamodb-prefix`) records are in memory |
 | `--accept-schema-change` | off | start even when the model has breaking changes (currently enforced on SQLite `--db` only; see below) |
 | `--forms` | `UMLAUT_FORMS_PATH` | forms definition file; without it there are no forms |
+| `--webhooks` | `UMLAUT_WEBHOOKS_PATH` | webhooks YAML file for signed change notifications; without it none are emitted |
 | `--snapshot-dir` | none | write the public snapshot to this folder (cannot be combined with `--snapshot-s3`) |
 | `--snapshot-s3` | none | write the public snapshot to this S3 bucket; not with `--snapshot-dir` |
 | `--dynamodb-prefix` | none | keep records in DynamoDB tables with this prefix; not with `--db` |
@@ -37,6 +38,8 @@ When environment variable `AWS_LAMBDA_FUNCTION_NAME` is set (as on AWS Lambda), 
 | `UMLAUT_PREVIEW_SECRET` | key, at least 32 bytes, that signs draft preview tokens; without it previews are off and the admin shows no preview link |
 | `UMLAUT_PREVIEW_URL` | address drafts open at, for types without `preview_url`; needs the preview secret |
 | `UMLAUT_FORMS_PATH` | forms definition file, as `--forms` |
+| `UMLAUT_WEBHOOKS_PATH` | webhooks definition file, as `--webhooks` (see [webhooks reference](../webhooks/)) |
+| `UMLAUT_WEBHOOK_QUEUE_URL` | SQS queue URL for durable webhook handoff on Lambda (set by the stack); without it local `serve` uses a bounded in-process worker pool |
 | `UMLAUT_FORMS_ORIGINS` | sites whose pages may post submissions, comma-separated |
 | `UMLAUT_SMTP_URL` | mail server, `smtp://user:password@host:587` or `smtps://`; needed for form notifications and password reset |
 | `UMLAUT_SMTP_FROM` | sender address of that mail |

@@ -67,8 +67,9 @@ func adminNav(u identity.User, active string) ui.NavGroup {
 			ui.NavLink{Label: "Users", Href: "/admin/users", Icon: "user", Active: active == "users"},
 			ui.NavLink{Label: "Roles", Href: "/admin/roles", Icon: "key", Active: active == "roles"},
 			ui.NavLink{Label: "Audit log", Href: "/admin/audit", Icon: "eye", Active: active == "audit"},
+			ui.NavLink{Label: "Webhooks", Href: "/admin/webhooks", Icon: "layers", Active: active == "webhooks"},
 			ui.NavLink{Label: "Schema", Href: "/admin/schema", Icon: "code", Active: active == "schema"},
 		)
 	}
-	return ui.NavGroup{Heading: "Administration", Icon: "key", Active: active == "audit" || active == "users" || active == "roles" || active == "schema", Items: items}
+	return ui.NavGroup{Heading: "Administration", Icon: "key", Active: active == "audit" || active == "webhooks" || active == "users" || active == "roles" || active == "schema", Items: items}
 }

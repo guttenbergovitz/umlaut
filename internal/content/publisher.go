@@ -109,7 +109,7 @@ func (s *Service) nextPublicVersion() int64 {
 
 // trackPublic prepares a pending job for a write that changes the published state. Returns nil when
 // incremental delivery is unavailable and the caller should fall back to syncPublic.
-func (s *Service) trackPublic(typ, id string, remove bool) *PublicSyncJob {
+func (s *Service) trackPublicVersion(typ, id string, remove bool, version int64) *PublicSyncJob {
 	if s.publisher == nil {
 		return nil
 	}
@@ -119,7 +119,7 @@ func (s *Service) trackPublic(typ, id string, remove bool) *PublicSyncJob {
 	if _, ok := s.publisher.(DeltaPublisher); !ok {
 		return nil
 	}
-	return &PublicSyncJob{Type: typ, ID: id, Version: s.nextPublicVersion(), Remove: remove}
+	return &PublicSyncJob{Type: typ, ID: id, Version: version, Remove: remove}
 }
 
 // afterPublicRecord delivers the public copy after a committed publish, unpublish or trash. When the
