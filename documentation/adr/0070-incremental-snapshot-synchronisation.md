@@ -131,8 +131,8 @@ Accepted by the owner alongside ADR 0075 (`umlaut-hra`). Implementation decision
   rollback.
 - SQS (Option B's queue) is deferred per this ADR's decision. Dirty/pending markers live in the
   repository (in the same transaction as the record write) and are retried on the next publish of any
-  record of the same installation, on `SyncPublic` / `ReconcilePublic`, and can be drained by a future
-  scheduled trigger once ADR 0071 lands. Local development and single-instance `serve` need no extra
+  record of the same installation, on `SyncPublic` / `ReconcilePublic`, and on every scheduled
+  run (the ADR 0073 `rate(1 minute)` worker, the local 5 s loop and `umlaut worker schedules`). Local development and single-instance `serve` need no extra
   infrastructure.
 - Hard `Delete` removes `<id>.json`, `<id>.md` and locale variants inline after commit (O(1)); if that
   removal fails, a durable tombstone sync job remains for retry.

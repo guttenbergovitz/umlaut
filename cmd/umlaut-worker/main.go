@@ -35,7 +35,8 @@ func main() {
 }
 
 // dispatch routes one raw Lambda event: SQS batches go to the webhook consumer and task envelopes
-// with {"task":"schedules"} run due scheduled publications and expiries.
+// with {"task":"schedules"} run due scheduled publications and expiries and
+// retry pending public copies (ADR 0070).
 func dispatch(ctx context.Context, raw json.RawMessage) (any, error) {
 	var envelope struct {
 		Records []struct {
@@ -62,10 +63,7 @@ func dispatch(ctx context.Context, raw json.RawMessage) (any, error) {
 			return nil, serr
 		}
 		applied, runErr := svc.ApplyDueSchedules(ctx, timeNowUTC(), 50)
-		if runErr != nil {
-			return map[string]int{"applied": applied}, runErr
-		}
-		return map[string]int{"applied": applied}, nil
+		return map[string]int{"applied": applied}, errors.Join(runErr, svc.ReconcilePublic(ctx))
 	}
 	return nil, errors.New("unsupported worker event")
 }

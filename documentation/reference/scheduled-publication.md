@@ -98,6 +98,7 @@ cancel deadlines in UTC.
   in batches of up to 50 items. Overdue items left over from downtime are picked up by the next run.
 - **Local `umlaut serve` (SQLite or memory, not on Lambda):** a single-process runner checks due work once
   at start-up and then every **5 seconds**, draining and stopping cleanly when the server shuts down.
+- **Every run also retries pending public copies** whose earlier snapshot write failed (ADR 0070).
 - **Explicit CLI run (cron, CI, maintenance or non-HTTP invocation):**
 
 ```sh

@@ -12,6 +12,7 @@ import (
 const localScheduleInterval = 5 * time.Second
 
 // scheduleLoop is the local single-process due-work runner (ADR 0073, amending ADR 0046 for Lambda).
+// Each run also retries pending public copies (ADR 0070).
 // It runs once at start-up for overdue items and then every interval. It is never started on Lambda,
 // where an EventBridge rule invokes the worker Lambda every minute.
 type scheduleLoop struct {
@@ -33,6 +34,9 @@ func startScheduleLoop(parent context.Context, svc *content.Service, interval ti
 		runOnce := func() {
 			if _, err := svc.ApplyDueSchedules(ctx, time.Now().UTC(), 50); err != nil && ctx.Err() == nil {
 				slog.ErrorContext(ctx, "scheduled publication tick failed", "err", err)
+			}
+			if err := svc.ReconcilePublic(ctx); err != nil && ctx.Err() == nil {
+				slog.ErrorContext(ctx, "retry of pending public copies failed", "err", err)
 			}
 		}
 		runOnce()
