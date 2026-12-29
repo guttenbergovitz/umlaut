@@ -8,7 +8,7 @@ weight: 5
 
 | Area | Done | Total | Progress |
 | --- | ---: | ---: | ---: |
-| Content model | 27 | 32 | 84% |
+| Content model | 28 | 32 | 87% |
 | Rich content | 11 | 12 | 91% |
 | Localisation | 7 | 8 | 87% |
 | Media | 10 | 13 | 76% |
@@ -24,9 +24,9 @@ The first open items of every area, in the order of the parity list. Items that 
 
 ### Content model
 
-- Schema change gate for breaking changes on DynamoDB (ADR 0010, ADR 0071)
 - Schema split across several files
 - Reusable content components
+- Integration data fields and configuration constants
 
 ### Rich content
 

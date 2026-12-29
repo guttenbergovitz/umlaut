@@ -229,3 +229,20 @@ func (s *Store) ApplyScheduleOutcome(ctx context.Context, typ, id string, expect
 	}
 	return content.Record{}, false, fmt.Errorf("apply scheduled outcome for %s: too many concurrent writes", id)
 }
+
+func (s *Store) ensureScheduleTable(ctx context.Context) error {
+	_, err := s.api.CreateTable(ctx, &dynamodb.CreateTableInput{
+		TableName:   str(s.scheduleTable()),
+		BillingMode: types.BillingModePayPerRequest,
+		AttributeDefinitions: []types.AttributeDefinition{
+			{AttributeName: str("pk"), AttributeType: types.ScalarAttributeTypeS},
+			{AttributeName: str("id"), AttributeType: types.ScalarAttributeTypeS},
+		},
+		KeySchema: baseKeySchema(),
+	})
+	var inUse *types.ResourceInUseException
+	if err != nil && !errors.As(err, &inUse) {
+		return fmt.Errorf("create table %s: %w", s.scheduleTable(), err)
+	}
+	return waitTable(ctx, s.api, s.scheduleTable())
+}

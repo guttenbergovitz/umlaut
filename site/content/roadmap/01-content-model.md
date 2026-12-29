@@ -1,6 +1,6 @@
 ---
 title: "Content model"
-description: "27 of 32 done."
+description: "28 of 32 done."
 weight: 10
 ---
 
@@ -33,8 +33,8 @@ weight: 10
 - [x] Integer, e-mail, URL and multiple-select fields
 - [x] Slug generation from a source field (ASCII words; suffix -2, -3 on collision; explicit slugs kept)
 - [x] Slug uniqueness, enforced by storage
-- [x] Schema change gate for breaking changes on SQLite (ADR 0010)
-- [ ] Schema change gate for breaking changes on DynamoDB (ADR 0010, ADR 0071)
+- [x] Schema change gate for breaking changes on SQLite and DynamoDB (ADR 0010, ADR 0071 — DynamoDB baseline in identity table, `--accept-schema-change` / `UMLAUT_ACCEPT_SCHEMA_CHANGE` override, baseline saved after successful startup)
+- [x] Explicit non-HTTP provisioning CLI `umlaut schema apply` and `umlaut schema reconcile` (ADR 0071): creates tables, adds missing GSIs sequentially with ACTIVE waits and key backfill on existing items, runs schema gate before baseline save, rebuilds public snapshot and slug claims under installation write lock without starting an HTTP server
 - [ ] Schema split across several files
 - [ ] Reusable content components
 - [ ] Integration data fields and configuration constants
