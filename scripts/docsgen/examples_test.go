@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -70,5 +71,46 @@ func TestSiteGuideJSONExamples_PassRealValidators(t *testing.T) {
 		if !strings.Contains(htmlOut, want) {
 			t.Errorf("RenderHTML output missing %s: %s", want, htmlOut)
 		}
+	}
+}
+
+// The guide's menu function runs against the menu the contract gives as its example.
+func TestSiteGuideMenuExample_RunsOnTheContractExample(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed")
+	}
+	root := repoRoot(t)
+	raw, err := os.ReadFile(filepath.Join(root, "site", "content", "developer-guide", "building-a-site.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err = os.WriteFile(filepath.Join(dir, "menu.mjs"), []byte(markedBlock(t, string(raw), "menu-js", "js")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	script := `import { readFileSync } from "node:fs";
+import { menuLinks } from "./menu.mjs";
+const { items } = JSON.parse(readFileSync(process.argv[2])).data;
+const offer = items[0].record.id, below = items[0].children[1].record.id;
+const run = (locale, published) => JSON.stringify(menuLinks(items, { locale, defaultLocale: "en",
+  find: (type, id) => published[id] && { id, type, data: published[id] }, href: (r) => "/" + r.data.slug }));
+console.log(run("pl", { [offer]: { title: "x", slug: "offer" }, [below]: { title: "Team", slug: "team" } }));
+console.log(run("en", {}));
+console.log(run("en", {}) === JSON.stringify(menuLinks(items, { locale: "de", defaultLocale: "en", find: () => undefined })));
+`
+	if err = os.WriteFile(filepath.Join(dir, "run.mjs"), []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.CommandContext(t.Context(), node, filepath.Join(dir, "run.mjs"), filepath.Join(root, "contracts", "snapshot", "menu.example.json")).CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	want := `[{"label":"Oferta","href":"/offer","children":[{"label":"Contact","href":"/contact","children":[]},{"label":"Team","href":"/team","children":[]}]},{"label":"Company","children":[]}]
+[{"label":"Offer","children":[{"label":"Contact","href":"/contact","children":[]}]},{"label":"Company","children":[]}]
+true
+`
+	if string(out) != want {
+		t.Errorf("links =\n%s\nwant\n%s", out, want)
 	}
 }

@@ -67,6 +67,13 @@ own change or your own request, so a project needs at least two accounts. Admini
 need the `approve` right for the type, set under Roles. No e-mail is sent. The API refuses to publish an unapproved
 draft of such a type.
 
+A **menu** field lists the items of a site menu, each level set in from the one above. **Add item** puts one at the
+end, and **Add item after this** next to another. Open an item to write its label, in each language, and to choose
+what it links to: a record, an address, or nothing for a heading. **↑** and **↓** move an item among its neighbours,
+**→** puts it under the item above and **←** brings it out again; what is below an item goes with it. **Not public**
+marks a link to a record that is not published, which visitors do not get. Nothing changes until you save, and
+visitors see the menu once it is published.
+
 A **video** field takes a YouTube or Vimeo link. After saving it shows the video's address in the provider's
 usual form.
 

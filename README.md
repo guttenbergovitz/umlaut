@@ -68,7 +68,7 @@ read -s NEW_PASSWORD && printf '%s\n' "$NEW_PASSWORD" | bin/umlaut admin reset-p
 
 umlaut is pre-1.0. The API and the content model may still change. The order of work and current priorities
 are in [documentation/product/roadmap.md](documentation/product/roadmap.md); public per-area progress is in
-the [roadmap](https://guttenbergovitz.github.io/umlaut/roadmap/). At this point 113 of 144
+the [roadmap](https://guttenbergovitz.github.io/umlaut/roadmap/). At this point 114 of 144
 features in the parity list are done (`site/data/progress.yaml`). The latest tagged release is v0.52.0; see
 [CHANGELOG.md](CHANGELOG.md).
 
@@ -83,7 +83,7 @@ It runs on LocalStack with its own content model and a few sample records (`dock
 
 ## Not yet built
 
-Navigation menus managed as content, and a deployment that has run on real AWS (templates are written and
+A deployment that has run on real AWS (templates are written and
 tested locally on LocalStack only). AI assistant and MCP server are deferred unless a new ADR accepts them.
 See `documentation/product/parity.md` and `documentation/product/roadmap.md`.
 

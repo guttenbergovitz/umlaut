@@ -188,6 +188,7 @@ Field values in `data` are the same whether you read a snapshot record or `GET /
 | `relation` (`multiple: true`) | array of record ID strings | Order is kept as edited |
 | `image` / `file` | media record ID string | `multiple: true` makes it an array of media record IDs (check `multiple` — not `repeatable` — on reference fields) |
 | `video` | object `{provider, id, hash?, title, thumbnail}` | `provider` is `youtube` or `vimeo` |
+| `menu` | array of items: `label`, then `record` `{type, id}` or `url` or neither, then `children` | A tree. `label` is a string or an object by language; an item with a `record` may have none. See below |
 | `table` | a rich-text document containing one `table` node | Header placement and caption follow the field's `header` / `caption` options |
 | `group` (without `repeatable`) | object of its `fields` | Empty optional group is omitted or `{}` |
 | `group` (with `repeatable: true`) | array of field objects | Ordered as written in the panel |
@@ -217,6 +218,28 @@ const { sections = [] } = Astro.props;
 `entry` spreads `type` along with `heading`, `lead`, etc., into your component, so each component reads its own fields (e.g. `Astro.props.heading`). For rich-text fields inside a block (`action_note` above), render with the helper below or the pre-rendered `html` map (ADR 0075).
 
 **Resolving relations and slugs during a build:** relations store record IDs, so build a lookup map (`Map<id, record>`) in your build for the target type before rendering pages (with snapshots: read `<type>/index.json` and the listed `<id>.json` files in parallel; with REST: page through `GET /api/v1/{target}?pattern=all` — or a declared access pattern — until `has_next` is false). URL slugs live in `data.slug` (or the name of your slug field); umlaut does not dictate your public URL structure. Slugs are unique in the default language and are not translated; non-default locale URLs should use locale-prefixed routes rather than localised slugs today.
+
+### Rendering a menu
+
+A menu holds record IDs, so that a changed title or slug never breaks it ([ADR 0077](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0077-navigation-menus.md)). Your build looks the records up and builds the addresses. This function does it: `find(type, id)` returns the published record, or nothing when there is no such file, and `href(record)` is your own URL rule.
+
+<!-- example: menu-js -->
+```js
+export function menuLinks(items = [], site) {
+  const { locale, defaultLocale, find, href } = site;
+  const text = (label) => (typeof label === "string" ? label : label?.[locale] ?? label?.[defaultLocale]);
+  return items.flatMap((item) => {
+    const children = menuLinks(item.children, site);
+    const record = item.record && find(item.record.type, item.record.id);
+    const label = text(item.label) ?? record?.data.title;
+    // A page that is not public has no link; its item stays only as a heading for what is below it.
+    if (!label || (item.record && !record && children.length === 0)) return [];
+    return [{ label, href: item.url ?? (record ? href(record) : undefined), children }];
+  });
+}
+```
+
+The result is a list of `{label, href, children}`. An entry without `href` is a heading. In a snapshot, `find` reads `<type>/<id>.json`, or `<type>/<locale>/<id>.json` for another language. Rebuild the site when a linked page changes; its [change webhook](https://github.com/guttenbergovitz/umlaut/blob/main/documentation/adr/0074-change-notification-webhooks.md) tells you.
 
 ## 4. Media: metadata, `assets` URLs and public static files
 

@@ -1,6 +1,6 @@
 ---
 title: "Editorial workflow"
-description: "18 of 20 done."
+description: "19 of 20 done."
 weight: 50
 ---
 
@@ -25,5 +25,5 @@ weight: 50
 - [x] Compare revisions
 - [x] Show where a record or file is used
 - [x] Recent changes on the dashboard
-- [ ] Navigation menus managed as content
+- [x] Navigation menus managed as content (a `menu` field: one tree of links to records or addresses; ADR 0077)
 - [x] Scheduled publication and expiry of a pinned draft revision with `schedule_version` (ADR 0046 domain rules, ADR 0073 execution): atomic due index in memory/SQLite/DynamoDB without Scan, repository CAS so overlapping workers apply once, expiry-wins after downtime, approval digest re-check with `failure` recorded for review, shared post-commit snapshot delta and webhook seam; EventBridge `rate(1 minute)` worker on Lambda and 5 s ticker (plus start-up run) locally, `umlaut worker schedules` CLI, Schedule page in panel and OpenAPI `PUT`/`DELETE` `/schedule`

@@ -116,7 +116,7 @@ separate later step.
 - A site must rebuild when a linked page changes. The page's own webhook (ADR 0074) already says so.
 - Every site needs a short function that turns the tree into links. The site guide gets a tested example, and
   `contracts/snapshot/` a golden file with a menu.
-- `to` accepts a name or a list in the model contract; a list is refused for relations.
+- `to` accepts a name or a list in the model contract; a relation still names exactly one.
 - Lowering `max_depth` or shortening `to` counts as a breaking model change (ADR 0010).
 - Section 8 of `editorial.md` follows this record: headings are allowed, there is no endpoint, and dragging
   comes later.
